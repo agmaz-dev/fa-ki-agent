@@ -264,6 +264,24 @@ export function estimateGb(id: string): number | null {
   return Math.max(0.1, Math.round(((params * bits) / 8) * 1.05 * 10) / 10);
 }
 
+const DTYPE_BYTES: Record<string, number> = {
+  F64: 8, I64: 8, U64: 8, F32: 4, I32: 4, F16: 2, BF16: 2, I16: 2, U16: 2, I8: 1, U8: 1, F8_E4M3: 1, F8_E5M2: 1, BOOL: 1,
+};
+
+/** Real download size from Hugging Face's safetensors summary. Quantized MLX weights are
+ *  counted as U32 parameters; they take the quantization bits plus up to 1 bit for scales
+ *  (group size 32), so the estimate errs on the safe side. */
+export function sizeFromSafetensors(id: string, parameters: Record<string, number> | undefined): number | null {
+  if (!parameters || Object.keys(parameters).length === 0) return null;
+  const bits = /mxfp4|[-_]4bit|q4/i.test(id) ? 4 : /3bit|q3/i.test(id) ? 3 : /5bit|q5/i.test(id) ? 5
+    : /6bit|q6/i.test(id) ? 6 : /8bit|q8/i.test(id) ? 8 : /2bit|q2/i.test(id) ? 2 : 4;
+  let bytes = 0;
+  for (const [dtype, count] of Object.entries(parameters)) {
+    bytes += dtype === "U32" ? (count * (bits + 1)) / 8 : count * (DTYPE_BYTES[dtype] ?? 2);
+  }
+  return bytes > 0 ? Math.max(0.1, Math.round(bytes / 1e8) / 10) : null;
+}
+
 export function guessCapabilities(id: string, pipeline?: string, tags: string[] = []): string {
   const text = `${id} ${tags.join(" ")}`.toLowerCase();
   let caps = "";
