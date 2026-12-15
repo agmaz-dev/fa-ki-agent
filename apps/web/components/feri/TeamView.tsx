@@ -97,6 +97,7 @@ export function TeamView() {
   const [folder, setFolder] = useLocalStorage<string>("feri.teamFolderPath", "");
   const [localPick, setLocalPick] = useLocalStorage<string>("feri.teamLocalModel", "");
   const [orPick, setOrPick] = useLocalStorage<string>("feri.teamOpenRouterModel", "");
+  const [picks, setPicks] = useLocalStorage<Partial<Record<TeamMemberId, { model?: string; effort?: string }>>>("feri.teamAgentModels", {});
   const [chatId, setChatId] = useLocalStorage<string>("feri.teamChatId", "");
   const [showMembers, setShowMembers] = useState(false);
   const [think, setThink] = useLocalStorage<Think>("feri.teamThink", "medium");
@@ -224,6 +225,7 @@ export function TeamView() {
         localModel: localModel?.path,
         openrouterModel: orModel?.model,
         think,
+        agentModels: picks,
         files: attachments.map((a) => a.path),
       });
       setTask("");
@@ -550,13 +552,70 @@ export function TeamView() {
               <Plus />
             </Button>
             <ThinkButton controls={THINK_CONTROLS} level={think} onSelect={(level) => setThink(thinkOf(level))} />
-            <button
-              type="button"
-              onClick={() => setShowMembers(!showMembers)}
-              className="inline-flex items-center gap-1.5 rounded-full border bg-accent/50 px-2 py-0.5 text-xs text-muted-foreground motion-colors hover:text-foreground"
-            >
-              {status}
-            </button>
+            <Popover.Root>
+              <Popover.Trigger
+                type="button"
+                className="inline-flex items-center gap-1.5 rounded-full border bg-accent/50 px-2 py-0.5 text-xs text-muted-foreground motion-colors hover:text-foreground data-popup-open:text-foreground"
+              >
+                {status}
+                <ChevronDown className="size-3" />
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Positioner side="top" align="start" sideOffset={8} collisionPadding={8} className="z-50">
+                  <Popover.Popup className="max-h-[min(70vh,var(--available-height))] w-72 overflow-y-auto rounded-xl border bg-popover p-2 text-popover-foreground shadow-lg outline-none">
+                    {(mode === "team" ? ORDER.filter((id) => id === lead || helpers.includes(id)) : active).map((id) => {
+                      const pick = picks[id] ?? {};
+                      const found = agents.data?.find((a) => a.id === id)?.models ?? [];
+                      const models =
+                        id === "lo"
+                          ? localModels.map((m) => ({ id: m.path, name: m.name }))
+                          : id === "or"
+                            ? orModels.map((c) => ({ id: c.model, name: c.model.split("/").pop() ?? c.model }))
+                            : [{ id: "", name: t("feri.agents.defaultModel") }, ...found];
+                      const model = found.find((m) => m.id === pick.model);
+                      const current = id === "lo" ? (localModel?.path ?? "") : id === "or" ? (orModel?.model ?? "") : (model?.id ?? "");
+                      const efforts = model ? model.efforts : [...new Set(found.flatMap((m) => m.efforts))];
+                      const choose = (value: string) => {
+                        if (id === "lo") setLocalPick(value);
+                        else if (id === "or") setOrPick(value);
+                        else setPicks({ ...picks, [id]: { ...pick, model: value } });
+                      };
+                      return (
+                        <div key={id} className="border-b border-border/70 py-2 first:pt-0">
+                          <div className="flex items-center gap-2 px-1.5 pb-1 text-xs font-semibold">
+                            <MemberIcon id={id} className="size-3.5" />
+                            {names[id]}
+                          </div>
+                          {models.map((m) => (
+                            <button key={m.id} type="button" aria-pressed={current === m.id} onClick={() => choose(m.id)} className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs hover:bg-accent">
+                              <Check className={cn("size-3.5 shrink-0", current !== m.id && "invisible")} />
+                              <span className="truncate">{m.name}</span>
+                            </button>
+                          ))}
+                          {efforts.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 px-1.5 pt-1.5">
+                              <span className="text-[11px] text-muted-foreground">{t("feri.agents.effort")}</span>
+                              {["", ...efforts].map((level) => {
+                                const on = (efforts.includes(pick.effort ?? "") ? pick.effort : "") === level;
+                                return (
+                                  <button key={level} type="button" aria-pressed={on} onClick={() => setPicks({ ...picks, [id]: { ...pick, effort: level } })} className={cn("rounded-md border px-1.5 py-0.5 text-[11px]", on ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+                                    {level || t("feri.agents.defaultEffort")}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                    <button type="button" onClick={() => setShowMembers(!showMembers)} className="mt-1 flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-xs hover:bg-accent">
+                      <Users className="size-3.5" />
+                      {t("feri.agents.members")}
+                    </button>
+                  </Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
             </div>
             <div className="flex items-center gap-1">
             <DictateButton dictation={dictation} disabled={sending || liveVoice.active} onBeforeStart={() => speech.stop()} />
@@ -669,6 +728,7 @@ function Reply({
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span className="font-medium text-foreground">{m.name}</span>
+          {m.model && <span>{m.model}</span>}
           {busy && (
             <span className="inline-flex items-center gap-1.5">
               <span className="size-1.5 animate-pulse rounded-full bg-green-400" />

@@ -123,3 +123,7 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - Agentenmodus in der eigenständigen App: Der integrierte Server erreicht den Agentendienst auf `127.0.0.1:5095`. Der Desktop-Prozess reicht den Pfad zur vorhandenen lokalen Berechtigungsdatei weiter. Die Agenten-Verbindung braucht keine aus Docker übernommene Einstellung.
 - Das Mac-ZIP wird ohne Resource Forks und erweiterte Attribute erstellt. Ein Entpacken mit deaktivierter Metadatenwiederherstellung darf keine AppleDouble-Dateien in das signierte App-Bundle einbringen.
 - `Codex-mit-Programme-Zugriff.command` startet auf Wunsch eine separate lokale Codex-Sitzung im Projekt und beantragt beim Start Schreibzugriff auf `/Applications`. Das Skript installiert selbst keine App, ändert keine macOS-Rechte und lässt die Berechtigungen der aktuellen Sitzung unverändert.
+
+## Modellwahl je Agent (15.12.2026)
+- Der Knopf „… leitet“ im Eingabefeld der Agenten-Seite öffnet je beteiligtem Agenten Modell und Stärke. Claude: Aliase opus/sonnet/haiku/fable; Codex: `~/.codex/models_cache.json`; Antigravity: `agy models` (Stufe steckt im Modellnamen). Ohne Wahl gilt der CLI-Standard und der Denken-Knopf.
+- Jede Antwort zeigt das Modell, soweit bekannt.

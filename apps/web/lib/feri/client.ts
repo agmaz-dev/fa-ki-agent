@@ -279,6 +279,7 @@ export type TeamMemberId = "cc" | "cx" | "ag" | "he" | "lo" | "or";
 export interface TeamMember {
   id: TeamMemberId;
   name: string;
+  model?: string | null;
   role: "l" | "h";
   task: string;
   status: "waiting" | "running" | "done" | "error" | "skipped";

@@ -316,6 +316,9 @@ export const feri = {
     localModelNote: "on this Mac",
     openRouterNote: "via API",
     agyTeamNote: "Research with Google Search · up to 12 subagents",
+    defaultModel: "Default model",
+    effort: "Effort",
+    defaultEffort: "As below",
     taskPlaceholder:
       "Task for {{name}}, e.g. “Use Antigravity and 4 agents to find more categories for electronics”",
     noLead: "No lead",

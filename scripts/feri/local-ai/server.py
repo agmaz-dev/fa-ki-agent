@@ -1081,6 +1081,67 @@ def _agent_paths() -> list[tuple[str, str, list[str]]]:
 _agent_cache: dict = {"at": 0.0, "data": []}
 
 
+def agent_models(key: str, path: str) -> list[dict]:
+    """Models and effort levels each CLI offers, for the pickers on the agent page."""
+    try:
+        if key == "cc":
+            levels = ["low", "medium", "high", "xhigh", "max"]
+            return [{"id": i, "name": n, "efforts": levels}
+                    for i, n in (("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku"), ("fable", "Fable"))]
+        if key == "cx":
+            data = json.loads((Path.home() / ".codex" / "models_cache.json").read_text())
+            return [{"id": m["slug"], "name": m.get("display_name") or m["slug"],
+                     "efforts": [e["effort"] for e in m.get("supported_reasoning_levels", [])
+                                 if e["effort"] != "persistent"]}
+                    for m in data["models"] if m.get("visibility") == "list"]
+        if key == "ag":
+            r = subprocess.run([path, "models"], capture_output=True, text=True, timeout=20)
+            models: dict[str, dict] = {}
+            for line in r.stdout.splitlines():
+                if "\t" not in line:
+                    continue
+                ident, name = (part.strip() for part in line.split("\t", 1))
+                level = re.search(r"-(low|medium|high|xhigh|max)$", ident)
+                base = ident[: level.start()] if level else ident
+                entry = models.setdefault(base, {"id": base, "efforts": [],
+                                                 "name": re.sub(r" \((Low|Medium|High|XHigh|Max)\)$", "", name)})
+                if level:
+                    entry["efforts"].append(level.group(1))
+            order = ["low", "medium", "high", "xhigh", "max"]
+            for entry in models.values():
+                entry["efforts"].sort(key=order.index)
+            return list(models.values())
+    except Exception:  # noqa: BLE001
+        pass
+    return []
+
+
+def agent_pick(wanted: object) -> dict:
+    """Only accept model and effort values the CLI itself listed."""
+    picks = {}
+    for agent in list_agents():
+        choice = wanted.get(agent["id"]) if isinstance(wanted, dict) else None
+        if not isinstance(choice, dict):
+            continue
+        model = next((m for m in agent.get("models", []) if m["id"] == choice.get("model")), None)
+        levels = model["efforts"] if model else sorted({e for m in agent.get("models", []) for e in m["efforts"]})
+        effort = choice.get("effort") if choice.get("effort") in levels else None
+        if model or effort:
+            picks[agent["id"]] = {"model": model, "effort": effort}
+    return picks
+
+
+def default_model(key: str) -> str | None:
+    if key != "cx":
+        return None
+    try:
+        text = (Path.home() / ".codex" / "config.toml").read_text()
+        found = re.search(r'^model\s*=\s*"([^"]+)"', text.split("\n[", 1)[0], re.M)
+        return found.group(1) if found else None
+    except OSError:
+        return None
+
+
 def list_agents(force: bool = False) -> list[dict]:
     if not force and time.time() - _agent_cache["at"] < 300:
         return _agent_cache["data"]
@@ -1095,7 +1156,8 @@ def list_agents(force: bool = False) -> list[dict]:
                 version = m.group(0) if m else None
             except Exception:  # noqa: BLE001
                 pass
-        out.append({"id": key, "name": name, "path": path, "version": version})
+        out.append({"id": key, "name": name, "path": path, "version": version,
+                    "models": agent_models(key, path) if path else []})
     _agent_cache.update(at=time.time(), data=out)
     return out
 
@@ -1349,15 +1411,21 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
     path = _agent_path(mid)
     if not path:
         raise RuntimeError(f"{TEAM_NAMES[mid]} ist auf diesem Mac nicht installiert.")
+    pick = run.get("pick", {}).get(mid) or {}
+    chosen, effort = pick.get("model"), pick.get("effort")
     if mid == "cc":
         cmd = [path, "-p", prompt, "--output-format", "json", "--permission-mode", "acceptEdits",
-               "--effort", "low" if think == "off" else think,
+               "--effort", effort or ("low" if think == "off" else think),
+               *(["--model", chosen["id"]] if chosen else []),
                "--add-dir", str(Path(folder) / "Anhänge") if files else folder,
                "--allowedTools", "WebSearch", "WebFetch", "Read"]
         text = _run_cli(run, member, cmd, folder, raw=True)
         data = next((d for d in reversed(_json_objects(text)) if "result" in d or "usage" in d), None)
         if not data:
             return _check_cli_text(text)
+        used = data.get("modelUsage") or {}
+        if used:
+            member["model"] = max(used, key=lambda k: used[k].get("outputTokens") or 0)
         u = data.get("usage") or {}
         _add_usage(member, (u.get("input_tokens") or 0) + (u.get("cache_creation_input_tokens") or 0)
                    + (u.get("cache_read_input_tokens") or 0), u.get("output_tokens"), data.get("total_cost_usd"))
@@ -1367,7 +1435,9 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
     if mid == "cx":
         out = STATE_DIR / f"team-{run['id']}-{mid}-{uuid.uuid4().hex[:6]}.txt"
         cmd = [path, "exec", "--json", "-s", "workspace-write", "--skip-git-repo-check", "-C", folder,
-               "-c", f'model_reasoning_effort="{"minimal" if think == "off" else think}"', "-o", str(out)]
+               "-c", f'model_reasoning_effort="{effort or ("minimal" if think == "off" else think)}"', "-o", str(out)]
+        if chosen:
+            cmd += ["-m", chosen["id"]]
         for f in files:
             if Path(f).suffix.lower() in IMAGE_EXT:
                 cmd += ["-i", f]
@@ -1388,8 +1458,16 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
         finally:
             out.unlink(missing_ok=True)
     if mid == "ag":
-        text = _run_cli(run, member, [path, "-p", prompt, "--output-format", "json",
-                                      "--effort", "low" if think == "off" else think,
+        level = effort or ("low" if think == "off" else think)
+        if chosen and chosen["efforts"]:
+            # Antigravity carries the level in the model name.
+            level = level if level in chosen["efforts"] else chosen["efforts"][-1]
+            flags = ["--model", f'{chosen["id"]}-{level}']
+        elif chosen:
+            flags = ["--model", chosen["id"]]
+        else:
+            flags = ["--effort", level]
+        text = _run_cli(run, member, [path, "-p", prompt, "--output-format", "json", *flags,
                                       "--dangerously-skip-permissions"], folder, raw=True)
         data = next((d for d in reversed(_json_objects(text)) if "response" in d or "usage" in d), None)
         if not data:
@@ -1564,6 +1642,10 @@ def team_start(body: dict) -> dict:
                      "task": str(m.get("task") or "").strip(), "status": "waiting", "output": "",
                      "result": None, "error": None} for m in raw],
     }
+    run["pick"] = agent_pick(body.get("agentModels"))
+    for member in run["members"]:
+        chosen = (run["pick"].get(member["id"]) or {}).get("model")
+        member["model"] = chosen["name"] if chosen else default_model(member["id"])
     run["files"] = _attach(body.get("files") or [], run["folder"])
     run["fileNames"] = [Path(f).name for f in run["files"]]
     title = task or next((m["task"] for m in run["members"] if m["task"]), "") or ", ".join(run["fileNames"])
@@ -1583,7 +1665,7 @@ def team_start(body: dict) -> dict:
 
 
 def team_public(run: dict) -> dict:
-    return {k: v for k, v in run.items() if k not in ("openrouterKey", "models", "history", "stopped")} | {
+    return {k: v for k, v in run.items() if k not in ("openrouterKey", "models", "pick", "history", "stopped")} | {
         "members": [{k: v for k, v in m.items() if k != "pid"} for m in run["members"]]}
 
 

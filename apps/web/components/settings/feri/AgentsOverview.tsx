@@ -14,6 +14,7 @@ export interface FoundAgent {
   name: string;
   path: string | null;
   version: string | null;
+  models?: { id: string; name: string; efforts: string[] }[];
 }
 
 export function useFoundAgents() {
