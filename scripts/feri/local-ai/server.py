@@ -589,13 +589,14 @@ def ensure_runtime(model: str) -> tuple[int, str]:
     port = {"llama": LLAMA_PORT, "vlm": VLM_PORT, "mlx": MLX_PORT}[kind]
     with runtime_lock:
         rt = runtimes.get(kind)
-        if rt and rt["proc"].poll() is None:
-            if rt["model"] == model:
-                return port, model
+        starting = True
+        if rt and rt["proc"].poll() is None and rt["model"] == model:
+            # Läuft schon oder lädt gerade (z. B. für eine gleichzeitige Anfrage): unten auf Bereitschaft warten.
+            starting = False
+        elif rt and rt["proc"].poll() is None:
             if active_runtime_requests.get(rt["model"]):
                 raise RuntimeError("Das vorherige Modell antwortet noch. Bitte versuche es danach erneut.")
             stop_runtime(kind)
-        logf = open(STATE_DIR / f"{kind}.log", "ab")
         if kind == "llama":
             exe = shutil.which("llama-server")
             if not exe:
@@ -614,9 +615,11 @@ def ensure_runtime(model: str) -> tuple[int, str]:
             cmd = [PY, "-m", "mlx_vlm.server", "--host", "127.0.0.1", "--port", str(port), "--model", model]
         else:
             cmd = [PY, "-m", "mlx_lm", "server", "--host", "127.0.0.1", "--port", str(port), "--model", model]
-        log("Starte", " ".join(cmd))
-        proc = subprocess.Popen(cmd, stdout=logf, stderr=subprocess.STDOUT)
-        runtimes[kind] = {"proc": proc, "model": model}
+        if starting:
+            log("Starte", " ".join(cmd))
+            logf = open(STATE_DIR / f"{kind}.log", "ab")
+            proc = subprocess.Popen(cmd, stdout=logf, stderr=subprocess.STDOUT)
+            runtimes[kind] = {"proc": proc, "model": model}
     if not wait_port(port, 300):
         raise RuntimeError("Das Modell konnte nicht gestartet werden (siehe local-ai Protokoll).")
     if kind in ("vlm", "llama") and not wait_vlm_ready(port, 300):
