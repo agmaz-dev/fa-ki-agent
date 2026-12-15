@@ -583,6 +583,9 @@ function HfSearch({
     otherFormat?: Format;
     unavailable?: boolean;
   }>();
+  // Exact download size per model from Hugging Face (null = unknown), fetched once per model.
+  const [exactSizes, setExactSizes] = useState<Record<string, number | null>>({});
+  const requestedSizes = useRef(new Set<string>());
   const current = searchResult?.format === format && searchResult.sort === sort && searchResult.term === term
     ? searchResult : undefined;
   const catalog: HfResult[] = sort === "recommended"
@@ -667,10 +670,28 @@ function HfSearch({
     };
   }, [term, format, sort, aiMemoryGb]);
 
+  const resultIds = results.map((r) => r.id).join("\n");
+  useEffect(() => {
+    const missing = resultIds.split("\n").filter((id) => id && !requestedSizes.current.has(id));
+    if (missing.length === 0) return;
+    for (const id of missing) requestedSizes.current.add(id);
+    void Promise.all(missing.map(async (id): Promise<[string, number | null]> => {
+      try {
+        const response = await fetch(apiUrl(`/api/feri/hf/models?${new URLSearchParams({ repo: id })}`));
+        if (!response.ok) return [id, null];
+        const data = await response.json() as { usedStorage?: number };
+        return [id, data.usedStorage ? Math.max(0.1, Math.round(data.usedStorage / 1e8) / 10) : null];
+      } catch {
+        requestedSizes.current.delete(id);
+        return [id, null];
+      }
+    })).then((entries) => setExactSizes((previous) => ({ ...previous, ...Object.fromEntries(entries) })));
+  }, [resultIds]);
+
   const rows: ModelRow[] = useMemo(
     () =>
       results.filter((r) => !pendingRepos.has(r.id)).map((r) => {
-        const gb = r.catalog?.gb ?? sizeFromSafetensors(r.id, r.safetensors?.parameters) ?? estimateGb(r.id);
+        const gb = exactSizes[r.id] ?? r.catalog?.gb ?? estimateGb(r.id) ?? sizeFromSafetensors(r.id, r.safetensors?.parameters);
         const name = r.catalog?.name ?? prettyName(r.id);
         const caps = r.catalog?.caps ?? guessCapabilities(r.id, r.pipeline_tag, r.tags);
         return {
@@ -685,12 +706,12 @@ function HfSearch({
           ),
           id: r.id,
           caps,
-          value: gb == null ? "–" : `≈ ${gb.toLocaleString("de-DE")} GB`,
+          value: gb == null ? "–" : `${exactSizes[r.id] == null ? "≈ " : ""}${gb.toLocaleString("de-DE")} GB`,
           status: fitPill(gb),
           action: loadButton(r.id, name, caps, gb),
         };
       }),
-    [results, pendingRepos, loadButton, fitPill, format, i18n.language],
+    [results, exactSizes, pendingRepos, loadButton, fitPill, format, i18n.language],
   );
 
   return (
