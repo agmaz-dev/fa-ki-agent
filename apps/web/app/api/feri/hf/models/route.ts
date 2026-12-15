@@ -7,9 +7,15 @@ export async function GET(req: Request) {
   const guard = await requireFeriAdmin(req);
   if ("error" in guard) return guard.error;
   const token = await huggingFaceToken();
-  const search = new URL(req.url).search;
+  const url = new URL(req.url);
+  // ?repo=owner/name: exact download size of one model (usedStorage), otherwise the search.
+  const repo = url.searchParams.get("repo");
+  if (repo !== null && !/^[\w.-]+\/[\w.-]+$/.test(repo)) return Response.json({ error: "invalid repo" }, { status: 400 });
+  const target = repo
+    ? `https://huggingface.co/api/models/${repo}?expand[]=usedStorage`
+    : `https://huggingface.co/api/models${url.search}`;
   try {
-    const response = await fetch(`https://huggingface.co/api/models${search}`, {
+    const response = await fetch(target, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       signal: AbortSignal.timeout(15_000),
     });
