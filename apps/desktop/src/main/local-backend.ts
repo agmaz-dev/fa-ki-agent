@@ -14,6 +14,17 @@ export function hasLocalBackend(): boolean {
   return process.platform === "darwin" && existsSync(path.join(resources(), "apps/web/server.js"));
 }
 
+// Live-Gespräch: Engine läuft als eigener Dienst, die App braucht nur den gemeinsamen Schlüssel.
+function voiceEnvironment(speech: Record<string, string>): Record<string, string> {
+  const token = path.join(os.homedir(), ".local", "share", "overtchat", "voice", "token");
+  const agent = path.join(os.homedir(), "Library", "LaunchAgents", "de.agmaz.overtchatferi.voice.plist");
+  if (!existsSync(token) || !existsSync(agent)) return speech;
+  const secret = readFileSync(token, "utf8").trim();
+  if (!secret) return speech;
+  const installed = speech.OVERTCHAT_INSTALLED_CAPABILITIES ?? "search";
+  return { ...speech, OVERTCHAT_INSTALLED_CAPABILITIES: `${installed},voice`, VOICE_SHARED_SECRET: secret };
+}
+
 /** Address and key of the Mac speech service, read from its LaunchAgent and service.json. */
 function speechEnvironment(): Record<string, string> {
   const agents = path.join(os.homedir(), "Library", "LaunchAgents");
@@ -62,7 +73,7 @@ export async function startLocalBackend(userData: string): Promise<void> {
     stdio: ["pipe", "ignore", "inherit"],
     env: {
       ...process.env,
-      ...speechEnvironment(),
+      ...voiceEnvironment(speechEnvironment()),
       // A Node copied from Homebrew looks for CA certificates under /opt/homebrew.
       // macOS ships its own bundle on every Mac, so HTTPS works without Homebrew.
       ...(process.env.SSL_CERT_FILE || !existsSync("/etc/ssl/cert.pem") ? {} : { SSL_CERT_FILE: "/etc/ssl/cert.pem" }),
