@@ -128,3 +128,4 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - Der Knopf „… leitet“ im Eingabefeld der Agenten-Seite öffnet je beteiligtem Agenten Modell und Stärke. Claude: Aliase opus/sonnet/haiku/fable; Codex: `~/.codex/models_cache.json`; Antigravity: `agy models` (Stufe steckt im Modellnamen). Ohne Wahl gilt der CLI-Standard und der Denken-Knopf.
 - Jede Antwort zeigt das Modell, soweit bekannt.
 - Installation (15.12.2026): Der CI-Build enthält **nicht** `overtchat-local` und `overtchat-speech`. Nie das CI-ZIP direkt ersetzen: beide Ordner aus der installierten App in `Contents/Resources` übernehmen, mit „OvertChat Feri Lokal“ signieren, dann austauschen. Hilfsdienste startet die App selbst; ein verwaister `local-ai/server.py` auf 5095 blockiert den neuen.
+- Agenten-Chats stehen links in der Seitenleiste (`TeamChatList.tsx`), Löschen mit Nachfrage über `/api/team/delete`; Arbeitsordner bleiben erhalten.
