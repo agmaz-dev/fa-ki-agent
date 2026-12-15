@@ -124,7 +124,7 @@ describe("speech connection test", () => {
 
   it("uses bundled credentials and endpoint, ignoring external values", async () => {
     mocks.getCapability.mockReturnValue({ ...draft, bundledInstalled: true });
-    vi.stubEnv("OVERTCHAT_BUNDLED_TTS_URL", "http://host.docker.internal:5093");
+    vi.stubEnv("OVERTCHAT_BUNDLED_TTS_URL", "http://127.0.0.1:5093");
     vi.stubEnv("OVERTCHAT_BUNDLED_SPEECH_TOKEN", "internal-token");
     mocks.fetch.mockResolvedValue(
       new Response("audio", { headers: { "content-type": "audio/mpeg" } }),
@@ -134,13 +134,13 @@ describe("speech connection test", () => {
         await testRequest("tts", {
           ...draft,
           provider: "bundled",
-          model: "kokoro",
-          voice: "af_heart",
+          model: "phonon",
+          voice: "anton",
         })
       ).status,
     ).toBe(200);
     const [url, init] = mocks.fetch.mock.calls[0];
-    expect(url).toBe("http://host.docker.internal:5093/v1/audio/speech");
+    expect(url).toBe("http://127.0.0.1:5093/v1/audio/speech");
     expect(init.headers.Authorization).toBe("Bearer internal-token");
   });
 

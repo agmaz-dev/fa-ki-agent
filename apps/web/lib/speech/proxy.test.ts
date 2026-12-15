@@ -23,10 +23,10 @@ describe("bundled speech transport", () => {
       });
       vi.stubEnv(
         "OVERTCHAT_BUNDLED_TTS_URL",
-        "http://host.docker.internal:5093",
+        "http://127.0.0.1:5093",
       );
       vi.stubEnv("OVERTCHAT_BUNDLED_SPEECH_TOKEN", "internal-token");
-      vi.stubEnv("KOKORO_URL", "https://external.example/v1");
+      vi.stubEnv("TTS_URL", "https://external.example/v1");
       const upstream = vi
         .fn()
         .mockResolvedValue(new Response(new Uint8Array([1, 2, 3])));
@@ -37,7 +37,7 @@ describe("bundled speech transport", () => {
       });
       const response = await proxySpeech(request, format);
       expect(upstream).toHaveBeenCalledWith(
-        "http://host.docker.internal:5093/v1/audio/speech",
+        "http://127.0.0.1:5093/v1/audio/speech",
         expect.objectContaining({
           headers: {
             "Content-Type": "application/json",
@@ -57,7 +57,7 @@ describe("bundled speech transport", () => {
 
   it("preserves mobile multipart audio and the default JSON response", async () => {
     capability.mockReturnValue({ provider: "bundled", apiKey: null });
-    vi.stubEnv("OVERTCHAT_BUNDLED_STT_URL", "http://host.docker.internal:5093");
+    vi.stubEnv("OVERTCHAT_BUNDLED_STT_URL", "http://127.0.0.1:5093");
     vi.stubEnv("OVERTCHAT_BUNDLED_SPEECH_TOKEN", "internal-token");
     const upstream = vi
       .fn()
@@ -73,7 +73,7 @@ describe("bundled speech transport", () => {
     );
     const [url, options] = upstream.mock.calls[0];
     expect(url).toBe(
-      "http://host.docker.internal:5093/v1/audio/transcriptions",
+      "http://127.0.0.1:5093/v1/audio/transcriptions",
     );
     expect(options.headers.Authorization).toBe("Bearer internal-token");
     expect(options.body.get("file").name).toBe("recording.m4a");
@@ -109,7 +109,7 @@ describe("bundled speech transport", () => {
       baseUrl: "https://external.example/v1",
       apiKey: "provider-key",
     });
-    vi.stubEnv("OVERTCHAT_BUNDLED_TTS_URL", "http://host.docker.internal:5093");
+    vi.stubEnv("OVERTCHAT_BUNDLED_TTS_URL", "http://127.0.0.1:5093");
     vi.stubEnv("OVERTCHAT_BUNDLED_SPEECH_TOKEN", "internal-token");
     const upstream = vi.fn().mockResolvedValue(new Response("audio"));
     vi.stubGlobal("fetch", upstream);
@@ -128,11 +128,11 @@ describe("bundled speech transport", () => {
     );
   });
 
-  it("retains Docker defaults when native speech is absent", async () => {
+  it("falls back to the local speech service when none is configured", async () => {
     capability.mockReturnValue({ provider: "bundled", apiKey: null });
     vi.stubEnv("OVERTCHAT_BUNDLED_TTS_URL", "");
     vi.stubEnv("OVERTCHAT_BUNDLED_SPEECH_TOKEN", "");
-    vi.stubEnv("KOKORO_URL", "https://previous-external.example");
+    vi.stubEnv("TTS_URL", "https://previous-external.example");
     const upstream = vi.fn().mockResolvedValue(new Response("audio"));
     vi.stubGlobal("fetch", upstream);
     await proxySpeech(
@@ -143,7 +143,7 @@ describe("bundled speech transport", () => {
       "mp3",
     );
     expect(upstream.mock.calls[0][0]).toBe(
-      "http://kokoro:8880/v1/audio/speech",
+      "http://127.0.0.1:5093/v1/audio/speech",
     );
     expect(upstream.mock.calls[0][1].headers.Authorization).toBeUndefined();
   });
@@ -196,7 +196,7 @@ for (const service of ["stt", "tts"] as const) {
     it("reports missing configuration only when no endpoint is configured", async () => {
       capability.mockReturnValue({ ...configured, baseUrl: null });
       vi.stubEnv("STT_URL", "");
-      vi.stubEnv("KOKORO_URL", "");
+      vi.stubEnv("TTS_URL", "");
       const fetch = vi.fn();
       vi.stubGlobal("fetch", fetch);
       const response = await call();

@@ -37,7 +37,7 @@ export const services: Translation["services"] = {
       updatedTitle: "文字转语音已更新",
       updateErrorTitle: "无法更新文字转语音",
       providers: {
-        bundled: "内置 Kokoro",
+        bundled: "内置语音 (Phonon)",
         "openai-compatible": "OpenAI 兼容 API",
         disabled: "已禁用",
       },

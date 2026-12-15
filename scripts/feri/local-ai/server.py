@@ -8,7 +8,7 @@ Ein kleiner Dienst auf dem Mac (nur 127.0.0.1) für:
   * Feintuning: LoRA mit mlx-lm, automatisches Aufhören am besten Prüfwert,
     Pause/Stoppen, danach Zusammenfügen zu einem kompletten Modell
 
-Die Web-App (im Docker-Container) erreicht ihn über host.docker.internal.
+Die Web-App der Mac-App erreicht ihn über 127.0.0.1.
 Steuer-Endpunkte (/api/...) brauchen das Bearer-Token aus LOCAL_AI_TOKEN_FILE;
 der Chat-Endpunkt (/v1/...) ebenfalls, damit nur OvertChat ihn nutzt.
 """

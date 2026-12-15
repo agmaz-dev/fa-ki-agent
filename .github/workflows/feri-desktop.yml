@@ -37,6 +37,13 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck -w apps/desktop --
       - run: npm run test -w apps/desktop --
+      - run: npm run speech:check
+      - run: npm run test -w apps/web -- lib/speech lib/db lib/auth lib/feri app/api/server-capabilities
+      - name: Sprachdienst testen
+        run: |
+          python3 -m venv "$RUNNER_TEMP/speech-tests"
+          "$RUNNER_TEMP/speech-tests/bin/pip" install -r speech/apple/requirements-test.txt
+          "$RUNNER_TEMP/speech-tests/bin/python" -m unittest discover -s speech/apple -p 'test_*.py'
       - name: Web-App bauen
         env:
           DATABASE_URL: ":memory:"

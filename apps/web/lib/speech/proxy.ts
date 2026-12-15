@@ -18,9 +18,6 @@ const SPEECH_FORMATS = new Set(["aac", "flac", "mp3", "opus", "pcm", "wav"]);
 
 function apiEndpoint(baseUrl: string, path: string): string {
   const endpoint = new URL(baseUrl);
-  if (process.env.OVERTCHAT_DESKTOP_LOCAL === "1" && endpoint.hostname === "host.docker.internal") {
-    endpoint.hostname = "127.0.0.1";
-  }
   const normalized = endpoint.toString().replace(/\/$/u, "");
   return `${normalized}${normalized.endsWith("/v1") ? "" : "/v1"}${path}`;
 }
@@ -94,7 +91,7 @@ export async function proxyTranscription(
   }
   const baseUrl =
     capability.provider === "bundled"
-      ? process.env.OVERTCHAT_BUNDLED_STT_URL || "http://stt:5092"
+      ? process.env.OVERTCHAT_BUNDLED_STT_URL || "http://127.0.0.1:5093"
       : capability.baseUrl || process.env.STT_URL;
   if (capability.provider === "disabled")
     return speechFailure("stt", "speech_disabled", 503);
@@ -183,8 +180,8 @@ export async function proxySpeech(
   }
   const baseUrl =
     capability.provider === "bundled"
-      ? process.env.OVERTCHAT_BUNDLED_TTS_URL || "http://kokoro:8880"
-      : capability.baseUrl || process.env.KOKORO_URL;
+      ? process.env.OVERTCHAT_BUNDLED_TTS_URL || "http://127.0.0.1:5093"
+      : capability.baseUrl || process.env.TTS_URL;
   if (capability.provider === "disabled")
     return speechFailure("tts", "speech_disabled", 503);
   if (!baseUrl) return speechFailure("tts", "speech_not_configured", 503);

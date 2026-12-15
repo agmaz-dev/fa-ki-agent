@@ -13,7 +13,7 @@ export const searchOutput: WebSearchOutput = {
   provider: "searxng",
   sources: [
     { title: "SearXNG documentation", url: "https://docs.searxng.org/", snippet: "A self-hosted metasearch engine that aggregates results from other search services." },
-    { title: "Kokoro-82M model card", url: "https://huggingface.co/hexgrad/Kokoro-82M", snippet: "An open-weight text-to-speech model with 82 million parameters." },
+    { title: "Parakeet TDT 0.6B v3", url: "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3", snippet: "An open speech-to-text model with 600 million parameters." },
     { title: "Parakeet TDT 0.6B v3", url: "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3", snippet: "Automatic speech recognition with support for 25 European languages." },
   ],
 };
@@ -53,8 +53,8 @@ const conversations: { id: string; title: string; kind?: "voice"; project?: stri
     messages: [
       { id: "search-user", role: "user", parts: [{ type: "text", text: "Find the projects behind local search, text-to-speech, and dictation. Link me to the originals." }] },
       { id: "search-assistant", role: "assistant", parts: [
-        { type: "tool-web_search", toolCallId: "search-demo", state: "output-available", input: { query: "SearXNG Kokoro Parakeet official projects", limit: 3 }, output: searchOutput },
-        { type: "text", text: "Three building blocks for your setup:\n\n- **SearXNG** gathers results from multiple search engines through a service you can host yourself. [1](https://docs.searxng.org/)\n- **Kokoro** turns written answers into speech with a compact, open-weight model. [2](https://huggingface.co/hexgrad/Kokoro-82M)\n- **Parakeet** transcribes your microphone input for dictation and voice conversations. [3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)\n\nOvertChat’s setup wizard can install and connect all three." },
+        { type: "tool-web_search", toolCallId: "search-demo", state: "output-available", input: { query: "SearXNG Parakeet official projects", limit: 3 }, output: searchOutput },
+        { type: "text", text: "Three building blocks for your setup:\n\n- **SearXNG** gathers results from multiple search engines through a service you can host yourself. [1](https://docs.searxng.org/)\n- **Phonon** turns written answers into speech with a compact, open-weight model. [2](https://huggingface.co/hexgrad/Phonon-82M)\n- **Parakeet** transcribes your microphone input for dictation and voice conversations. [3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)\n\nOvertChat’s setup wizard can install and connect all three." },
       ] },
     ],
   },

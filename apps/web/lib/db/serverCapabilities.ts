@@ -69,8 +69,8 @@ function environmentDefault(id: CapabilityId): ServerCapabilityInput {
   if (id === "tts") {
     const provider =
       process.env.TTS_PROVIDER ??
-      (process.env.KOKORO_URL &&
-      process.env.KOKORO_URL !== "http://kokoro:8880"
+      (process.env.TTS_URL &&
+      process.env.TTS_URL !== "http://127.0.0.1:5093"
         ? "openai-compatible"
         : "bundled");
     return {
@@ -80,14 +80,14 @@ function environmentDefault(id: CapabilityId): ServerCapabilityInput {
           ? provider
           : "bundled",
       bundledInstalled: installed.has("tts"),
-      baseUrl: nullable(process.env.KOKORO_URL),
+      baseUrl: nullable(process.env.TTS_URL),
       apiKey: nullable(process.env.TTS_API_KEY),
       model: nullable(process.env.TTS_MODEL) ?? "phonon",
       voice: nullable(process.env.TTS_VOICE) ?? "anton",
     };
   }
   const provider = process.env.STT_PROVIDER ??
-    (process.env.STT_URL && process.env.STT_URL !== "http://stt:5092"
+    (process.env.STT_URL && process.env.STT_URL !== "http://127.0.0.1:5093"
       ? "openai-compatible"
       : process.env.OVERTCHAT_INSTALLED_CAPABILITIES === undefined &&
           process.env.STT_URL

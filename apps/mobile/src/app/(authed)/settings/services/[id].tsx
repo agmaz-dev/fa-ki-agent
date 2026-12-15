@@ -132,7 +132,7 @@ function ServiceForm({ capability }: { capability: AdminServerCapability }) {
                   }
                 : {}),
               ...(provider === "bundled" && draft.id === "tts"
-                ? { model: "kokoro", voice: "af_heart" }
+                ? { model: "phonon", voice: "anton" }
                 : {}),
               ...(provider === "bundled" && draft.id === "stt"
                 ? { model: "parakeet" }

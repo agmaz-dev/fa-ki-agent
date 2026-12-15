@@ -76,7 +76,7 @@ test("real model preserves context, prompt prefix, tools, and usage across text 
     await page.getByRole("button", { name: "Create account" }).click();
     await page.waitForURL("**/");
     const db = openE2eDatabase();
-    for (const [id, url, model] of [["tts", "http://127.0.0.1:18880", "kokoro"], ["stt", "http://127.0.0.1:15092", "parakeet-tdt-0.6b-v3"]]) {
+    for (const [id, url, model] of [["tts", "http://127.0.0.1:18880", "phonon"], ["stt", "http://127.0.0.1:15092", "parakeet-tdt-0.6b-v3"]]) {
       db.prepare("UPDATE server_capabilities SET provider='openai-compatible',base_url=?,model=?,api_key=NULL WHERE id=?").run(url, model, id);
     }
     db.close();
@@ -108,7 +108,7 @@ test("real model preserves context, prompt prefix, tools, and usage across text 
     await expect(page.getByText("Listening", { exact: true })).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Mute microphone" }).click();
     const speech = await request.post("http://127.0.0.1:18880/v1/audio/speech", { data: {
-      model: "kokoro", voice: "af_heart", input: "What is the name of the bird we are discussing, and where does it live?", response_format: "pcm",
+      model: "phonon", voice: "anton", input: "What is the name of the bird we are discussing, and where does it live?", response_format: "pcm",
     } });
     expect(speech.ok()).toBeTruthy();
     const audio = await speech.body();

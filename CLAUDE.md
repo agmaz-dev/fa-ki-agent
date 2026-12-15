@@ -135,3 +135,7 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - Erststart: `apps/desktop/src/main/bundled-services.ts` kopiert die Vorlage-DB (nur wenn keine DB existiert) und führt install.sh aus: entpackt nach `~/.local/share/overtchat` und `~/Library/LaunchAgents`, passt Pfade an, wenn der Benutzername abweicht. Ist `local-ai/server.py` schon da, werden nur die beiden Skripte aktualisiert.
 - Die DMG enthält Schlüssel (OpenRouter, Hugging Face) und Chats: nicht weitergeben. KI-Modelle (`~/KI-Modelle`) und die Claude-Anmeldung sind nicht enthalten.
 - Zusammensetzen lokal (kein Bauen): CI-ZIP + overtchat-local/overtchat-speech aus der installierten App + Payload, mit „OvertChat Feri Lokal“ signieren, per hdiutil als DMG packen.
+
+## Aufräumen (15.12.2026)
+- Kokoro, Torch und Docker-Standardadressen sind aus dem Mac-Teil entfernt: Sprachdienst kennt nur noch Phonon (TTS_MODELS), `speech/apple/requirements.*` ohne kokoro/torch/misaki/spacy (Lock von 2738 auf 1151 Zeilen), Standard-Adressen der Web-App sind `http://127.0.0.1:5093` (Sprache) und `:5095` (lokale KI); Umgebungsvariable `KOKORO_URL` heißt jetzt `TTS_URL`. CLI/Docker-Teile (`apps/cli`, `compose.yml`, `voice/`, Website) wurden nicht angefasst.
+- feri-desktop.yml führt zusätzlich `speech:check`, die Web-Tests für Sprache/DB/Anmeldung/Feri und die Python-Tests des Sprachdienstes aus.

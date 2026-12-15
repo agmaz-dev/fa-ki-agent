@@ -18,7 +18,7 @@ export function localAiConnection(): { url: string; token: string } {
   }
   const stored = readFeriSettings().localAi ?? {};
   return {
-    url: (process.env.FERI_LOCAL_AI_URL ?? stored.url ?? "http://host.docker.internal:5095").replace(/\/$/, ""),
+    url: (process.env.FERI_LOCAL_AI_URL ?? stored.url ?? "http://127.0.0.1:5095").replace(/\/$/, ""),
     token: process.env.FERI_LOCAL_AI_TOKEN ?? stored.token ?? "",
   };
 }

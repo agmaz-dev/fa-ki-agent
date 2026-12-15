@@ -19,7 +19,6 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 
 # Set before importing either runtime, including on the inference thread.
-os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
 import numpy as np
@@ -28,8 +27,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 TTS_MODEL = "phonon"
-# Older server settings still ask for Kokoro; Phonon answers those requests.
-TTS_MODELS = {"phonon", "kokoro"}
+TTS_MODELS = {"phonon"}
 TTS_VOICE = "anton"
 STT_MODEL = "parakeet-tdt-0.6b-v3"
 MAX_UPLOAD = 25 * 1024 * 1024
@@ -82,7 +80,7 @@ class AudioBuffer(io.RawIOBase):
 
 
 class AudioEncoder:
-    """One codec context per response, as in Kokoro-FastAPI's streaming writer."""
+    """One codec context per response, for streaming audio."""
     def __init__(self, fmt: str):
         import av
         self.av = av
@@ -358,7 +356,7 @@ def create_app(config: dict, model_factory=Models) -> FastAPI:
             raise HTTPException(400, "Unsupported model or response format")
         if not body.input.strip():
             raise HTTPException(400, "Empty text")
-        # Every requested voice (also old Kokoro names) is spoken by Anton.
+        # Every requested voice is spoken by Anton.
         body.voice = TTS_VOICE
         worker.reserve()
         stopped = threading.Event()

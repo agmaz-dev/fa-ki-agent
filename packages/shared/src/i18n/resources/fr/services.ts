@@ -39,7 +39,7 @@ export const services: Translation["services"] = {
       updatedTitle: "Synthèse vocale mise à jour",
       updateErrorTitle: "Impossible de mettre à jour la synthèse vocale",
       providers: {
-        bundled: "Kokoro auto-hébergé",
+        bundled: "Voix intégrée (Phonon)",
         "openai-compatible": "API compatible OpenAI",
         disabled: "Désactivé",
       },

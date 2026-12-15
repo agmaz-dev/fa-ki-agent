@@ -1,7 +1,7 @@
 """OvertChat Feri – Mac-Werkzeuge als MCP-Server (Streamable HTTP).
 
-Läuft nur auf 127.0.0.1 und nur mit Bearer-Token. Der OvertChat-Container
-erreicht ihn über http://host.docker.internal:5094/mcp. Gestartet und beendet
+Läuft nur auf 127.0.0.1 und nur mit Bearer-Token. Die App erreicht ihn
+über http://127.0.0.1:5094/mcp. Gestartet und beendet
 wird er von der Desktop-App (launchd-Job de.agmaz.overtchatferi.mactools).
 """
 
@@ -206,7 +206,7 @@ def build_app():
     app = mcp.streamable_http_app(
         stateless_http=True,
         transport_security=TransportSecuritySettings(
-            allowed_hosts=[f"127.0.0.1:{PORT}", f"localhost:{PORT}", f"host.docker.internal:{PORT}"],
+            allowed_hosts=[f"127.0.0.1:{PORT}", f"localhost:{PORT}"],
         ),
     )
     inner = app

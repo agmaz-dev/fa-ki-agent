@@ -141,7 +141,7 @@ test("CPU speech through app origin: text to voice to text, canonical history, a
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
-  for (const [id, url, model] of [["tts", providerUrl.replace(/\/v1$/, "/tts"), "kokoro"], ["stt", "http://127.0.0.1:15092", "parakeet-tdt-0.6b-v3"]]) {
+  for (const [id, url, model] of [["tts", providerUrl.replace(/\/v1$/, "/tts"), "phonon"], ["stt", "http://127.0.0.1:15092", "parakeet-tdt-0.6b-v3"]]) {
     const db = openE2eDatabase();
     db.prepare("UPDATE server_capabilities SET provider='openai-compatible', base_url=?, model=?, api_key=NULL WHERE id=?").run(url, model, id);
     db.close();
@@ -181,7 +181,7 @@ test("CPU speech through app origin: text to voice to text, canonical history, a
   // Real synthesized speech is paced into the browser's existing socket. The
   // real worklet still receives/plays output; the synthetic mic is kept silent.
   const speech = await request.post("http://127.0.0.1:18880/v1/audio/speech", { data: {
-    model: "kokoro", voice: "af_heart", input: "Please tell me about the blue heron.", response_format: "pcm",
+    model: "phonon", voice: "anton", input: "Please tell me about the blue heron.", response_format: "pcm",
   } });
   expect(speech.ok()).toBeTruthy();
   const pcm = Buffer.concat([await speech.body(), Buffer.alloc(24_000 * 2 * 2)]);
@@ -323,7 +323,7 @@ test("CPU speech through app origin: text to voice to text, canonical history, a
   await expect(page.getByRole("button", { name: "End voice session" })).toBeVisible();
   await expect(page.getByText("Not confirmed sent.", { exact: false })).toHaveCount(0);
 
-  // Inspect the actual input reaching real Kokoro, including citations split
+  // Inspect the actual input reaching the real speech service, including citations split
   // across provider deltas, while canonical history retains the rich answer.
   citationResponse = true;
   speechInputs = [];

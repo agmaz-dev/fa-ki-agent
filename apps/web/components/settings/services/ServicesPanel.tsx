@@ -344,7 +344,7 @@ function CapabilitySection({
             placeholder={
               draft.id === "search"
                 ? // eslint-disable-next-line i18next/no-literal-string -- example URL placeholder
-                  "http://host.docker.internal:8088"
+                  "http://127.0.0.1:8088"
                 : // eslint-disable-next-line i18next/no-literal-string -- example URL placeholder
                   "https://api.openai.com/v1"
             }
