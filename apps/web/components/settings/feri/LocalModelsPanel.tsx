@@ -14,6 +14,7 @@ import {
   type Download as DownloadJob,
   type LocalModel,
   estimateGb,
+  sizeFromSafetensors,
   fitsMemory,
   formatGb,
   guessCapabilities,
@@ -46,6 +47,7 @@ interface HfResult {
   tags?: string[];
   downloads?: number;
   createdAt?: string;
+  safetensors?: { parameters?: Record<string, number> };
   catalog?: { name: string; owner: string; gb: number; caps: string };
 }
 
@@ -618,7 +620,7 @@ function HfSearch({
           const params = new URLSearchParams({
             sort: order.field, direction: order.direction, limit: "25", filter: targetFormat,
           });
-          for (const field of ["createdAt", "downloads", "library_name", "pipeline_tag", "tags"]) {
+          for (const field of ["createdAt", "downloads", "library_name", "pipeline_tag", "safetensors", "tags"]) {
             params.append("expand[]", field);
           }
           const requests = searchTerm
@@ -668,7 +670,7 @@ function HfSearch({
   const rows: ModelRow[] = useMemo(
     () =>
       results.filter((r) => !pendingRepos.has(r.id)).map((r) => {
-        const gb = r.catalog?.gb ?? estimateGb(r.id);
+        const gb = r.catalog?.gb ?? sizeFromSafetensors(r.id, r.safetensors?.parameters) ?? estimateGb(r.id);
         const name = r.catalog?.name ?? prettyName(r.id);
         const caps = r.catalog?.caps ?? guessCapabilities(r.id, r.pipeline_tag, r.tags);
         return {
