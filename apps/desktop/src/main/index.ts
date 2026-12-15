@@ -11,6 +11,7 @@ import { flushSettings, loadSettings } from "./settings";
 import { getMainWindow, openMainWindow } from "./window";
 import { startUpdates } from "./updates";
 import { startSpeechService, stopSpeechService } from "./speech";
+import { installBundledServices } from "./bundled-services";
 import { switchTunnelOffAtStart } from "./tunnel";
 import { hasLocalBackend, startLocalBackend, stopLocalBackend } from "./local-backend";
 import { watchSideBrowserRequests } from "./side-browser";
@@ -52,6 +53,7 @@ if (!app.requestSingleInstanceLock()) {
     loadSettings(!local);
     if (local) {
       try {
+        await installBundledServices(app.getPath("userData"));
         await startLocalBackend(app.getPath("userData"));
       } catch (error) {
         dialog.showErrorBox("OvertChat Feri", error instanceof Error ? error.message : String(error));

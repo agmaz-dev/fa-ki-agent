@@ -129,3 +129,9 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - Jede Antwort zeigt das Modell, soweit bekannt.
 - Installation (15.12.2026): Der CI-Build enthält **nicht** `overtchat-local` und `overtchat-speech`. Nie das CI-ZIP direkt ersetzen: beide Ordner aus der installierten App in `Contents/Resources` übernehmen, mit „OvertChat Feri Lokal“ signieren, dann austauschen. Hilfsdienste startet die App selbst; ein verwaister `local-ai/server.py` auf 5095 blockiert den neuen.
 - Agenten-Chats stehen links in der Seitenleiste (`TeamChatList.tsx`), Löschen mit Nachfrage über `/api/team/delete`; Arbeitsordner bleiben erhalten.
+
+## Eine DMG für alles (15.12.2026)
+- Die DMG enthält die App plus `Resources/overtchat-services` (dienste.tar.gz, VERSION, ORIGINAL_HOME, install.sh = `scripts/feri/installer/install-services.sh`, Skripte local-ai/mac-tools) und `Resources/chat-vorlage.db` (Kopie der Datenbank mit Chats, Modellen, Verbindungen, Schlüsseln).
+- Erststart: `apps/desktop/src/main/bundled-services.ts` kopiert die Vorlage-DB (nur wenn keine DB existiert) und führt install.sh aus: entpackt nach `~/.local/share/overtchat` und `~/Library/LaunchAgents`, passt Pfade an, wenn der Benutzername abweicht. Ist `local-ai/server.py` schon da, werden nur die beiden Skripte aktualisiert.
+- Die DMG enthält Schlüssel (OpenRouter, Hugging Face) und Chats: nicht weitergeben. KI-Modelle (`~/KI-Modelle`) und die Claude-Anmeldung sind nicht enthalten.
+- Zusammensetzen lokal (kein Bauen): CI-ZIP + overtchat-local/overtchat-speech aus der installierten App + Payload, mit „OvertChat Feri Lokal“ signieren, per hdiutil als DMG packen.
