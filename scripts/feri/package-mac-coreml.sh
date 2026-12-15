@@ -26,8 +26,8 @@ fi
 # Diktat-Modell (Parakeet TDT 0.6B v3, CoreML) von Hugging Face.
 if [[ ! -f "$model_dir/parakeet_vocab.json" ]]; then
   uvx --from "huggingface_hub[cli]" hf download FluidInference/parakeet-tdt-0.6b-v3-coreml \
-    --include "Decoder.mlmodelc/*" "Encoder_v2.mlmodelc/*" "JointDecisionv3.mlmodelc/*" \
-    "Preprocessor.mlmodelc/*" "parakeet_vocab.json" --local-dir "$model_dir"
+    --include "Decoder.mlmodelc/*" --include "Encoder_v2.mlmodelc/*" --include "JointDecisionv3.mlmodelc/*" \
+    --include "Preprocessor.mlmodelc/*" --include "parakeet_vocab.json" --local-dir "$model_dir"
 fi
 for part in Decoder.mlmodelc Encoder_v2.mlmodelc JointDecisionv3.mlmodelc Preprocessor.mlmodelc parakeet_vocab.json; do
   test -e "$model_dir/$part"
