@@ -1,10 +1,20 @@
 name: OvertChat Feri Desktop (Mac)
 
+# Baut die eigenständige Mac-App (Server, lokale KI, Sprache, Mac-Werkzeuge) als DMG
+# und legt sie im Release "desktop-aktuell" ab. Läuft auf jedem Mac mit Apple Silicon,
+# ohne Homebrew und ohne Docker.
+
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["apps/desktop/**", "apps/web/**", "packages/shared/**", ".github/workflows/feri-desktop.yml"]
+    paths:
+      - "apps/desktop/**"
+      - "apps/web/**"
+      - "packages/shared/**"
+      - "scripts/feri/**"
+      - "speech/apple/**"
+      - ".github/workflows/feri-desktop.yml"
 
 permissions:
   contents: write
@@ -16,23 +26,40 @@ concurrency:
 jobs:
   mac:
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
+      - uses: astral-sh/setup-uv@v6
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck -w apps/desktop --
       - run: npm run test -w apps/desktop --
-      - run: npm run package:mac -w apps/desktop -- --arm64
-      - name: App veröffentlichen
+      - name: Web-App bauen
+        env:
+          DATABASE_URL: ":memory:"
+          BETTER_AUTH_SECRET: ci-build-only-secret-not-used-at-runtime
+          BETTER_AUTH_URL: http://127.0.0.1:4717
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: npm run build -w apps/web -- --webpack
+      - name: Mac-App und DMG bauen
+        run: bash scripts/feri/package-mac-coreml.sh "$RUNNER_TEMP/feri"
+      - name: DMG veröffentlichen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd apps/desktop/release/mac-arm64
-          ditto -c -k --keepParent "OvertChat Feri.app" "$GITHUB_WORKSPACE/OvertChat-Feri-Mac.zip"
-          cd "$GITHUB_WORKSPACE"
+          dmg="$RUNNER_TEMP/feri/OvertChat-Feri-Mac.dmg"
+          ls -lh "$dmg"
+          cat > notes.md <<EOF
+          Automatisch gebaut aus ${GITHUB_SHA::8}. Mac mit Apple Silicon, ab macOS 14.
+
+          Installation: DMG öffnen, „OvertChat Feri“ in „Programme“ ziehen, App öffnen.
+          Beim ersten Öffnen meldet macOS, dass die App nicht geprüft werden kann:
+          Systemeinstellungen → Datenschutz & Sicherheit → „Trotzdem öffnen“.
+          Die Dienste (lokale KI, Diktat, Mac-Werkzeuge) richtet die App beim Start selbst ein.
+          EOF
           gh release delete desktop-aktuell --yes --cleanup-tag || true
-          gh release create desktop-aktuell OvertChat-Feri-Mac.zip --title "OvertChat Feri Mac (aktuell)" --notes "Automatisch gebaut aus ${GITHUB_SHA::8}. Apple Silicon." --latest=false
+          gh release create desktop-aktuell "$dmg" --title "OvertChat Feri Mac (aktuell)" \
+            --notes-file notes.md --latest=false
