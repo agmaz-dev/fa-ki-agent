@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiUrl } from "@/lib/api-url";
 import { modelConfigKeys } from "@/lib/queries/keys";
+import type { ReasoningEffort } from "@overtchat/shared";
 
 /** OvertChat Feri: browser side of the local AI service on the Mac. */
 
@@ -50,6 +51,10 @@ export interface LocalModel {
   sizeBytes: number;
   capabilities: string;
   thinkingSwitch?: "template" | "vision" | null;
+  /** The template has an enable_thinking on/off switch. */
+  thinkingToggle?: boolean;
+  /** reasoning_effort levels the template accepts. */
+  thinkingEfforts?: ReasoningEffort[];
 }
 
 export interface Download {
@@ -75,6 +80,8 @@ export interface TunedModel {
   base: string;
   baseName: string;
   thinkingSwitch?: LocalModel["thinkingSwitch"];
+  thinkingToggle?: LocalModel["thinkingToggle"];
+  thinkingEfforts?: LocalModel["thinkingEfforts"];
   examples: number;
   strength: string;
   created: string;
