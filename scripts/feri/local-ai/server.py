@@ -209,15 +209,15 @@ def gguf_chat_template(path: Path) -> str:
     return ""
 
 
-@lru_cache(maxsize=256)
-def template_has_thinking_switch(path: Path, version: int) -> bool:
-    from jinja2 import Environment, TemplateSyntaxError, nodes
+REASONING_EFFORTS = ("minimal", "low", "medium", "high", "xhigh", "max")
 
+
+def read_chat_template(path: Path) -> str:
     try:
         if path.suffix == ".gguf":
             template = gguf_chat_template(path)
         elif path.stat().st_size > 1024 * 1024:
-            return False
+            return ""
         elif path.suffix == ".jinja":
             template = path.read_text()
         else:
@@ -227,28 +227,85 @@ def template_has_thinking_switch(path: Path, version: int) -> bool:
                                  if isinstance(item, dict) and item.get("name") == "default"), "")
             elif isinstance(template, dict):
                 template = template.get("default", "")
-        if not isinstance(template, str) or "enable_thinking" not in template:
-            return False
-        syntax = Environment(extensions=["jinja2.ext.loopcontrols", "jinja2.ext.do"]).parse(template)
-        return any(node.name == "enable_thinking" and node.ctx == "load" for node in syntax.find_all(nodes.Name))
-    except (OSError, ValueError, AttributeError, KeyError, struct.error, TemplateSyntaxError):
-        return False
+    except (OSError, ValueError, AttributeError, KeyError, struct.error):
+        return ""
+    return template if isinstance(template, str) else ""
+
+
+def parse_chat_template(template: str):
+    """Parse a chat template; tags plain Jinja does not know (e.g. Hugging Face's
+    {% generation %}) are dropped, as they never decide how a prompt is rendered."""
+    from jinja2 import Environment, TemplateSyntaxError
+
+    env = Environment(extensions=["jinja2.ext.loopcontrols", "jinja2.ext.do"])
+    for _ in range(10):
+        try:
+            return env.parse(template), template
+        except TemplateSyntaxError as error:
+            unknown = re.search(r"unknown tag '(\w+)'", str(error))
+            if not unknown:
+                break
+            tag = re.escape(unknown.group(1))
+            template = re.sub(r"\{%%-?\s*(?:end)?%s\b.*?-?%%\}" % tag, "", template, flags=re.S)
+    return None, template
+
+
+@lru_cache(maxsize=256)
+def template_thinking(path: Path, version: int) -> tuple[bool, tuple[str, ...]]:
+    """(has an enable_thinking switch, effort levels the template accepts)."""
+    from jinja2 import nodes
+
+    template = read_chat_template(path)
+    if "enable_thinking" not in template and "reasoning_" not in template:
+        return False, ()
+    tree, cleaned = parse_chat_template(template)
+    if tree is None:
+        code = re.sub(r"\{#.*?#\}", "", template, flags=re.S)
+        tags = re.findall(r"\{[{%](.*?)[%}]\}", code, flags=re.S)
+        return any("enable_thinking" in tag for tag in tags), ()
+    switch = any(node.name == "enable_thinking" and node.ctx == "load" for node in tree.find_all(nodes.Name))
+    efforts: set[str] = set()
+    names = {node.name for node in tree.find_all(nodes.Name) if node.ctx == "load"}
+    if names & {"reasoning_effort", "reasoning_strength"}:
+        # Any effort word the template spells out is one it handles.
+        efforts = {node.value for node in tree.find_all(nodes.Const)
+                   if isinstance(node.value, str) and node.value in REASONING_EFFORTS}
+        try:
+            from mlx_vlm.server.model_discovery import _declared_reasoning_efforts
+            efforts |= set(_declared_reasoning_efforts(cleaned) or [])
+        except Exception:
+            pass
+    return switch, tuple(level for level in REASONING_EFFORTS if level in efforts)
+
+
+def thinking_template(model: Path) -> Path:
+    if model.suffix == ".gguf":
+        return model
+    template = model / "chat_template.jinja"
+    return template if template.is_file() else model / "tokenizer_config.json"
+
+
+def model_thinking(model: Path) -> tuple[bool, tuple[str, ...]]:
+    template = thinking_template(model)
+    try:
+        return template_thinking(template, template.stat().st_mtime_ns)
+    except OSError:
+        return False, ()
 
 
 def thinking_switch(model: Path) -> str | None:
-    if model.suffix == ".gguf":
-        template = model
-    else:
-        template = model / "chat_template.jinja"
-        if not template.is_file():
-            template = model / "tokenizer_config.json"
-    try:
-        supported = template_has_thinking_switch(template, template.stat().st_mtime_ns)
-    except OSError:
-        return None
-    if not supported:
+    """How thinking fields reach the template: top-level (mlx-vlm) or chat_template_kwargs."""
+    switch, efforts = model_thinking(model)
+    if not switch and not efforts:
         return None
     return "vision" if model.suffix != ".gguf" and is_vision_model(str(model)) else "template"
+
+
+def thinking_fields(model: Path) -> dict:
+    kind = thinking_switch(model)
+    switch, efforts = model_thinking(model)
+    return {"thinkingSwitch": kind, "thinkingToggle": bool(kind and switch),
+            "thinkingEfforts": list(efforts) if kind else []}
 
 
 def list_models() -> list[dict]:
@@ -269,7 +326,7 @@ def list_models() -> list[dict]:
             "format": fmt,
             "sizeBytes": dir_size(folder),
             "capabilities": meta.get("capabilities", ""),
-            "thinkingSwitch": thinking_switch(Path(path)),
+            **thinking_fields(Path(path)),
         })
     return out
 
@@ -283,7 +340,7 @@ def list_tuned() -> list[dict]:
         if not info:
             continue
         out.append({**info, "path": str(folder), "sizeBytes": dir_size(folder),
-                    "thinkingSwitch": thinking_switch(folder)})
+                    **thinking_fields(folder)})
     out.sort(key=lambda x: x.get("created", ""), reverse=True)
     return out
 
