@@ -1,6 +1,6 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { setServer, setSessionToken } from "./settings";
@@ -12,6 +12,42 @@ let backend: ChildProcess | undefined;
 
 export function hasLocalBackend(): boolean {
   return process.platform === "darwin" && existsSync(path.join(resources(), "apps/web/server.js"));
+}
+
+/** Address and key of the Mac speech service, read from its LaunchAgent and service.json. */
+function speechEnvironment(): Record<string, string> {
+  const agents = path.join(os.homedir(), "Library", "LaunchAgents");
+  if (!existsSync(agents)) return {};
+  for (const name of readdirSync(agents)) {
+    if (!/^com\.overtchat\.speech\.[a-f0-9]+\.plist$/.test(name)) continue;
+    try {
+      const agent = JSON.parse(execFileSync("/usr/bin/plutil", ["-convert", "json", "-o", "-", path.join(agents, name)], {
+        encoding: "utf8",
+        timeout: 5000,
+      })) as { ProgramArguments?: string[] };
+      const args = agent.ProgramArguments ?? [];
+      const configPath = args[args.indexOf("--config") + 1];
+      if (!configPath || !existsSync(configPath)) continue;
+      const config = JSON.parse(readFileSync(configPath, "utf8")) as {
+        port?: number;
+        token?: string;
+        capabilities?: string[];
+      };
+      const url = `http://127.0.0.1:${config.port ?? 5093}`;
+      const capabilities = config.capabilities ?? [];
+      return {
+        OVERTCHAT_INSTALLED_CAPABILITIES: ["search", ...capabilities.filter((id) => id === "tts" || id === "stt")].join(","),
+        OVERTCHAT_BUNDLED_STT_URL: url,
+        OVERTCHAT_BUNDLED_TTS_URL: url,
+        ...(capabilities.includes("stt") ? { STT_PROVIDER: "bundled" } : {}),
+        ...(capabilities.includes("tts") ? { TTS_PROVIDER: "bundled" } : { TTS_PROVIDER: "disabled" }),
+        ...(config.token ? { OVERTCHAT_BUNDLED_SPEECH_TOKEN: config.token } : {}),
+      };
+    } catch (error) {
+      console.error(`Could not read speech service ${name}`, error);
+    }
+  }
+  return {};
 }
 
 export async function startLocalBackend(userData: string): Promise<void> {
@@ -26,6 +62,10 @@ export async function startLocalBackend(userData: string): Promise<void> {
     stdio: ["pipe", "ignore", "inherit"],
     env: {
       ...process.env,
+      ...speechEnvironment(),
+      // A Node copied from Homebrew looks for CA certificates under /opt/homebrew.
+      // macOS ships its own bundle on every Mac, so HTTPS works without Homebrew.
+      ...(process.env.SSL_CERT_FILE || !existsSync("/etc/ssl/cert.pem") ? {} : { SSL_CERT_FILE: "/etc/ssl/cert.pem" }),
       NODE_ENV: "production",
       HOSTNAME: "127.0.0.1",
       PORT: String(port),
