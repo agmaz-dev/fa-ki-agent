@@ -64,6 +64,7 @@ import {
 } from "@/lib/queries/agentConnections";
 import { LinkPendingIndicator } from "@/components/ui/link-pending-indicator";
 import { toast } from "@/components/ui/toast";
+import { TeamChatList } from "@/components/feri/TeamChatList";
 import { motionClasses } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -334,7 +335,10 @@ function AdminSidebarBody({ chat }: { chat: React.ReactNode }) {
       <SidebarModeToggle mode={mode} agentCounts={agentCounts} />
       <div className="flex-1 overflow-y-auto px-2 pb-2">
         {mode === "agents" ? (
-          <AgentsSidebar connections={connections} isPending={isPending} />
+          <>
+            <TeamChatList />
+            <AgentsSidebar connections={connections} isPending={isPending} />
+          </>
         ) : (
           chat
         )}

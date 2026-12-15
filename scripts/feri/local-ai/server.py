@@ -1669,6 +1669,21 @@ def team_public(run: dict) -> dict:
         "members": [{k: v for k, v in m.items() if k != "pid"} for m in run["members"]]}
 
 
+def team_delete(chat_id: str) -> dict:
+    """Remove a chat from the history; its working folder stays on disk."""
+    with team_lock:
+        chat = team_chats.get(chat_id)
+        if not chat:
+            raise RuntimeError("Chat nicht gefunden.")
+        if any(r.get("status") == "running" for r in chat["runs"]):
+            raise RuntimeError("Der Chat läuft noch. Erst stoppen.")
+        del team_chats[chat_id]
+        for run in chat["runs"]:
+            team_runs.pop(run["id"], None)
+    _save_team_chats()
+    return {"ok": True}
+
+
 def team_stop(run_id: str) -> dict:
     run = team_runs.get(run_id)
     if not run:
@@ -1916,6 +1931,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"ok": True, "target": str(target)})
             if url.path == "/api/team/start":
                 return self._json(200, team_start(b))
+            if url.path == "/api/team/delete":
+                return self._json(200, team_delete(str(b.get("id") or "")))
             if url.path == "/api/team/stop":
                 return self._json(200, team_stop(str(b.get("id") or "")))
             if url.path == "/api/choose-folder":

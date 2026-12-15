@@ -319,6 +319,8 @@ export const feri = {
     defaultModel: "Default model",
     effort: "Effort",
     defaultEffort: "As below",
+    deleteChat: "Delete chat",
+    deleteChatConfirm: "Delete chat “{{title}}”? The working folder is kept.",
     taskPlaceholder:
       "Task for {{name}}, e.g. “Use Antigravity and 4 agents to find more categories for electronics”",
     noLead: "No lead",

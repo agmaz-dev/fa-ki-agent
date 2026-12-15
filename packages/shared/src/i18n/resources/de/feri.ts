@@ -329,6 +329,8 @@ export const feri: Translation["feri"] = {
     defaultModel: "Standard-Modell",
     effort: "Stärke",
     defaultEffort: "Wie unten",
+    deleteChat: "Chat löschen",
+    deleteChatConfirm: "Chat „{{title}}“ löschen? Der Arbeitsordner bleibt erhalten.",
     taskPlaceholder:
       "Auftrag an {{name}}, z. B. „Such mit Antigravity und 4 Agenten nach mehr Kategorien für Elektrowaren“",
     noLead: "Kein Leiter",
