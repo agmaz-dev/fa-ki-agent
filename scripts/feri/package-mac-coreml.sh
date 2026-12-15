@@ -36,7 +36,9 @@ done
 export CLANG_MODULE_CACHE_PATH="$build_dir/modules"
 swift_args=(--package-path speech/apple/coreml --scratch-path "$build_dir/swift"
   --cache-path "$build_dir/swift-cache" --config-path "$build_dir/swift-config"
-  --security-path "$build_dir/swift-security" -c release -j 4)
+  --security-path "$build_dir/swift-security" -c release -j 4
+  # FluidAudio 0.9.0 does not compile under the stricter Swift 6 checks of newer Xcode.
+  -Xswiftc -swift-version -Xswiftc 5)
 swift build --build-system native "${swift_args[@]}" || swift build "${swift_args[@]}"
 
 package_args=(--arm64 --config.directories.output="$build_dir/desktop" --config.mac.minimumSystemVersion=14.0)
