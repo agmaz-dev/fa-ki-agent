@@ -13,14 +13,23 @@ type ServiceConfig = {
   StandardOutPath: string;
 };
 
-// Electron owns the write end of the pipe. EOF stops the service even if
-// Electron is force-quit and its normal quit handlers do not run.
+// Electron owns the write end of the pipe. EOF stops the service (and any child
+// processes it spawned) even if Electron is force-quit and normal handlers don't run.
 const runUntilPipeCloses = `
 "$@" </dev/null &
 service=$!
 IFS= read -r unused
 kill -TERM "$service" 2>/dev/null
-wait "$service"
+pkill -TERM -P "$service" 2>/dev/null
+for _ in 1 2 3 4 5 6; do
+  kill -0 "$service" 2>/dev/null || break
+  sleep 0.25
+done
+if kill -0 "$service" 2>/dev/null; then
+  pkill -KILL -P "$service" 2>/dev/null
+  kill -KILL "$service" 2>/dev/null
+fi
+wait "$service" 2>/dev/null
 `;
 
 function unloadLegacyJob(label: string): void {

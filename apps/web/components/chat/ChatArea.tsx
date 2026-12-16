@@ -963,6 +963,7 @@ export function ChatArea({
     onSend: (text) => {
       handleSubmit(text, []);
     },
+    onInterrupt: handleStop,
     busy: streaming,
     latestReplyId: lastAssistant?.id ?? null,
     latestReplyText: lastAssistantText,

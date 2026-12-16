@@ -1,9 +1,0 @@
-/install-manifest.json
-  Cache-Control: no-cache
-
-/install
-  Cache-Control: no-cache
-
-/install.ps1
-  Cache-Control: no-cache
-  Content-Type: text/plain; charset=utf-8

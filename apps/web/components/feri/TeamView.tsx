@@ -254,6 +254,9 @@ export function TeamView() {
       speech.stop();
       void send(text);
     },
+    onInterrupt: () => {
+      void stop();
+    },
     busy: sending || Boolean(running),
     latestReplyId: latestFinishedRun?.id ?? null,
     latestReplyText,

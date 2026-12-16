@@ -12,11 +12,17 @@ export interface LiveMatrixVoiceHandle {
   active: boolean;
   muted: boolean;
   phase: LiveVoicePhase;
+  queuedCount: number;
   audioLevelRef: React.MutableRefObject<number>;
   start: () => Promise<void>;
   stop: () => void;
   toggleMute: () => void;
 }
+
+const PURE_STOP_RE =
+  /^(stopp?|halt|abbrechen|abbruch|aufhören|aufhoeren|warte(\s+mal)?|genug|ruhe|still|lass\s+gut\s+sein)[.!?\s]*$/i;
+const INTERRUPT_PREFIX_RE =
+  /^(stopp?|halt|abbrechen|warte(\s+mal)?|vergiss\s+das)[,:\s]+(.+)$/i;
 
 /** Downsamples Float32 PCM to 16 kHz mono 16-bit WAV so Parakeet decodes it immediately. */
 function encodeWav16k(chunks: Float32Array[], sourceRate: number): Blob {
@@ -88,11 +94,13 @@ function takeCompleteSentences(text: string): { sentences: string[]; rest: strin
 
 export function useLiveMatrixVoice({
   onSend,
+  onInterrupt,
   busy,
   latestReplyId,
   latestReplyText,
 }: {
   onSend: (text: string) => void;
+  onInterrupt?: () => void;
   busy: boolean;
   latestReplyId: string | null;
   latestReplyText: string;
@@ -100,6 +108,7 @@ export function useLiveMatrixVoice({
   const [active, setActive] = useState(false);
   const [muted, setMuted] = useState(false);
   const [phase, setPhase] = useState<LiveVoicePhase>("listening");
+  const [queuedCount, setQueuedCount] = useState(0);
 
   const activeRef = useRef(false);
   const mutedRef = useRef(false);
@@ -107,20 +116,27 @@ export function useLiveMatrixVoice({
   const phaseRef = useRef<LiveVoicePhase>("listening");
   const audioLevelRef = useRef(0);
   const onSendRef = useRef(onSend);
+  const onInterruptRef = useRef(onInterrupt);
   onSendRef.current = onSend;
+  onInterruptRef.current = onInterrupt;
   busyRef.current = busy;
   mutedRef.current = muted;
   phaseRef.current = phase;
 
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
-  const processorRef = useRef<ScriptProcessorNode | null>(null);
-  const activeSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const captureNodeRef = useRef<AudioNode | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const activeSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
+  const nextPlayTimeRef = useRef(0);
   const levelRafRef = useRef(0);
+
+  // Follow-up queue when user speaks while the worker/model is still busy
+  const queuedFollowUpsRef = useRef<string[]>([]);
 
   // Sentence-level streaming TTS queue
   const ttsQueueRef = useRef<Array<{ text: string; promise: Promise<ArrayBuffer | null> }>>([]);
-  const ttsPlayingRef = useRef(false);
+  const ttsDrainingRef = useRef(false);
   const ttsAbortRef = useRef<AbortController | null>(null);
   const trackedReplyIdRef = useRef<string | null>(latestReplyId);
   const spokenCharOffsetRef = useRef(0);
@@ -130,36 +146,53 @@ export function useLiveMatrixVoice({
     ttsAbortRef.current?.abort();
     ttsAbortRef.current = null;
     ttsQueueRef.current = [];
-    ttsPlayingRef.current = false;
+    ttsDrainingRef.current = false;
+    nextPlayTimeRef.current = 0;
     cancelAnimationFrame(levelRafRef.current);
-    if (activeSourceRef.current) {
+    for (const source of activeSourcesRef.current) {
       try {
-        activeSourceRef.current.onended = null;
-        activeSourceRef.current.stop();
-        activeSourceRef.current.disconnect();
+        source.onended = null;
+        source.stop();
+        source.disconnect();
       } catch {
         // ignore
       }
-      activeSourceRef.current = null;
     }
+    activeSourcesRef.current.clear();
     audioLevelRef.current = 0;
   }, []);
 
   const stop = useCallback(() => {
     activeRef.current = false;
     awaitingNewReplyRef.current = false;
+    queuedFollowUpsRef.current = [];
+    setQueuedCount(0);
     setActive(false);
     setMuted(false);
     setPhase("listening");
     stopPlayback();
-    if (processorRef.current) {
-      processorRef.current.onaudioprocess = null;
+    if (captureNodeRef.current) {
+      const node = captureNodeRef.current;
+      if ("port" in node && node.port && typeof (node.port as MessagePort).onmessage !== "undefined") {
+        (node.port as MessagePort).onmessage = null;
+      }
+      if ("onaudioprocess" in node) {
+        (node as ScriptProcessorNode).onaudioprocess = null;
+      }
       try {
-        processorRef.current.disconnect();
+        node.disconnect();
       } catch {
         // ignore
       }
-      processorRef.current = null;
+      captureNodeRef.current = null;
+    }
+    if (analyserRef.current) {
+      try {
+        analyserRef.current.disconnect();
+      } catch {
+        // ignore
+      }
+      analyserRef.current = null;
     }
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
@@ -169,9 +202,43 @@ export function useLiveMatrixVoice({
 
   useEffect(() => () => stop(), [stop]);
 
+  // Flush queued follow-up messages automatically the moment the current work finishes
+  useEffect(() => {
+    if (!active || busy) return;
+    if (queuedFollowUpsRef.current.length === 0) return;
+    const combined = queuedFollowUpsRef.current.join(" ").trim();
+    queuedFollowUpsRef.current = [];
+    setQueuedCount(0);
+    if (combined) {
+      awaitingNewReplyRef.current = true;
+      setPhase("thinking");
+      onSendRef.current(combined);
+    }
+  }, [active, busy]);
+
+  const startLevelMeter = useCallback((analyser: AnalyserNode) => {
+    cancelAnimationFrame(levelRafRef.current);
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    const track = () => {
+      if (!activeRef.current || activeSourcesRef.current.size === 0) {
+        audioLevelRef.current = 0;
+        return;
+      }
+      analyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) {
+        const v = (data[i] - 128) / 128;
+        sum += v * v;
+      }
+      audioLevelRef.current = Math.sqrt(sum / data.length);
+      levelRafRef.current = requestAnimationFrame(track);
+    };
+    levelRafRef.current = requestAnimationFrame(track);
+  }, []);
+
   const drainTtsQueue = useCallback(async () => {
-    if (ttsPlayingRef.current || !activeRef.current) return;
-    ttsPlayingRef.current = true;
+    if (ttsDrainingRef.current || !activeRef.current) return;
+    ttsDrainingRef.current = true;
     try {
       while (activeRef.current && ttsQueueRef.current.length > 0) {
         const item = ttsQueueRef.current.shift()!;
@@ -182,63 +249,60 @@ export function useLiveMatrixVoice({
         audioCtxRef.current = ctx;
         if (ctx.state === "suspended") await ctx.resume();
 
+        let analyser = analyserRef.current;
+        if (!analyser || analyser.context !== ctx) {
+          analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          analyser.connect(ctx.destination);
+          analyserRef.current = analyser;
+        }
+
         const decoded = await ctx.decodeAudioData(bytes.slice(0));
         if (!activeRef.current) break;
 
+        const source = ctx.createBufferSource();
+        source.buffer = decoded;
+        source.connect(analyser);
+
+        const now = ctx.currentTime;
+        const startAt = Math.max(now + 0.015, nextPlayTimeRef.current);
+        nextPlayTimeRef.current = startAt + decoded.duration;
+
+        activeSourcesRef.current.add(source);
         setPhase("speaking");
-        await new Promise<void>((resolve) => {
-          const source = ctx.createBufferSource();
-          source.buffer = decoded;
-          const analyser = ctx.createAnalyser();
-          analyser.fftSize = 256;
-          source.connect(analyser);
-          analyser.connect(ctx.destination);
-          activeSourceRef.current = source;
+        if (activeSourcesRef.current.size === 1) {
+          startLevelMeter(analyser);
+        }
 
-          const data = new Uint8Array(analyser.frequencyBinCount);
-          let finished = false;
-          const track = () => {
-            if (finished || !activeRef.current || activeSourceRef.current !== source) {
-              audioLevelRef.current = 0;
-              return;
-            }
-            analyser.getByteTimeDomainData(data);
-            let sum = 0;
-            for (let i = 0; i < data.length; i++) {
-              const v = (data[i] - 128) / 128;
-              sum += v * v;
-            }
-            audioLevelRef.current = Math.sqrt(sum / data.length);
-            levelRafRef.current = requestAnimationFrame(track);
-          };
-
-          source.onended = () => {
-            finished = true;
+        source.onended = () => {
+          activeSourcesRef.current.delete(source);
+          try {
+            source.disconnect();
+          } catch {
+            // ignore
+          }
+          if (activeSourcesRef.current.size === 0) {
             cancelAnimationFrame(levelRafRef.current);
-            if (activeSourceRef.current === source) activeSourceRef.current = null;
             audioLevelRef.current = 0;
-            try {
-              source.disconnect();
-              analyser.disconnect();
-            } catch {
-              // ignore
+            nextPlayTimeRef.current = 0;
+            if (activeRef.current && !ttsDrainingRef.current && ttsQueueRef.current.length === 0) {
+              setPhase(busyRef.current ? "thinking" : "listening");
             }
-            resolve();
-          };
-          source.start(0);
-          levelRafRef.current = requestAnimationFrame(track);
-        });
+          }
+        };
+
+        source.start(startAt);
       }
     } catch {
       audioLevelRef.current = 0;
     } finally {
-      ttsPlayingRef.current = false;
-      audioLevelRef.current = 0;
-      if (activeRef.current && ttsQueueRef.current.length === 0) {
+      ttsDrainingRef.current = false;
+      if (activeRef.current && activeSourcesRef.current.size === 0 && ttsQueueRef.current.length === 0) {
+        audioLevelRef.current = 0;
         setPhase(busyRef.current ? "thinking" : "listening");
       }
     }
-  }, []);
+  }, [startLevelMeter]);
 
   const enqueueSentence = useCallback(
     (sentence: string) => {
@@ -299,7 +363,12 @@ export function useLiveMatrixVoice({
       if (tail) {
         spokenCharOffsetRef.current = finalCleaned.length;
         enqueueSentence(tail);
-      } else if (!ttsPlayingRef.current && ttsQueueRef.current.length === 0 && !awaitingNewReplyRef.current) {
+      } else if (
+        !ttsDrainingRef.current &&
+        activeSourcesRef.current.size === 0 &&
+        ttsQueueRef.current.length === 0 &&
+        !awaitingNewReplyRef.current
+      ) {
         setPhase("listening");
       }
     }
@@ -325,14 +394,9 @@ export function useLiveMatrixVoice({
       if (ctx.state === "suspended") await ctx.resume();
 
       const micSource = ctx.createMediaStreamSource(stream);
-      const processor = ctx.createScriptProcessor(4096, 1, 1);
-      // Connect through a zero-gain node so ScriptProcessor fires without mic feedback
       const silentGain = ctx.createGain();
       silentGain.gain.value = 0;
-      micSource.connect(processor);
-      processor.connect(silentGain);
       silentGain.connect(ctx.destination);
-      processorRef.current = processor;
 
       trackedReplyIdRef.current = latestReplyId;
       spokenCharOffsetRef.current = cleanForSpeech(latestReplyText).length;
@@ -342,7 +406,8 @@ export function useLiveMatrixVoice({
       setPhase("listening");
 
       const sampleRate = ctx.sampleRate;
-      const preRollMaxChunks = Math.max(2, Math.ceil((0.45 * sampleRate) / 4096));
+      const chunkSamples = 2048;
+      const preRollMaxChunks = Math.max(3, Math.ceil((0.45 * sampleRate) / chunkSamples));
       const preRoll: Float32Array[] = [];
       let recorded: Float32Array[] = [];
       let isRecording = false;
@@ -353,7 +418,7 @@ export function useLiveMatrixVoice({
       const sendRecording = async (chunks: Float32Array[]) => {
         if (!activeRef.current || chunks.length === 0) return;
         transcribing = true;
-        setPhase("thinking");
+        if (!busyRef.current) setPhase("thinking");
         try {
           const wav = encodeWav16k(chunks, sampleRate);
           const fd = new FormData();
@@ -363,33 +428,52 @@ export function useLiveMatrixVoice({
             body: fd,
           });
           if (!res.ok || !activeRef.current) {
-            if (activeRef.current) setPhase("listening");
+            if (activeRef.current && !busyRef.current) setPhase("listening");
             return;
           }
           const json = (await res.json().catch(() => null)) as { text?: unknown } | null;
           const text = typeof json?.text === "string" ? json.text.trim() : "";
-          if (text && activeRef.current) {
-            awaitingNewReplyRef.current = true;
-            onSendRef.current(text);
-          } else if (activeRef.current) {
-            setPhase("listening");
+          if (!text || !activeRef.current) {
+            if (activeRef.current && !busyRef.current) setPhase("listening");
+            return;
           }
+
+          // Voice stop/cancel command works even while the AI is working!
+          if (PURE_STOP_RE.test(text)) {
+            stopPlayback();
+            queuedFollowUpsRef.current = [];
+            setQueuedCount(0);
+            onInterruptRef.current?.();
+            setPhase("listening");
+            return;
+          }
+
+          const interruptMatch = text.match(INTERRUPT_PREFIX_RE);
+          if (busyRef.current) {
+            if (interruptMatch?.[3]) {
+              stopPlayback();
+              onInterruptRef.current?.();
+              queuedFollowUpsRef.current = [interruptMatch[3].trim()];
+              setQueuedCount(1);
+            } else {
+              // Queue follow-up while the AI keeps working in the background
+              queuedFollowUpsRef.current.push(text);
+              setQueuedCount(queuedFollowUpsRef.current.length);
+            }
+            return;
+          }
+
+          awaitingNewReplyRef.current = true;
+          onSendRef.current(text);
         } catch {
-          if (activeRef.current) setPhase("listening");
+          if (activeRef.current && !busyRef.current) setPhase("listening");
         } finally {
           transcribing = false;
         }
       };
 
-      processor.onaudioprocess = (event) => {
+      const handleAudioFrame = (copy: Float32Array, rms: number) => {
         if (!activeRef.current) return;
-        const input = event.inputBuffer.getChannelData(0);
-        const copy = new Float32Array(input.length);
-        copy.set(input);
-
-        let sum = 0;
-        for (let i = 0; i < copy.length; i++) sum += copy[i] * copy[i];
-        const rms = Math.sqrt(sum / copy.length);
         const now = performance.now();
 
         if (mutedRef.current) {
@@ -404,13 +488,13 @@ export function useLiveMatrixVoice({
         preRoll.push(copy);
         if (preRoll.length > preRollMaxChunks) preRoll.shift();
 
-        if (busyRef.current || transcribing) return;
+        if (transcribing) return;
 
         if (phaseRef.current === "speaking") {
-          // Barge-in: loud clear voice interrupts Anton immediately
-          if (rms > 0.085) {
+          // Barge-in: clear voice interrupts Anton immediately
+          if (rms > 0.065) {
             stopPlayback();
-            setPhase("listening");
+            setPhase(busyRef.current ? "thinking" : "listening");
             recorded = [...preRoll];
             isRecording = true;
             recordStarted = now;
@@ -420,7 +504,9 @@ export function useLiveMatrixVoice({
         }
 
         if (!isRecording) {
-          if (rms > 0.016) {
+          // Slightly higher threshold while busy to avoid ambient noise false triggers
+          const startThreshold = busyRef.current ? 0.022 : 0.016;
+          if (rms > startThreshold) {
             recorded = [...preRoll];
             isRecording = true;
             recordStarted = now;
@@ -444,6 +530,39 @@ export function useLiveMatrixVoice({
           }
         }
       };
+
+      // Prefer off-main-thread AudioWorkletNode for stutter-free audio; fallback to ScriptProcessorNode
+      let workletReady = false;
+      if (ctx.audioWorklet) {
+        try {
+          await ctx.audioWorklet.addModule(apiUrl("/feri/voice-worklet.js"));
+          const workletNode = new AudioWorkletNode(ctx, "feri-voice-capture");
+          workletNode.port.onmessage = (e: MessageEvent<{ chunk: Float32Array; rms: number }>) => {
+            if (e.data?.chunk) handleAudioFrame(e.data.chunk, e.data.rms);
+          };
+          micSource.connect(workletNode);
+          workletNode.connect(silentGain);
+          captureNodeRef.current = workletNode;
+          workletReady = true;
+        } catch {
+          workletReady = false;
+        }
+      }
+
+      if (!workletReady) {
+        const processor = ctx.createScriptProcessor(4096, 1, 1);
+        micSource.connect(processor);
+        processor.connect(silentGain);
+        captureNodeRef.current = processor;
+        processor.onaudioprocess = (event) => {
+          const input = event.inputBuffer.getChannelData(0);
+          const copy = new Float32Array(input.length);
+          copy.set(input);
+          let sum = 0;
+          for (let i = 0; i < copy.length; i++) sum += copy[i] * copy[i];
+          handleAudioFrame(copy, Math.sqrt(sum / copy.length));
+        };
+      }
     } catch {
       toast.error({ title: "Mikrofon-Zugriff wurde verweigert." });
       stop();
@@ -458,6 +577,7 @@ export function useLiveMatrixVoice({
     active,
     muted,
     phase,
+    queuedCount,
     audioLevelRef,
     start,
     stop,
@@ -552,11 +672,13 @@ export function LiveMatrixVoiceHeader({ voice }: { voice: LiveMatrixVoiceHandle 
       : "#10b981";
   const statusText = voice.muted
     ? "Stummgeschaltet"
-    : voice.phase === "thinking"
-      ? "Denkt…"
-      : voice.phase === "speaking"
-        ? "Anton spricht…"
-        : "Hört zu…";
+    : voice.queuedCount > 0
+      ? `Arbeitet… (${voice.queuedCount} Nachfrage vorgemerkt)`
+      : voice.phase === "thinking"
+        ? "Arbeitet… (du kannst reinreden)"
+        : voice.phase === "speaking"
+          ? "Anton spricht…"
+          : "Hört zu…";
 
   return (
     <div className="flex items-center justify-between gap-2 pb-1">
