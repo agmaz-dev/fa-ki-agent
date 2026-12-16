@@ -1375,8 +1375,128 @@ def _json_objects(text: str) -> list[dict]:
     return out
 
 
-def _http_chat(host: str, port: int | None, path: str, body: dict, headers: dict, https: bool = False,
-               member: dict | None = None) -> str:
+TEAM_SKIP_DIRS = {".git", "node_modules", ".next", "__pycache__", ".venv", "venv", "dist", "build"}
+
+TEAM_FILE_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "ordner_auflisten",
+            "description": "Listet Dateien und Unterordner im Arbeitsordner auf.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "pfad": {"type": "string", "description": "Relativer Pfad im Arbeitsordner (Standard: '.')"}
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "datei_lesen",
+            "description": "Liest eine Textdatei aus dem Arbeitsordner.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "pfad": {"type": "string", "description": "Relativer Pfad der Datei im Arbeitsordner"}
+                },
+                "required": ["pfad"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "datei_schreiben",
+            "description": "Erstellt oder überschreibt eine Datei im Arbeitsordner.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "pfad": {"type": "string", "description": "Relativer Pfad der Datei im Arbeitsordner"},
+                    "inhalt": {"type": "string", "description": "Vollständiger Dateiinhalt"},
+                },
+                "required": ["pfad", "inhalt"],
+            },
+        },
+    },
+]
+
+
+def _resolve_in_folder(folder: str, rel_path: str) -> Path:
+    root = Path(folder).resolve()
+    raw = (rel_path or ".").strip()
+    candidate = Path(raw)
+    target = candidate.resolve() if candidate.is_absolute() else (root / candidate).resolve()
+    if target != root and root not in target.parents:
+        raise ValueError(f"Pfad liegt außerhalb des Arbeitsordners: {rel_path}")
+    return target
+
+
+def _folder_overview(folder: str, limit: int = 60) -> str:
+    root = Path(folder)
+    if not root.is_dir():
+        return "(Ordner existiert noch nicht)"
+    entries: list[str] = []
+    try:
+        for p in sorted(root.iterdir()):
+            if p.name in TEAM_SKIP_DIRS:
+                continue
+            entries.append(f"{p.name}/" if p.is_dir() else p.name)
+            if p.is_dir() and len(entries) < limit:
+                try:
+                    for sub in sorted(p.iterdir()):
+                        if sub.name in TEAM_SKIP_DIRS:
+                            continue
+                        entries.append(f"  {p.name}/{sub.name}{'/' if sub.is_dir() else ''}")
+                        if len(entries) >= limit:
+                            break
+                except OSError:
+                    pass
+            if len(entries) >= limit:
+                break
+    except OSError:
+        return "(Ordner konnte nicht gelesen werden)"
+    return "\n".join(entries) if entries else "(leer)"
+
+
+def _exec_folder_tool(folder: str, name: str, args: dict, member: dict | None) -> str:
+    try:
+        if name == "ordner_auflisten":
+            rel = str(args.get("pfad") or ".")
+            if member is not None:
+                member["output"] = f"Listet {rel} …"
+            target = _resolve_in_folder(folder, rel)
+            if not target.is_dir():
+                return f"Fehler: Kein Ordner: {rel}"
+            items = [f"{p.name}/" if p.is_dir() else p.name
+                     for p in sorted(target.iterdir()) if p.name not in TEAM_SKIP_DIRS]
+            return "\n".join(items[:200]) if items else "(leer)"
+        if name == "datei_lesen":
+            rel = str(args.get("pfad") or "")
+            if member is not None:
+                member["output"] = f"Liest {rel} …"
+            target = _resolve_in_folder(folder, rel)
+            if not target.is_file():
+                return f"Fehler: Datei nicht gefunden: {rel}"
+            text = target.read_text(encoding="utf-8", errors="replace")
+            return text[:32000] + ("\n… (gekürzt)" if len(text) > 32000 else "")
+        if name == "datei_schreiben":
+            rel = str(args.get("pfad") or "")
+            content = str(args.get("inhalt") or "")
+            if member is not None:
+                member["output"] = f"Schreibt {rel} …"
+            target = _resolve_in_folder(folder, rel)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
+            return f"Gespeichert: {rel} ({len(content)} Zeichen)"
+        return f"Unbekanntes Werkzeug: {name}"
+    except Exception as e:  # noqa: BLE001
+        return f"Fehler: {e}"
+
+
+def _http_chat_raw(host: str, port: int | None, path: str, body: dict, headers: dict, https: bool = False,
+                   member: dict | None = None) -> dict:
     conn = (http.client.HTTPSConnection(host, timeout=TEAM_TIMEOUT) if https
             else http.client.HTTPConnection(host, port, timeout=TEAM_TIMEOUT))
     conn.request("POST", path, json.dumps(body), {"Content-Type": "application/json", **headers})
@@ -1388,7 +1508,58 @@ def _http_chat(host: str, port: int | None, path: str, body: dict, headers: dict
     usage = data.get("usage") or {}
     if member is not None:
         _add_usage(member, usage.get("prompt_tokens"), usage.get("completion_tokens"), usage.get("cost"))
-    return (data["choices"][0]["message"].get("content") or "").strip()
+    return data["choices"][0]["message"]
+
+
+def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, headers: dict, folder: str,
+                           run: dict, https: bool = False, member: dict | None = None) -> str:
+    sys_msg = (
+        f"Dein Arbeitsordner auf diesem Mac ist: {folder}\n"
+        f"Aktueller Inhalt:\n{_folder_overview(folder)}\n\n"
+        "Nutze bei Bedarf die Werkzeuge ordner_auflisten, datei_lesen und datei_schreiben, "
+        "um Dateien in diesem Arbeitsordner direkt zu prüfen oder zu bearbeiten."
+    )
+    messages: list[dict] = [{"role": "system", "content": sys_msg}, *body["messages"]]
+    use_tools = True
+    for _ in range(12):
+        if run.get("stopped"):
+            raise RuntimeError("Gestoppt.")
+        req_body = {**body, "messages": messages}
+        if use_tools:
+            req_body["tools"] = TEAM_FILE_TOOLS
+            req_body["tool_choice"] = "auto"
+        try:
+            msg = _http_chat_raw(host, port, path, req_body, headers, https=https, member=member)
+        except RuntimeError:
+            if use_tools:
+                use_tools = False
+                continue
+            raise
+        tool_calls = msg.get("tool_calls") or []
+        if not tool_calls:
+            return (msg.get("content") or "").strip()
+        messages.append(msg)
+        for tc in tool_calls:
+            fn = tc.get("function") or {}
+            fname = fn.get("name") or ""
+            raw_args = fn.get("arguments") or "{}"
+            try:
+                fargs = json.loads(raw_args) if isinstance(raw_args, str) else (raw_args or {})
+            except Exception:  # noqa: BLE001
+                fargs = {}
+            result = _exec_folder_tool(folder, fname, fargs, member)
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tc.get("id") or uuid.uuid4().hex[:8],
+                "content": result,
+            })
+    return (messages[-1].get("content") or "").strip()
+
+
+def _http_chat(host: str, port: int | None, path: str, body: dict, headers: dict, https: bool = False,
+               member: dict | None = None) -> str:
+    msg = _http_chat_raw(host, port, path, body, headers, https=https, member=member)
+    return (msg.get("content") or "").strip()
 
 
 def _run_cli(run: dict, member: dict, cmd: list[str], folder: str, result_file: Path | None = None,
@@ -1455,19 +1626,24 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
             raise RuntimeError("Kein lokales Modell geladen.")
         with use_runtime(model) as (port, name):
             member["output"] = "Arbeitet …"
-            return _http_chat("127.0.0.1", port, "/v1/chat/completions",
-                              {"model": name, "messages": [{"role": "user", "content": _model_content(prompt, files)}],
-                               "max_tokens": 4000, "stream": False}, {}, member=member)
+            return _http_chat_with_folder(
+                "127.0.0.1", port, "/v1/chat/completions",
+                {"model": name, "messages": [{"role": "user", "content": _model_content(prompt, files)}],
+                 "max_tokens": 4000, "stream": False},
+                {}, folder, run, member=member,
+            )
     if mid == "or":
         model, key = run["models"].get("or"), run.get("openrouterKey")
         if not model or not key:
             raise RuntimeError("Kein OpenRouter-Modell oder Schlüssel eingerichtet.")
         member["output"] = "Arbeitet …"
-        return _http_chat("openrouter.ai", None, "/api/v1/chat/completions",
-                          {"model": model, "messages": [{"role": "user", "content": _model_content(prompt, files)}],
-                           "usage": {"include": True},
-                           "reasoning": {"enabled": False} if think == "off" else {"effort": think}},
-                          {"Authorization": f"Bearer {key}"}, https=True, member=member)
+        return _http_chat_with_folder(
+            "openrouter.ai", None, "/api/v1/chat/completions",
+            {"model": model, "messages": [{"role": "user", "content": _model_content(prompt, files)}],
+             "usage": {"include": True},
+             "reasoning": {"enabled": False} if think == "off" else {"effort": think}},
+            {"Authorization": f"Bearer {key}"}, folder, run, https=True, member=member,
+        )
     path = _agent_path(mid)
     if not path:
         raise RuntimeError(f"{TEAM_NAMES[mid]} ist auf diesem Mac nicht installiert.")
