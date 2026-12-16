@@ -139,3 +139,11 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 ## Aufräumen (15.12.2026)
 - Kokoro, Torch und Docker-Standardadressen sind aus dem Mac-Teil entfernt: Sprachdienst kennt nur noch Phonon (TTS_MODELS), `speech/apple/requirements.*` ohne kokoro/torch/misaki/spacy (Lock von 2738 auf 1151 Zeilen), Standard-Adressen der Web-App sind `http://127.0.0.1:5093` (Sprache) und `:5095` (lokale KI); Umgebungsvariable `KOKORO_URL` heißt jetzt `TTS_URL`. CLI/Docker-Teile (`apps/cli`, `compose.yml`, `voice/`, Website) wurden nicht angefasst.
 - feri-desktop.yml führt zusätzlich `speech:check`, die Web-Tests für Sprache/DB/Anmeldung/Feri und die Python-Tests des Sprachdienstes aus.
+
+
+## Stand 16.12.2026 – Aufräumen, Live-Sprache, lokale Ordner-Tools & Agenten-UI
+- Upstream-Altlasten entfernt (`apps/site`, `apps/cli`, Docker-Stack, `scripts/feri/apk-builder`, 15 Upstream-Workflows; `apps/mobile`, `feri-desktop.yml`, `feri-apk.yml` behalten).
+- `LiveMatrixVoice.tsx` + `apps/web/public/feri/voice-worklet.js`: Umstellung auf `AudioWorkletNode`, nahtloses `nextStartTime`-Audio-Scheduling für Anton und Reinreden/Stoppen/Nachfragen-Queue auch während laufender Antworten (`onInterrupt` in `ChatArea.tsx` und `TeamView.tsx`).
+- `apps/desktop/src/main/speech.ts`: Prozessgruppen-Cleanup mit `SIGKILL`-Fallback beim Beenden.
+- `scripts/feri/local-ai/server.py`: Lokale Modelle (`lo`) und OpenRouter (`or`) erhalten im Agentenmodus Arbeitsordner-Kontext + Datei-Werkzeuge (`ordner_auflisten`, `datei_lesen`, `datei_schreiben`), streng auf den gewählten Ordner begrenzt.
+- `apps/web/components/feri/TeamView.tsx`: „Agenten“-Auswahl öffnet im laufenden Chat jetzt fest angepinnt direkt unter der Kopfzeile (statt außerhalb des Scrollbereichs) und enthält rechts den Seiten-Browser-Knopf (`PanelRight` / `desktopBridge()?.toggleBrowser?.()`) wie im normalen Chat.

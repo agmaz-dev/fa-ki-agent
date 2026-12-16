@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, ChevronDown, FolderOpen, FolderPlus, Globe, Loader2, Monitor, Plus, Square, Users, Volume2, Coins, Paperclip, X, Copy, Check, FileText } from "lucide-react";
+import { ArrowUp, ChevronDown, FolderOpen, FolderPlus, Globe, Loader2, Monitor, PanelRight, Plus, Square, Users, Volume2, Coins, Paperclip, X, Copy, Check, FileText } from "lucide-react";
 import { Radio } from "@base-ui/react/radio";
 import { Popover } from "@base-ui/react/popover";
 import { formatInteger } from "@/lib/chat/stats";
@@ -23,6 +23,7 @@ import { useFileDropZone } from "@/components/chat/FileDropZone";
 import { MessageActionButton } from "@/components/chat/MessageActions";
 import { MiniSpeechPlayer } from "@/components/chat/MiniSpeechPlayer";
 import { authClient } from "@/lib/auth/client";
+import { desktopBridge } from "@/lib/desktop";
 import { useDictation } from "@/lib/useDictation";
 import { useSpeech } from "@/lib/useSpeech";
 import { motionClasses } from "@/lib/motion";
@@ -150,7 +151,6 @@ export function TeamView() {
   const helpers = ORDER.filter((id) => team[id] === "h" && id !== lead);
   const active = ORDER.filter((id) => single[id]);
   const empty = !chatId || (chat.isSuccess && runs.length === 0) || chat.isError;
-  const membersOpen = empty || showMembers;
 
   const setRole = (id: TeamMemberId, role: Role) => {
     const next = { ...team };
@@ -289,6 +289,99 @@ export function TeamView() {
         ? t("feri.agents.messagePlaceholder", { name: names[active[0]] })
         : t("feri.agents.commonTask");
 
+  const membersCard = (
+    <div className="rounded-xl border bg-card">
+      <div className="flex items-center border-b px-4 py-2.5">
+        <RadioGroup
+          aria-label={t("feri.agents.team")}
+          value={mode}
+          onValueChange={(v) => setMode(v as Mode)}
+          className="grid w-[180px] auto-cols-fr grid-flow-col gap-0.5 rounded-lg border bg-muted/30 p-0.5"
+        >
+          <Radio.Root value="team" className={RADIO}>{t("feri.agents.modeTeam")}</Radio.Root>
+          <Radio.Root value="single" className={RADIO}>{t("feri.agents.modeSingle")}</Radio.Root>
+        </RadioGroup>
+      </div>
+      <div className="divide-y divide-border/70">
+        {ORDER.map((id) => {
+          const ok = available(id);
+          const on = mode === "team" ? (team[id] ?? "o") !== "o" : !!single[id];
+          return (
+            <div key={id} className="px-4 py-2.5">
+              <div className="flex items-center gap-3">
+                <span
+                  className={cn("size-2 shrink-0 rounded-full", on && ok ? "bg-green-400" : "bg-red-500")}
+                  title={!ok ? t("feri.agents.leadUnavailable", { name: names[id] }) : on ? t("feri.common.ready") : t("feri.agents.stopped")}
+                />
+                <div className="flex size-7 shrink-0 items-center justify-center rounded-md border bg-background">
+                  <MemberIcon id={id} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="block truncate text-sm">
+                    {names[id]}
+                    {id === "ag" && <span className="text-xs text-muted-foreground"> · {t("feri.agents.agyTeamNote")}</span>}
+                  </span>
+                  {id === "lo" &&
+                    (localModels.length ? (
+                      <select aria-label={names.lo} value={localModel?.path} onChange={(e) => setLocalPick(e.target.value)} className={cn(SELECT, "mt-0.5")}>
+                        {localModels.map((m) => <option key={m.path} value={m.path}>{m.name}</option>)}
+                      </select>
+                    ) : (
+                      <span className="mt-0.5 inline-flex rounded-md border px-1.5 py-0.5 text-[11px] text-muted-foreground">{t("feri.agents.noModel")}</span>
+                    ))}
+                  {id === "or" &&
+                    (orModels.length ? (
+                      <select aria-label={names.or} value={orModel?.model} onChange={(e) => setOrPick(e.target.value)} className={cn(SELECT, "mt-0.5")}>
+                        {orModels.map((c) => <option key={c.id} value={c.model}>{c.model.split("/").pop()}</option>)}
+                      </select>
+                    ) : (
+                      <span className="mt-0.5 inline-flex rounded-md border px-1.5 py-0.5 text-[11px] text-muted-foreground">{t("feri.agents.noModel")}</span>
+                    ))}
+                </div>
+                {mode === "team" ? (
+                  <RadioGroup
+                    aria-label={names[id]}
+                    value={team[id] ?? "o"}
+                    onValueChange={(v) => setRole(id, v as Role)}
+                    className="grid w-[198px] auto-cols-fr grid-flow-col gap-0.5 rounded-lg border bg-muted/30 p-0.5"
+                  >
+                    <Radio.Root value="l" className={RADIO}>{t("feri.agents.lead")}</Radio.Root>
+                    <Radio.Root value="h" className={RADIO}>{t("feri.agents.helper")}</Radio.Root>
+                    <Radio.Root value="o" className={RADIO}>{t("feri.agents.off")}</Radio.Root>
+                  </RadioGroup>
+                ) : (
+                  <RadioGroup
+                    aria-label={names[id]}
+                    value={single[id] ? "on" : "off"}
+                    onValueChange={(v) => setSingle({ ...single, [id]: v === "on" })}
+                    className="grid w-[132px] auto-cols-fr grid-flow-col gap-0.5 rounded-lg border bg-muted/30 p-0.5"
+                  >
+                    <Radio.Root value="on" className={RADIO}>{t("feri.agents.on")}</Radio.Root>
+                    <Radio.Root value="off" className={RADIO}>{t("feri.agents.off")}</Radio.Root>
+                  </RadioGroup>
+                )}
+              </div>
+              {mode === "single" && single[id] && active.length > 1 && (
+                <input
+                  value={tasks[id] ?? ""}
+                  onChange={(e) => setTasks({ ...tasks, [id]: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void send();
+                    }
+                  }}
+                  placeholder={t("feri.agents.rowTask", { name: names[id] })}
+                  className="mt-2 ml-[52px] w-[calc(100%-52px)] rounded-md border bg-background px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   return (
     <div
       className="flex min-h-0 flex-1 flex-col"
@@ -343,8 +436,29 @@ export function TeamView() {
               </Button>
             )
           )}
+          {desktopBridge()?.toggleBrowser && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="rounded-full"
+              onClick={() => void desktopBridge()?.toggleBrowser?.()}
+              aria-label={t("feri.chat.browserToggle")}
+              title={t("feri.chat.browserToggle")}
+            >
+              <PanelRight />
+            </Button>
+          )}
         </div>
       </div>
+
+      {!empty && showMembers && (
+        <div className="max-h-[60vh] shrink-0 overflow-y-auto border-b bg-background/95 px-6 py-3 shadow-sm">
+          <div className="mx-auto w-full max-w-3xl">
+            {membersCard}
+          </div>
+        </div>
+      )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6">
         <div className="mx-auto w-full max-w-3xl space-y-5 py-6">
@@ -355,98 +469,7 @@ export function TeamView() {
             </div>
           )}
 
-          {membersOpen && (
-            <div className="rounded-xl border bg-card">
-              <div className="flex items-center border-b px-4 py-2.5">
-                <RadioGroup
-                  aria-label={t("feri.agents.team")}
-                  value={mode}
-                  onValueChange={(v) => setMode(v as Mode)}
-                  className="grid w-[180px] auto-cols-fr grid-flow-col gap-0.5 rounded-lg border bg-muted/30 p-0.5"
-                >
-                  <Radio.Root value="team" className={RADIO}>{t("feri.agents.modeTeam")}</Radio.Root>
-                  <Radio.Root value="single" className={RADIO}>{t("feri.agents.modeSingle")}</Radio.Root>
-                </RadioGroup>
-              </div>
-              <div className="divide-y divide-border/70">
-                {ORDER.map((id) => {
-                  const ok = available(id);
-                  const on = mode === "team" ? (team[id] ?? "o") !== "o" : !!single[id];
-                  return (
-                    <div key={id} className="px-4 py-2.5">
-                      <div className="flex items-center gap-3">
-                        <span
-                          className={cn("size-2 shrink-0 rounded-full", on && ok ? "bg-green-400" : "bg-red-500")}
-                          title={!ok ? t("feri.agents.leadUnavailable", { name: names[id] }) : on ? t("feri.common.ready") : t("feri.agents.stopped")}
-                        />
-                        <div className="flex size-7 shrink-0 items-center justify-center rounded-md border bg-background">
-                          <MemberIcon id={id} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <span className="block truncate text-sm">
-                            {names[id]}
-                            {id === "ag" && <span className="text-xs text-muted-foreground"> · {t("feri.agents.agyTeamNote")}</span>}
-                          </span>
-                          {id === "lo" &&
-                            (localModels.length ? (
-                              <select aria-label={names.lo} value={localModel?.path} onChange={(e) => setLocalPick(e.target.value)} className={cn(SELECT, "mt-0.5")}>
-                                {localModels.map((m) => <option key={m.path} value={m.path}>{m.name}</option>)}
-                              </select>
-                            ) : (
-                              <span className="mt-0.5 inline-flex rounded-md border px-1.5 py-0.5 text-[11px] text-muted-foreground">{t("feri.agents.noModel")}</span>
-                            ))}
-                          {id === "or" &&
-                            (orModels.length ? (
-                              <select aria-label={names.or} value={orModel?.model} onChange={(e) => setOrPick(e.target.value)} className={cn(SELECT, "mt-0.5")}>
-                                {orModels.map((c) => <option key={c.id} value={c.model}>{c.model.split("/").pop()}</option>)}
-                              </select>
-                            ) : (
-                              <span className="mt-0.5 inline-flex rounded-md border px-1.5 py-0.5 text-[11px] text-muted-foreground">{t("feri.agents.noModel")}</span>
-                            ))}
-                        </div>
-                        {mode === "team" ? (
-                          <RadioGroup
-                            aria-label={names[id]}
-                            value={team[id] ?? "o"}
-                            onValueChange={(v) => setRole(id, v as Role)}
-                            className="grid w-[198px] auto-cols-fr grid-flow-col gap-0.5 rounded-lg border bg-muted/30 p-0.5"
-                          >
-                            <Radio.Root value="l" className={RADIO}>{t("feri.agents.lead")}</Radio.Root>
-                            <Radio.Root value="h" className={RADIO}>{t("feri.agents.helper")}</Radio.Root>
-                            <Radio.Root value="o" className={RADIO}>{t("feri.agents.off")}</Radio.Root>
-                          </RadioGroup>
-                        ) : (
-                          <RadioGroup
-                            aria-label={names[id]}
-                            value={single[id] ? "on" : "off"}
-                            onValueChange={(v) => setSingle({ ...single, [id]: v === "on" })}
-                            className="grid w-[132px] auto-cols-fr grid-flow-col gap-0.5 rounded-lg border bg-muted/30 p-0.5"
-                          >
-                            <Radio.Root value="on" className={RADIO}>{t("feri.agents.on")}</Radio.Root>
-                            <Radio.Root value="off" className={RADIO}>{t("feri.agents.off")}</Radio.Root>
-                          </RadioGroup>
-                        )}
-                      </div>
-                      {mode === "single" && single[id] && active.length > 1 && (
-                        <input
-                          value={tasks[id] ?? ""}
-                          onChange={(e) => setTasks({ ...tasks, [id]: e.target.value })}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              void send();
-                            }
-                          }}
-                          placeholder={t("feri.agents.rowTask", { name: names[id] })}
-                          className="mt-2 ml-[52px] w-[calc(100%-52px)] rounded-md border bg-background px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-                        />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          {empty && membersCard}
 
           {runs.map((run) => <Turn key={run.id} run={run} speech={speech} />)}
           <div ref={bottom} />
