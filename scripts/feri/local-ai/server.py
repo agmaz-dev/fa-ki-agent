@@ -1420,6 +1420,20 @@ TEAM_FILE_TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "vorschau_zeigen",
+            "description": "Öffnet eine HTML-Datei aus dem Arbeitsordner oder eine http(s)-URL direkt rechts im integrierten Webbrowser-Panel von OvertChat Feri.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "ziel": {"type": "string", "description": "Relativer Pfad zu einer HTML-Datei im Arbeitsordner (z. B. 'index.html') oder eine https://-URL"},
+                },
+                "required": ["ziel"],
+            },
+        },
+    },
 ]
 
 
@@ -1490,6 +1504,23 @@ def _exec_folder_tool(folder: str, name: str, args: dict, member: dict | None) -
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
             return f"Gespeichert: {rel} ({len(content)} Zeichen)"
+        if name == "vorschau_zeigen":
+            raw_target = str(args.get("ziel") or "").strip()
+            if not raw_target:
+                return "Fehler: Kein Ziel angegeben."
+            if raw_target.startswith(("http://", "https://")):
+                url = raw_target
+            else:
+                target = _resolve_in_folder(folder, raw_target)
+                if not target.is_file():
+                    return f"Fehler: Datei nicht gefunden: {raw_target}"
+                url = target.as_uri()
+            if member is not None:
+                member["output"] = f"Öffnet Vorschau: {raw_target} …"
+            browser_req = HOME / ".local/share/overtchat/mac-tools/browser-open"
+            browser_req.parent.mkdir(parents=True, exist_ok=True)
+            browser_req.write_text(url + "\n", encoding="utf-8")
+            return f"Im rechten Browser-Panel geöffnet: {url}"
         return f"Unbekanntes Werkzeug: {name}"
     except Exception as e:  # noqa: BLE001
         return f"Fehler: {e}"
@@ -1516,8 +1547,10 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
     sys_msg = (
         f"Dein Arbeitsordner auf diesem Mac ist: {folder}\n"
         f"Aktueller Inhalt:\n{_folder_overview(folder)}\n\n"
-        "Nutze bei Bedarf die Werkzeuge ordner_auflisten, datei_lesen und datei_schreiben, "
-        "um Dateien in diesem Arbeitsordner direkt zu prüfen oder zu bearbeiten."
+        "OvertChat Feri hat rechts neben dem Chat ein integriertes Webbrowser-Panel. "
+        "Nutze bei Bedarf die Werkzeuge ordner_auflisten, datei_lesen, datei_schreiben und vorschau_zeigen "
+        "(oder gib HTML-Vorschauen in einem ```html-Codeblock aus), um Dateien im Arbeitsordner zu bearbeiten "
+        "und Webseiten/Layouts direkt rechts im Browser anzuzeigen."
     )
     messages: list[dict] = [{"role": "system", "content": sys_msg}, *body["messages"]]
     use_tools = True
@@ -1617,6 +1650,12 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
     think = run.get("think") or "medium"
     if files and mid not in ("lo", "or"):
         prompt += "\n\nAngehängte Dateien (bitte ansehen bzw. lesen):\n" + "\n".join(f"- {f}" for f in files)
+    if mid not in ("lo", "or"):
+        prompt += (
+            "\n\nHinweis (OvertChat Feri): Rechts neben dem Chat gibt es ein integriertes Webbrowser-Panel. "
+            "HTML-Vorschauen in einem ```html-Codeblock können dort direkt angezeigt werden; alternativ öffnet eine "
+            "URL oder file://-Zeile in ~/.local/share/overtchat/mac-tools/browser-open die Seite sofort im rechten Browser."
+        )
     if run.get("history"):
         prompt = (f"Bisheriger Verlauf dieses Chats (zum Zusammenhang):\n{run['history']}\n\n"
                   f"Neue Nachricht:\n{prompt}")
