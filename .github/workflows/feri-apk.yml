@@ -54,4 +54,4 @@ jobs:
         run: |
           cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk FA-KI-Agent.apk
           gh release delete apk-aktuell --yes --cleanup-tag || true
-          gh release create apk-aktuell FA-KI-Agent.apk --title "FA KI Agent APK (aktuell)" --notes "Automatisch gebaut aus ${GITHUB_SHA::8}." --latest
+          gh release create apk-aktuell FA-KI-Agent.apk --title "FA KI Agent APK (aktuell)" --notes "Automatisch gebaut aus ${GITHUB_SHA::8}." --latest=false

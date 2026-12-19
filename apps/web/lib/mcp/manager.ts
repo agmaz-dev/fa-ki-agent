@@ -178,16 +178,16 @@ export class McpManager {
 }
 
 type McpGlobal = typeof globalThis & {
-  __overtchatMcpManager?: McpManager;
-  __overtchatMcpExitHandler?: boolean;
+  __faKiAgentMcpManager?: McpManager;
+  __faKiAgentMcpExitHandler?: boolean;
 };
 
 const mcpGlobal = globalThis as McpGlobal;
-const manager = mcpGlobal.__overtchatMcpManager ?? new McpManager();
-mcpGlobal.__overtchatMcpManager = manager;
+const manager = mcpGlobal.__faKiAgentMcpManager ?? new McpManager();
+mcpGlobal.__faKiAgentMcpManager = manager;
 
-if (!mcpGlobal.__overtchatMcpExitHandler) {
-  mcpGlobal.__overtchatMcpExitHandler = true;
+if (!mcpGlobal.__faKiAgentMcpExitHandler) {
+  mcpGlobal.__faKiAgentMcpExitHandler = true;
   process.once("exit", () => manager.closeAllOnExit());
 }
 
