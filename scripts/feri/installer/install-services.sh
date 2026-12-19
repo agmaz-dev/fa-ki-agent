@@ -22,6 +22,10 @@ done
 # Dienstprogramme aus der App aktualisieren.
 cp "$P/local-ai-server.py" "$D/local-ai/server.py" || exit 1
 cp "$P/mac-tools-server.py" "$D/mac-tools/server.py" || exit 1
+# Eingebaute oMLX-Engine: Pfad in der installierten App merken (wird nicht kopiert).
+if [ -d "$R/overtchat-omlx/omlx" ]; then
+  printf '%s\n' "$R/overtchat-omlx" > "$D/local-ai/omlx-home"
+fi
 
 # Stimme "Anton" (Phonon), falls mitgeliefert.
 if [ -d "$P/phonon" ] && [ ! -f "$D/apple-speech/phonon/anton.safetensors" ]; then

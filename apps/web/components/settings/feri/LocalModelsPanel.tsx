@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ArrowRight, Download, ExternalLink, Globe, Link2, RotateCw, Search, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Download, ExternalLink, Globe, Link2, RotateCw, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
@@ -28,6 +28,7 @@ import {
 } from "@/lib/feri/client";
 import { desktopBridge } from "@/lib/desktop";
 import { useAutoRegister } from "@/lib/feri/useAutoRegister";
+import { OmlxModelSettings } from "./OmlxModelSettings";
 import { GREEN, GREY, type ModelRow, ModelTable, OfflineNotice, StatusPill, initialsOf } from "./parts";
 
 type Format = "mlx" | "gguf";
@@ -68,13 +69,50 @@ export function repoFromLink(text: string): string | null {
   return match ? `${match[1]}/${match[2]}` : null;
 }
 
+/** Wählbare Stufen für Antwortlänge und Kontext-Fenster lokaler Modelle. */
+const TOKEN_STEPS = [
+  { v: 4096, l: "4K" },
+  { v: 8192, l: "8K" },
+  { v: 16384, l: "16K" },
+  { v: 32768, l: "32K" },
+  { v: 131072, l: "128K" },
+  { v: 262144, l: "256K" },
+  { v: 524288, l: "512K" },
+  { v: 1048576, l: "1M" },
+] as const;
+
+/** Index der Stufe, die einem Wert am nächsten liegt. */
+function stepIndex(value: number): number {
+  let best = 0;
+  TOKEN_STEPS.forEach((step, i) => {
+    if (Math.abs(Math.log2(step.v / value)) < Math.abs(Math.log2(TOKEN_STEPS[best].v / value))) best = i;
+  });
+  return best;
+}
+
 export function LocalModelsPanel() {
   const { t } = useTranslation();
   const system = useLocalSystem();
   const models = useLocalModels();
   const refresh = useLocalAiRefresh();
-  const [format, setFormat] = useLocalStorage<Format>("feri.localFormat", "mlx");
+  const [legacyFormat] = useLocalStorage<Format>("feri.localFormat", "mlx");
+  const engine = system.data?.engine ?? legacyFormat;
+  const format: Format = engine === "omlx" ? "mlx" : engine;
+  const [savingEngine, setSavingEngine] = useState(false);
+  const setEngine = async (value: string) => {
+    if (savingEngine) return;
+    setSavingEngine(true);
+    try {
+      await post("settings", { engine: value });
+      await system.refetch();
+    } catch (error) {
+      toast.error(t("feri.common.error", { message: (error as Error).message }));
+    } finally {
+      setSavingEngine(false);
+    }
+  };
   const [mode, setMode] = useState<"search" | "browser">("search");
+  const [omlxModel, setOmlxModel] = useState<LocalModel | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const [link, setLink] = useState("");
   const [maxTokensDraft, setMaxTokensDraft] = useState<number | null>(null);
@@ -115,7 +153,7 @@ export function LocalModelsPanel() {
   };
 
   const commitMaxTokens = (value: number) => {
-    const clamped = Math.max(512, Math.min(32768, Math.round(value)));
+    const clamped = Math.max(TOKEN_STEPS[0].v, Math.min(TOKEN_STEPS[TOKEN_STEPS.length - 1].v, Math.round(value)));
     if (clamped !== currentMaxTokens) {
       void saveTokenSettings({ maxTokens: clamped });
     } else {
@@ -281,15 +319,29 @@ export function LocalModelsPanel() {
     caps: m.capabilities,
     value: formatGb(m.sizeBytes),
     action: (
-      <Button
-        variant="ghost"
-        size="sm"
-        className="w-[118px] text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-        onClick={() => void deleteModel(m)}
-      >
-        <Trash2 data-icon="inline-start" />
-        {t("feri.common.delete")}
-      </Button>
+      <div className="flex items-center justify-end gap-1">
+        {engine === "omlx" && m.format === "mlx" && (
+          <Button
+            size="icon-sm"
+            variant={omlxModel?.path === m.path ? "secondary" : "ghost"}
+            className="text-muted-foreground hover:text-foreground"
+            aria-label={`oMLX-Einstellungen für ${m.name}`}
+            title="oMLX-Einstellungen"
+            onClick={() => setOmlxModel(omlxModel?.path === m.path ? null : m)}
+          >
+            <SlidersHorizontal />
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+          onClick={() => void deleteModel(m)}
+        >
+          <Trash2 data-icon="inline-start" />
+          {t("feri.common.delete")}
+        </Button>
+      </div>
     ),
   }));
 
@@ -348,13 +400,15 @@ export function LocalModelsPanel() {
             </div>
             <SettingsChoiceGroup
               label={t("feri.local.format")}
-              value={format}
-              onValueChange={(v) => setFormat(v as Format)}
+              value={engine}
+              disabled={savingEngine || !system.data}
+              onValueChange={setEngine}
               options={[
                 { value: "mlx", label: "MLX" },
                 { value: "gguf", label: "GGUF" },
+                { value: "omlx", label: "oMLX" },
               ]}
-              className="w-[180px]"
+              className="w-[244px]"
             />
           </div>
 
@@ -373,26 +427,20 @@ export function LocalModelsPanel() {
             <div className="space-y-1.5">
               <input
                 type="range"
-                min={512}
-                max={32768}
-                step={512}
-                value={displayMaxTokens}
+                min={0}
+                max={TOKEN_STEPS.length - 1}
+                step={1}
+                value={stepIndex(displayMaxTokens)}
                 disabled={savingTokens || !system.data}
-                onChange={(e) => setMaxTokensDraft(Number(e.target.value))}
-                onPointerUp={(e) => commitMaxTokens(Number((e.target as HTMLInputElement).value))}
-                onKeyUp={(e) => commitMaxTokens(Number((e.target as HTMLInputElement).value))}
-                style={sliderBg(displayMaxTokens, 512, 32768)}
+                onChange={(e) => setMaxTokensDraft(TOKEN_STEPS[Number(e.target.value)].v)}
+                onPointerUp={(e) => commitMaxTokens(TOKEN_STEPS[Number((e.target as HTMLInputElement).value)].v)}
+                onKeyUp={(e) => commitMaxTokens(TOKEN_STEPS[Number((e.target as HTMLInputElement).value)].v)}
+                style={sliderBg(stepIndex(displayMaxTokens), 0, TOKEN_STEPS.length - 1)}
                 className="h-1.5 w-full cursor-pointer appearance-none rounded-full accent-emerald-500 disabled:opacity-50"
                 aria-label="Maximale Antwortlänge"
               />
               <div className="flex items-center justify-between px-0.5 text-[11px] tabular-nums text-muted-foreground">
-                {[
-                  { v: 1024, l: "1K" },
-                  { v: 4096, l: "4K" },
-                  { v: 8192, l: "8K (Standard)" },
-                  { v: 16384, l: "16K" },
-                  { v: 32768, l: "32K" },
-                ].map((tick) => (
+                {TOKEN_STEPS.map((tick) => (
                   <button
                     key={tick.v}
                     type="button"
@@ -407,31 +455,28 @@ export function LocalModelsPanel() {
             </div>
           </div>
 
-          {/* 2. Kontext-Fenster (GGUF Segmented Control) */}
+          {/* 2. Kontext-Fenster (alle lokalen Engines) */}
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
             <div className="min-w-0">
-              <div className="text-sm font-medium text-foreground">Kontext-Fenster (GGUF)</div>
+              <div className="text-sm font-medium text-foreground">Kontext-Fenster</div>
               <div className="text-xs text-muted-foreground">
                 {currentContextLength === 0 && system.data
-                  ? `Auto nutzt ${system.data.memoryGb <= 24 ? "8.192" : "32.768"} Tokens (passend zu ${system.data.memoryGb} GB RAM)`
+                  ? `Auto: volle Länge des Modells (MLX/oMLX), bei GGUF ${system.data.memoryGb <= 24 ? "8K" : "32K"} passend zu ${system.data.memoryGb} GB RAM`
                   : currentContextLength > 0
-                    ? `Fest auf ${currentContextLength.toLocaleString("de-DE")} Tokens gesetzt (ab nächstem GGUF-Start)`
-                    : "Automatisch passend zum RAM oder manuell festlegen"}
+                    ? `Fest auf ${currentContextLength.toLocaleString("de-DE")} Tokens für MLX, oMLX und GGUF – mehr Kontext braucht mehr Arbeitsspeicher`
+                    : "Automatisch oder selbst festlegen"}
               </div>
             </div>
             <SettingsChoiceGroup
-              label="Kontext-Fenster (GGUF)"
+              label="Kontext-Fenster"
               value={String(currentContextLength)}
               disabled={savingTokens || !system.data}
               onValueChange={(v) => void saveTokenSettings({ contextLength: Number(v) })}
               options={[
                 { value: "0", label: "Auto" },
-                { value: "4096", label: "4K" },
-                { value: "8192", label: "8K" },
-                { value: "16384", label: "16K" },
-                { value: "32768", label: "32K" },
+                ...TOKEN_STEPS.map((step) => ({ value: String(step.v), label: step.l })),
               ]}
-              className="w-[300px]"
+              className="w-full max-w-[560px]"
             />
           </div>
 
@@ -512,9 +557,12 @@ export function LocalModelsPanel() {
           metricLabel={t("feri.local.transferProgress")}
           valueLabel={t("feri.local.columns.size")}
           valueWidth={56}
-          actionWidth={118}
+          actionWidth={engine === "omlx" ? 150 : 118}
           empty={<p className="py-6 text-center text-sm text-muted-foreground">{t("feri.local.loadedEmpty")}</p>}
         />
+        {engine === "omlx" && omlxModel && (
+          <OmlxModelSettings key={omlxModel.path} path={omlxModel.path} name={omlxModel.name} onClose={() => setOmlxModel(null)} />
+        )}
       </section>
 
       <section className="@container space-y-3">
@@ -533,7 +581,7 @@ export function LocalModelsPanel() {
         {browsing ? (
           <HfBrowser format={format} onLoad={(repo) => void startDownload(repo, prettyName(repo), guessCapabilities(repo))} />
         ) : (
-          <HfSearch format={format} onSelectFormat={setFormat} aiMemoryGb={ai} pendingRepos={pendingRepos} loadButton={loadButton} fitPill={fitPill} />
+          <HfSearch format={format} onSelectFormat={setEngine} aiMemoryGb={ai} pendingRepos={pendingRepos} loadButton={loadButton} fitPill={fitPill} />
         )}
       </section>
     </SettingsPage>

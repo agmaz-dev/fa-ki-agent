@@ -7,6 +7,14 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { MatrixVoiceAvatar, type LiveVoicePhase } from "./MatrixVoiceAvatar";
+import { toolNotice } from "@/lib/feri/tool-images";
+import {
+  expandAbbreviations,
+  PCM_RATE,
+  pcm16ToFloat,
+  takeCompleteSentences,
+  takeFirstClause,
+} from "@/lib/feri/speech-text";
 
 export interface LiveMatrixVoiceHandle {
   active: boolean;
@@ -68,28 +76,16 @@ function encodeWav16k(chunks: Float32Array[], sourceRate: number): Blob {
 
 /** Strips markdown & code blocks so Anton reads clean natural German prose. */
 function cleanForSpeech(raw: string): string {
-  return raw
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/[#>*_~|]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/** Splits complete sentences off the front of a streaming buffer. */
-function takeCompleteSentences(text: string): { sentences: string[]; rest: string } {
-  const sentences: string[] = [];
-  let rest = text;
-  const pattern = /^([\s\S]{18,}?[.!?…]+)(?:\s+|$)/;
-  while (true) {
-    const match = rest.match(pattern);
-    if (!match) break;
-    sentences.push(match[1].trim());
-    rest = rest.slice(match[0].length);
-  }
-  return { sentences, rest };
+  return expandAbbreviations(
+    raw
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/`([^`]+)`/g, "$1")
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/[#>*_~|]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
 }
 
 export function useLiveMatrixVoice({
@@ -98,12 +94,15 @@ export function useLiveMatrixVoice({
   busy,
   latestReplyId,
   latestReplyText,
+  runningTool = null,
 }: {
   onSend: (text: string) => void;
   onInterrupt?: () => void;
   busy: boolean;
   latestReplyId: string | null;
   latestReplyText: string;
+  /** A tool call of the current reply that has not finished yet. */
+  runningTool?: { id: string; name: string } | null;
 }): LiveMatrixVoiceHandle {
   const [active, setActive] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -135,7 +134,7 @@ export function useLiveMatrixVoice({
   const queuedFollowUpsRef = useRef<string[]>([]);
 
   // Sentence-level streaming TTS queue
-  const ttsQueueRef = useRef<Array<{ text: string; promise: Promise<ArrayBuffer | null> }>>([]);
+  const ttsQueueRef = useRef<Array<{ text: string; response?: Promise<Response | null> }>>([]);
   const ttsDrainingRef = useRef(false);
   const ttsAbortRef = useRef<AbortController | null>(null);
   const trackedReplyIdRef = useRef<string | null>(latestReplyId);
@@ -236,14 +235,66 @@ export function useLiveMatrixVoice({
     levelRafRef.current = requestAnimationFrame(track);
   }, []);
 
+  /** Starts the request for a queued sentence; the speech service streams raw PCM back. */
+  const requestSpeech = useCallback((item: { text: string; response?: Promise<Response | null> }) => {
+    if (item.response) return item.response;
+    if (!ttsAbortRef.current) ttsAbortRef.current = new AbortController();
+    item.response = fetch(apiUrl("/api/tts"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: item.text, response_format: "pcm" }),
+      signal: ttsAbortRef.current.signal,
+    })
+      .then((res) => (res.ok && res.body ? res : null))
+      .catch(() => null);
+    return item.response;
+  }, []);
+
+  /** Plays a chunk of samples seamlessly after everything already scheduled. */
+  const scheduleSamples = useCallback(
+    (ctx: AudioContext, analyser: AnalyserNode, samples: Float32Array) => {
+      if (samples.length === 0) return;
+      const buffer = ctx.createBuffer(1, samples.length, PCM_RATE);
+      buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(analyser);
+      const startAt = Math.max(ctx.currentTime + 0.015, nextPlayTimeRef.current);
+      nextPlayTimeRef.current = startAt + buffer.duration;
+      activeSourcesRef.current.add(source);
+      setPhase("speaking");
+      if (activeSourcesRef.current.size === 1) startLevelMeter(analyser);
+      source.onended = () => {
+        activeSourcesRef.current.delete(source);
+        try {
+          source.disconnect();
+        } catch {
+          // ignore
+        }
+        if (activeSourcesRef.current.size === 0) {
+          cancelAnimationFrame(levelRafRef.current);
+          audioLevelRef.current = 0;
+          nextPlayTimeRef.current = 0;
+          if (activeRef.current && !ttsDrainingRef.current && ttsQueueRef.current.length === 0) {
+            setPhase(busyRef.current ? "thinking" : "listening");
+          }
+        }
+      };
+      source.start(startAt);
+    },
+    [startLevelMeter],
+  );
+
   const drainTtsQueue = useCallback(async () => {
     if (ttsDrainingRef.current || !activeRef.current) return;
     ttsDrainingRef.current = true;
     try {
       while (activeRef.current && ttsQueueRef.current.length > 0) {
         const item = ttsQueueRef.current.shift()!;
-        const bytes = await item.promise;
-        if (!bytes || !activeRef.current) continue;
+        const response = await requestSpeech(item);
+        // Ask for the next sentence now, so it is ready when this one ends.
+        if (ttsQueueRef.current[0]) void requestSpeech(ttsQueueRef.current[0]);
+        if (!response?.body || !activeRef.current) continue;
 
         const ctx = audioCtxRef.current ?? new AudioContext();
         audioCtxRef.current = ctx;
@@ -257,41 +308,23 @@ export function useLiveMatrixVoice({
           analyserRef.current = analyser;
         }
 
-        const decoded = await ctx.decodeAudioData(bytes.slice(0));
-        if (!activeRef.current) break;
-
-        const source = ctx.createBufferSource();
-        source.buffer = decoded;
-        source.connect(analyser);
-
-        const now = ctx.currentTime;
-        const startAt = Math.max(now + 0.015, nextPlayTimeRef.current);
-        nextPlayTimeRef.current = startAt + decoded.duration;
-
-        activeSourcesRef.current.add(source);
-        setPhase("speaking");
-        if (activeSourcesRef.current.size === 1) {
-          startLevelMeter(analyser);
+        // Play each streamed piece as soon as it arrives instead of waiting for the whole sentence.
+        const reader = response.body.getReader();
+        let leftover: Uint8Array = new Uint8Array(0);
+        while (activeRef.current) {
+          const { done, value } = await reader.read();
+          if (done || !value) break;
+          const joined = new Uint8Array(leftover.length + value.length);
+          joined.set(leftover);
+          joined.set(value, leftover.length);
+          const decoded = pcm16ToFloat(joined);
+          leftover = decoded.leftover;
+          scheduleSamples(ctx, analyser, decoded.samples);
         }
-
-        source.onended = () => {
-          activeSourcesRef.current.delete(source);
-          try {
-            source.disconnect();
-          } catch {
-            // ignore
-          }
-          if (activeSourcesRef.current.size === 0) {
-            cancelAnimationFrame(levelRafRef.current);
-            audioLevelRef.current = 0;
-            nextPlayTimeRef.current = 0;
-            if (activeRef.current && !ttsDrainingRef.current && ttsQueueRef.current.length === 0) {
-              setPhase(busyRef.current ? "thinking" : "listening");
-            }
-          }
-        };
-
-        source.start(startAt);
+        if (!activeRef.current) {
+          await reader.cancel().catch(() => {});
+          break;
+        }
       }
     } catch {
       audioLevelRef.current = 0;
@@ -302,28 +335,30 @@ export function useLiveMatrixVoice({
         setPhase(busyRef.current ? "thinking" : "listening");
       }
     }
-  }, [startLevelMeter]);
+  }, [requestSpeech, scheduleSamples]);
 
   const enqueueSentence = useCallback(
     (sentence: string) => {
       const cleaned = cleanForSpeech(sentence);
       if (!cleaned || !activeRef.current) return;
-      if (!ttsAbortRef.current) ttsAbortRef.current = new AbortController();
-      const signal = ttsAbortRef.current.signal;
-      // Prefetch MP3 immediately in parallel so there is zero gap between sentences
-      const promise = fetch(apiUrl("/api/tts"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: cleaned }),
-        signal,
-      })
-        .then((res) => (res.ok ? res.arrayBuffer() : null))
-        .catch(() => null);
-      ttsQueueRef.current.push({ text: cleaned, promise });
+      const item: { text: string; response?: Promise<Response | null> } = { text: cleaned };
+      // Start at once when nothing is playing; later sentences are fetched one ahead.
+      if (ttsQueueRef.current.length === 0) void requestSpeech(item);
+      ttsQueueRef.current.push(item);
       void drainTtsQueue();
     },
-    [drainTtsQueue],
+    [drainTtsQueue, requestSpeech],
   );
+
+  // Say briefly what is happening while a tool works, so a long pause does not feel like a hang.
+  const announcedToolsRef = useRef<Set<string>>(new Set());
+  const runningToolId = runningTool?.id ?? null;
+  const runningToolName = runningTool?.name ?? "";
+  useEffect(() => {
+    if (!active || !runningToolId || announcedToolsRef.current.has(runningToolId)) return;
+    announcedToolsRef.current.add(runningToolId);
+    enqueueSentence(toolNotice(runningToolName));
+  }, [active, runningToolId, runningToolName, enqueueSentence]);
 
   // Stream sentences to Anton AS the model generates, then flush any remaining tail on completion!
   useEffect(() => {
@@ -356,6 +391,13 @@ export function useLiveMatrixVoice({
       if (sentences.length > 0) {
         spokenCharOffsetRef.current = cleanedFull.length - rest.length;
         for (const s of sentences) enqueueSentence(s);
+      } else if (spokenCharOffsetRef.current === 0) {
+        // Nothing spoken yet: start with the first clause instead of waiting for a full stop.
+        const first = takeFirstClause(unseen);
+        if (first.clause) {
+          spokenCharOffsetRef.current = cleanedFull.length - first.rest.length;
+          enqueueSentence(first.clause);
+        }
       }
     } else {
       const finalCleaned = cleanForSpeech(latestReplyText);

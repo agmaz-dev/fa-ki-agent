@@ -967,6 +967,7 @@ export function ChatArea({
     busy: streaming,
     latestReplyId: lastAssistant?.id ?? null,
     latestReplyText: lastAssistantText,
+    runningTool: streaming ? runningToolOf(lastAssistant?.parts ?? []) : null,
   });
 
   const composer = (
@@ -1253,4 +1254,18 @@ export function ChatArea({
     </FilePanelProvider>
     </DocumentPanelProvider>
   );
+}
+
+/** The newest tool call of a reply that is still waiting for its result. */
+function runningToolOf(parts: readonly unknown[]): { id: string; name: string } | null {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const part = parts[i] as { type?: string; state?: string; toolCallId?: string; toolName?: string };
+    const isTool = part?.type === "dynamic-tool" || part?.type?.startsWith("tool-");
+    if (!isTool || !part.toolCallId) continue;
+    if (part.state === "input-streaming" || part.state === "input-available") {
+      return { id: part.toolCallId, name: part.toolName ?? part.type ?? "" };
+    }
+    return null;
+  }
+  return null;
 }

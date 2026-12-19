@@ -28,7 +28,8 @@ mcp = MCPServer(
     title="Mac-Werkzeuge",
     instructions=(
         "Werkzeuge für den Mac des Nutzers (macOS). Befehle laufen als der Nutzer. "
-        "Vor Löschen, Überschreiben oder Installieren den Nutzer fragen."
+        "Vor Löschen, Überschreiben oder Installieren den Nutzer fragen. "
+        "E-Mails: mail_konten, mails_suchen, mail_lesen; Antworten nur als mail_entwurf, nie selbst senden."
     ),
 )
 
@@ -96,6 +97,155 @@ def applescript(skript: str) -> str:
     """Führt AppleScript aus, um Programme auf dem Mac zu steuern."""
     r = subprocess.run(["/usr/bin/osascript", "-e", skript], capture_output=True, text=True, timeout=120)
     return _cut(r.stdout if r.returncode == 0 else f"Fehler: {r.stderr}")
+
+
+# --- E-Mail über die Mail-App ---------------------------------------------
+# Konten richtet der Nutzer in der Mail-App / unter Internetaccounts ein
+# (Google, Outlook, Yahoo, iCloud per Anmeldeseite). Die Werkzeuge lesen nur und
+# legen Entwürfe an; gesendet wird ausschließlich vom Nutzer selbst.
+
+MAIL_JXA = r"""
+function run(argv) {
+  const req = JSON.parse(argv[0]);
+  const Mail = Application('Mail');
+  const inboxName = /^(inbox|posteingang|eingang)$/i;
+  const accounts = Mail.accounts().filter(a => {
+    try { return a.enabled(); } catch (e) { return true; }
+  });
+  const pick = req.konto ? accounts.filter(a => {
+    const k = req.konto.toLowerCase();
+    return a.name().toLowerCase().includes(k) ||
+      a.emailAddresses().some(x => x.toLowerCase().includes(k));
+  }) : accounts;
+  function boxes(acc) {
+    const all = acc.mailboxes();
+    if (!req.postfach) return all.filter(b => inboxName.test(b.name()));
+    const want = req.postfach.toLowerCase();
+    return all.filter(b => b.name().toLowerCase().includes(want));
+  }
+  if (req.aktion === 'konten') {
+    return JSON.stringify(accounts.map(a => ({
+      name: a.name(), adressen: a.emailAddresses(),
+      postfaecher: a.mailboxes().map(b => b.name()),
+    })));
+  }
+  if (req.aktion === 'suchen') {
+    const since = new Date(Date.now() - req.tage * 86400000);
+    const conds = [{dateReceived: {'>': since}}];
+    if (req.nur_ungelesen) conds.push({readStatus: false});
+    if (req.suchbegriff) conds.push({_or: [
+      {subject: {_contains: req.suchbegriff}}, {sender: {_contains: req.suchbegriff}},
+    ]});
+    const out = [];
+    for (const acc of pick) {
+      for (const box of boxes(acc)) {
+        const found = box.messages.whose(conds.length > 1 ? {_and: conds} : conds[0]);
+        const ids = found.id(), subj = found.subject(), from = found.sender(),
+              when = found.dateReceived(), read = found.readStatus();
+        for (let i = 0; i < ids.length; i++) {
+          out.push({id: [acc.name(), box.name(), ids[i]].join('|'), konto: acc.name(),
+                    postfach: box.name(), von: from[i], betreff: subj[i],
+                    datum: when[i].toISOString(), gelesen: read[i]});
+        }
+      }
+    }
+    out.sort((a, b) => b.datum.localeCompare(a.datum));
+    return JSON.stringify(out.slice(0, req.anzahl));
+  }
+  if (req.aktion === 'lesen') {
+    const [accName, boxName, rawId] = req.id.split('|');
+    const acc = accounts.find(a => a.name() === accName);
+    if (!acc) throw new Error('Konto nicht gefunden: ' + accName);
+    const box = acc.mailboxes().find(b => b.name() === boxName);
+    if (!box) throw new Error('Postfach nicht gefunden: ' + boxName);
+    const m = box.messages.whose({id: Number(rawId)})();
+    if (!m.length) throw new Error('Mail nicht gefunden.');
+    const msg = m[0];
+    return JSON.stringify({
+      von: msg.sender(), an: msg.toRecipients().map(r => r.address()),
+      kopie: msg.ccRecipients().map(r => r.address()), betreff: msg.subject(),
+      datum: msg.dateReceived().toISOString(), text: msg.content(),
+      anhaenge: msg.mailAttachments().map(a => a.name()),
+    });
+  }
+  if (req.aktion === 'entwurf') {
+    const msg = Mail.OutgoingMessage({subject: req.betreff, content: req.text, visible: true});
+    Mail.outgoingMessages.push(msg);
+    for (const addr of req.an) msg.toRecipients.push(Mail.Recipient({address: addr}));
+    if (req.konto) {
+      const acc = pick[0];
+      if (!acc) throw new Error('Konto nicht gefunden: ' + req.konto);
+      msg.sender = acc.emailAddresses()[0];
+    }
+    Mail.activate();
+    return JSON.stringify({ok: true});
+  }
+  throw new Error('Unbekannte Aktion');
+}
+"""
+
+
+def _mail(request: dict, timeout: int = 90):
+    """Spricht die Mail-App per JavaScript for Automation an (Daten als Argument, kein Einbau in Code)."""
+    import json
+
+    try:
+        r = subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", MAIL_JXA, json.dumps(request)],
+                           capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("Die Mail-App hat nicht rechtzeitig geantwortet. Weniger Tage oder ein Konto wählen.")
+    if r.returncode != 0:
+        err = r.stderr.strip()
+        if "-1743" in err or "nicht berechtigt" in err.lower() or "not authorized" in err.lower():
+            raise RuntimeError("Kein Zugriff auf Mail. Bitte unter Systemeinstellungen → Datenschutz & Sicherheit "
+                               "→ Automation OvertChat Feri den Zugriff auf Mail erlauben.")
+        raise RuntimeError(f"Mail-App: {err[-500:]}")
+    return json.loads(r.stdout or "null")
+
+
+@mcp.tool()
+def mail_konten() -> str:
+    """Listet die in der Mail-App eingerichteten E-Mail-Konten mit Adressen und Postfächern."""
+    import json
+
+    return _cut(json.dumps(_mail({"aktion": "konten"}), ensure_ascii=False, indent=1))
+
+
+@mcp.tool()
+def mails_suchen(suchbegriff: str = "", konto: str = "", postfach: str = "", nur_ungelesen: bool = False,
+                 tage: int = 14, anzahl: int = 20) -> str:
+    """Sucht Mails (Betreff oder Absender) in der Mail-App, neueste zuerst.
+
+    konto: Name oder Adresse (leer = alle Konten). postfach: leer = Posteingang, sonst z. B. "Gesendet".
+    Gibt je Mail eine id zurück, die mail_lesen versteht."""
+    import json
+
+    found = _mail({"aktion": "suchen", "suchbegriff": suchbegriff.strip(), "konto": konto.strip(),
+                   "postfach": postfach.strip(), "nur_ungelesen": bool(nur_ungelesen),
+                   "tage": max(1, min(int(tage), 365)), "anzahl": max(1, min(int(anzahl), 100))}, timeout=120)
+    return _cut(json.dumps(found, ensure_ascii=False, indent=1)) if found else "Keine passenden Mails gefunden."
+
+
+@mcp.tool()
+def mail_lesen(id: str) -> str:
+    """Liest eine Mail vollständig (Absender, Empfänger, Text, Anhänge). id stammt aus mails_suchen."""
+    import json
+
+    if id.count("|") != 2:
+        return "Ungültige id. Bitte zuerst mails_suchen verwenden."
+    return _cut(json.dumps(_mail({"aktion": "lesen", "id": id}), ensure_ascii=False, indent=1))
+
+
+@mcp.tool()
+def mail_entwurf(an: list[str], betreff: str, text: str, konto: str = "") -> str:
+    """Öffnet in der Mail-App einen fertigen Entwurf. Gesendet wird NICHT – der Nutzer prüft und sendet selbst.
+
+    konto: Absenderkonto (Name oder Adresse), leer = Standardkonto."""
+    adressen = [a.strip() for a in an if a and "@" in a]
+    if not adressen:
+        return "Mindestens eine gültige Empfängeradresse angeben."
+    _mail({"aktion": "entwurf", "an": adressen, "betreff": betreff, "text": text, "konto": konto.strip()})
+    return "Entwurf ist in der Mail-App geöffnet. Bitte prüfen und selbst senden."
 
 
 # --- Browser -------------------------------------------------------------

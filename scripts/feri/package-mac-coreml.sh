@@ -96,6 +96,21 @@ if [[ -n ${OVERTCHAT_PHONON_DIR:-} ]]; then
 fi
 env -i HOME="$HOME" "$services/python/bin/python3.12" -c "import mlx.core, mlx_lm, mlx_vlm, huggingface_hub, fastapi, uvicorn, mcp, playwright"
 
+# Eingebaute oMLX-Engine (Apache 2.0): Python, omlx und omlx_web unverändert übernehmen.
+# Quelle: OVERTCHAT_OMLX_SOURCE, sonst die installierte OvertChat-App, sonst oMLX.app.
+omlx_source=${OVERTCHAT_OMLX_SOURCE:-}
+for candidate in "/Applications/OvertChat Feri.app/Contents/Resources/overtchat-omlx" /Applications/oMLX.app/Contents/Resources; do
+  [[ -z $omlx_source && -d "$candidate/omlx" ]] && omlx_source=$candidate
+done
+test -d "${omlx_source:?Quelle der oMLX-Engine fehlt (OVERTCHAT_OMLX_SOURCE)}/omlx"
+omlx="$resources/overtchat-omlx"
+mkdir -p "$omlx"
+for part in Python omlx omlx_web; do ditto "$omlx_source/$part" "$omlx/$part"; done
+find "$omlx" -name __pycache__ -type d -prune -exec rm -rf {} +
+printf 'oMLX inference engine (omlx, omlx_web) with bundled CPython 3.11 and MLX.\nLicensed under the Apache License 2.0.\n' > "$omlx/NOTICE.txt"
+env -i HOME="$HOME" PYTHONHOME="$omlx/Python/cpython-3.11" PYTHONPATH="$omlx:$omlx/Python/framework-mlx-base/lib/python3.11/site-packages" \
+  "$omlx/Python/cpython-3.11/bin/python3" -c "import omlx.cli, mlx.core"
+
 # Live-Gespräch: gleiche Engine wie das Docker-Bild voice/, aber direkt auf dem Mac.
 voice="$resources/overtchat-voice"
 mkdir -p "$voice/models/torch/hub" "$voice/models/nltk/tokenizers" "$voice/speech-to-speech"

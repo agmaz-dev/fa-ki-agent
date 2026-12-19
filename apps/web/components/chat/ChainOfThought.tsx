@@ -69,6 +69,7 @@ import { CalendarStep } from "./CalendarStep";
 import { GmailStep } from "./GmailStep";
 import { ScheduledTaskStep } from "./ScheduledTaskStep";
 import { ThinkingContent } from "./ThinkingContent";
+import { mcpImages } from "@/lib/feri/tool-images";
 import { serverUrl } from "@/lib/api-url";
 import { DEFAULT_EXPAND_ACTIVITY } from "@/lib/chat/activity-expansion";
 
@@ -446,25 +447,12 @@ function McpStep({ part }: { part: DynamicToolUIPart }) {
   );
 }
 
-// OvertChat Feri: MCP tools (e.g. the Mac browser tools) can return
-// screenshots. Show them as pictures instead of base64 text.
 type McpContent = { type?: unknown; data?: unknown; mimeType?: unknown };
 
 function mcpContent(output: unknown): McpContent[] {
   if (!output || typeof output !== "object") return [];
   const content = (output as { content?: unknown }).content;
   return Array.isArray(content) ? (content as McpContent[]) : [];
-}
-
-function mcpImages(output: unknown): string[] {
-  return mcpContent(output).flatMap((item) =>
-    item?.type === "image" &&
-    typeof item.data === "string" &&
-    typeof item.mimeType === "string" &&
-    /^image\/(png|jpeg|webp|gif)$/.test(item.mimeType)
-      ? [`data:${item.mimeType};base64,${item.data}`]
-      : [],
-  );
 }
 
 function withoutImageData(output: unknown): unknown {

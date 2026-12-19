@@ -7,3 +7,4 @@ parakeet-mlx==0.5.2
 mlx==0.32.2
 imageio-ffmpeg==0.6.0
 av==18.1.0
+mlx-audio==0.6.12

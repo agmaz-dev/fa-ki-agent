@@ -27,8 +27,11 @@ from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 TTS_MODEL = "phonon"
-TTS_MODELS = {"phonon"}
+TTS_MODELS = {"phonon", "qwen3"}
 TTS_VOICE = "anton"
+QWEN_TTS_MODEL = "mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit"
+QWEN_TTS_SPEAKER = os.environ.get("OVERTCHAT_QWEN_TTS_SPEAKER", "Sohee")
+QWEN_TTS_INTERVAL = 0.4  # seconds of audio per streamed chunk
 STT_MODEL = "parakeet-tdt-0.6b-v3"
 MAX_UPLOAD = 25 * 1024 * 1024
 MAX_AUDIO_SECONDS = 600
@@ -129,13 +132,63 @@ def wav_header() -> bytes:
 
 STT_IDLE_SECONDS = 120
 
+# German abbreviations are spoken in full ("z. B." -> "zum Beispiel"), also when written without spaces.
+ABBREVIATIONS = [
+    ("z. B.", "zum Beispiel"), ("z. T.", "zum Teil"), ("d. h.", "das heißt"), ("u. a.", "unter anderem"),
+    ("u. U.", "unter Umständen"), ("v. a.", "vor allem"), ("o. Ä.", "oder Ähnliches"), ("o. ä.", "oder ähnliches"),
+    ("s. o.", "siehe oben"), ("s. u.", "siehe unten"), ("i. d. R.", "in der Regel"), ("m. E.", "meines Erachtens"),
+    ("bzw.", "beziehungsweise"), ("usw.", "und so weiter"), ("etc.", "et cetera"), ("ca.", "circa"),
+    ("evtl.", "eventuell"), ("ggf.", "gegebenenfalls"), ("inkl.", "inklusive"), ("zzgl.", "zuzüglich"),
+    ("vgl.", "vergleiche"), ("sog.", "sogenannte"), ("bspw.", "beispielsweise"), ("Nr.", "Nummer"),
+    ("Dr.", "Doktor"), ("Prof.", "Professor"), ("Str.", "Straße"), ("Tel.", "Telefon"), ("Mio.", "Millionen"),
+    ("Mrd.", "Milliarden"), ("gem.", "gemäß"), ("Abs.", "Absatz"), ("Jh.", "Jahrhundert"),
+]
+
+
+def _abbreviation_pattern(short: str) -> str:
+    import re
+    parts = [re.escape(p) for p in short.split(" ")]
+    first = parts[0][0]
+    if first.islower():
+        parts[0] = f"[{first}{first.upper()}]" + parts[0][1:]
+    return r"(?<![\wÄÖÜäöüß])" + r"\s*".join(parts)
+
+
+def qwen_token_limit(text: str) -> int:
+    """Upper bound for Qwen3-TTS codec frames (12.5 per second of audio).
+
+    German speech needs roughly one frame per character. Without a bound the model can run
+    away on very short inputs ("Ja.", "Gern!") and babble in an invented language for minutes."""
+    return max(30, int(len(text) * 1.8) + 12)
+
+
+def expand_abbreviations(text: str) -> str:
+    import re
+    for short, full in ABBREVIATIONS:
+        text = re.sub(_abbreviation_pattern(short),
+                      lambda m, full=full: full[0].upper() + full[1:] if m.group(0)[0].isupper() else full, text)
+    return text
+
+
 class Models:
     """Construct, warm, and use all runtime state on the same worker thread."""
     def __init__(self, enabled: list[str]):
         self.tts = self.stt = None
         self.pipelines = {}
         self.voices: dict[str, Path] = {}
-        if "tts" in enabled:
+        self.qwen = None
+        if "tts" in enabled and os.environ.get("OVERTCHAT_TTS_ENGINE", "qwen3") == "qwen3":
+            try:
+                # Qwen3-TTS 0.6B CustomVoice (Apache 2.0) on MLX, streamed chunk by chunk.
+                from mlx_audio.tts.utils import load_model
+                self.qwen = load_model(os.environ.get("OVERTCHAT_QWEN_TTS_MODEL", QWEN_TTS_MODEL))
+                self.tts = "qwen3"
+                self.voices = {TTS_VOICE: Path(QWEN_TTS_MODEL)}
+                list(self.speech("Sprache ist bereit.", TTS_VOICE, 1.0))
+            except Exception:
+                logging.exception("Qwen3-TTS unavailable, falling back to Phonon")
+                self.qwen = None
+        if "tts" in enabled and self.qwen is None:
             # Phonon (Gradium) via its native ptts program, as in Jan Deutsch: German voice "Anton".
             self.phonon = Path(os.environ["OVERTCHAT_SPEECH_CACHE"]) / "phonon"
             self.ptts = self.phonon / "ptts"
@@ -170,6 +223,10 @@ class Models:
 
     def speech(self, text: str, voice: str, speed: float):
         """Speak sentence by sentence so playback starts before the whole answer is ready."""
+        text = expand_abbreviations(text)
+        if self.qwen is not None:
+            yield from self.qwen_speech(text)
+            return
         import re
         import wave
         parts = [p.strip() for p in re.split(r"\n+|(?<=[.!?:;])\s+", text) if p.strip()]
@@ -192,6 +249,17 @@ class Models:
                     if audio.getframerate() != 24000 or audio.getnchannels() != 1 or audio.getsampwidth() != 2:
                         raise RuntimeError("Phonon returned an unexpected audio format")
                     yield audio.readframes(audio.getnframes())
+
+    def qwen_speech(self, text: str):
+        """Qwen3-TTS streaming: yields 24 kHz mono 16-bit PCM as soon as each chunk is decoded."""
+        rate = getattr(self.qwen, "sample_rate", 24000)
+        for result in self.qwen.generate(text=text, voice=QWEN_TTS_SPEAKER, lang_code="German",
+                                         stream=True, streaming_interval=QWEN_TTS_INTERVAL,
+                                         max_tokens=qwen_token_limit(text)):
+            audio = np.asarray(result.audio, dtype=np.float32).reshape(-1)
+            if rate != 24000:
+                audio = np.interp(np.arange(0, len(audio), rate / 24000), np.arange(len(audio)), audio)
+            yield (np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes()
 
     def transcribe(self, waveform: np.ndarray, stopped: threading.Event | None = None) -> str:
         # Feed the model a WAV with known encoding. No lossy intermediate re-encode.

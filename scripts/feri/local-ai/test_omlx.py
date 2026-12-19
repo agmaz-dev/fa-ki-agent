@@ -1,0 +1,148 @@
+"""Run with python3 -m unittest discover -s scripts/feri/local-ai."""
+import importlib.util
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+class EngineTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        spec = importlib.util.spec_from_file_location("local_ai", Path(__file__).with_name("server.py"))
+        self.s = importlib.util.module_from_spec(spec)
+        with patch.dict(os.environ, HOME=temp.name, LOCAL_AI_MODELS_DIR=temp.name):
+            spec.loader.exec_module(self.s)
+        self.model = self.s.MODELS_DIR / "org__Qwen4-8bit"
+        self.model.mkdir()
+
+    def test_settings(self):
+        s = self.s
+        s.save_settings({"engine": "omlx"})
+        s.save_settings({"temperature": 0.4})
+        with self.assertRaises(ValueError):
+            s.save_settings({"engine": "other"})
+        self.assertEqual(s.load_settings()["engine"], "omlx")
+
+    def test_exact_id_and_auth(self):
+        s = self.s
+        s.save_settings({"engine": "omlx"})
+        with patch.object(s.http.client, "HTTPConnection") as connection, \
+                patch.object(s, "ensure_omlx") as start, \
+                patch.object(s, "omlx_apply_context") as apply_context:
+            response = connection.return_value.getresponse.return_value
+            response.status = 200
+            response.read.side_effect = [b'{"data":[{"id":"org__Qwen4-4bit"}]}',
+                                         b'{"data":[{"id":"org__Qwen4-8bit"}]}']
+            with self.assertRaisesRegex(RuntimeError, "Modellordner"):
+                s.ensure_runtime(str(self.model))
+            self.assertEqual(s.ensure_runtime(str(self.model)), (s.OMLX_PORT, self.model.name))
+            start.assert_called()
+            apply_context.assert_called_with(self.model.name)
+            key = s.OMLX_KEY_FILE.read_text().strip()
+            self.assertEqual(len(key), 64)
+            connection.return_value.request.assert_called_with(
+                "GET", "/v1/models", headers={"Authorization": f"Bearer {key}"})
+
+    def test_takes_over_old_settings(self):
+        s = self.s
+        (s.HOME / ".omlx").mkdir()
+        (s.HOME / ".omlx/settings.json").write_text('{"server":{"port":8000,"host":"0.0.0.0"},"sampling":{"max_tokens":32768}}')
+        (s.HOME / ".omlx/model_settings.json").write_text('{"version":3,"models":{}}')
+        s.omlx_take_over_settings()
+        data = s.json.loads((s.OMLX_DIR / "settings.json").read_text())
+        self.assertEqual((data["server"]["port"], data["server"]["host"]), (s.OMLX_PORT, "127.0.0.1"))
+        self.assertEqual(data["model"]["model_dirs"], [str(s.MODELS_DIR)])
+        self.assertEqual(data["sampling"]["max_tokens"], 32768)
+        self.assertTrue((s.OMLX_DIR / "model_settings.json").is_file())
+
+    def test_missing_engine_is_reported(self):
+        s = self.s
+        s.OMLX_HOME_FILE.parent.mkdir(parents=True, exist_ok=True)
+        s.OMLX_HOME_FILE.write_text("/nicht/vorhanden")
+        with self.assertRaisesRegex(RuntimeError, "neu installieren"):
+            s.omlx_home()
+
+    def test_native_runtimes(self):
+        s = self.s
+        with patch.object(s.subprocess, "Popen") as start, patch.object(s, "wait_port"), \
+                patch.object(s, "wait_vlm_ready"), patch.object(s, "system_info", return_value={}), \
+                patch.object(s.shutil, "which", return_value="llama-server"), \
+                patch.object(s, "named_llama_server", return_value="llama-server"), \
+                patch.object(s, "is_vision_model") as vision:
+            for engine, model, image, command, port in [
+                ("mlx", "text", False, "mlx_lm", 5096),
+                ("mlx", "image", True, "mlx_vlm.server", 5098),
+                ("omlx", "test.gguf", False, "llama-server", 5097),
+            ]:
+                s.save_settings({"engine": engine})
+                vision.return_value = image
+                self.assertEqual(s.ensure_runtime(model), (port, model))
+                self.assertIn(command, start.call_args.args[0])
+                self.assertEqual(s.runtime_headers(port), {})
+                start.call_args.kwargs["stdout"].close()
+
+
+class ContextTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        spec = importlib.util.spec_from_file_location("local_ai_ctx", Path(__file__).with_name("server.py"))
+        self.s = importlib.util.module_from_spec(spec)
+        with patch.dict(os.environ, HOME=temp.name, LOCAL_AI_MODELS_DIR=temp.name):
+            spec.loader.exec_module(self.s)
+        self.model = self.s.MODELS_DIR / "org__Qwen4-35B"
+        self.model.mkdir()
+        (self.model / "config.json").write_text('{"text_config":{"max_position_embeddings":1048576,"num_experts":256}}')
+
+    def test_limits_up_to_one_million(self):
+        s = self.s
+        saved = s.save_settings({"maxTokens": 1048576, "contextLength": 1048576})
+        self.assertEqual((saved["maxTokens"], saved["contextLength"]), (1048576, 1048576))
+        saved = s.save_settings({"maxTokens": 5_000_000, "contextLength": 5_000_000})
+        self.assertEqual((saved["maxTokens"], saved["contextLength"]), (1048576, 1048576))
+        self.assertEqual(s.load_settings()["contextLength"], 1048576)
+
+    def test_effective_context(self):
+        s = self.s
+        s.save_settings({"contextLength": 0})
+        self.assertEqual(s.effective_context(str(self.model)), 1048576)
+        s.save_settings({"contextLength": 131072})
+        self.assertEqual(s.effective_context(str(self.model)), 131072)
+        self.assertEqual(s.effective_context("x.gguf"), 131072)
+
+    def test_omlx_context_is_sent_once(self):
+        s = self.s
+        s.save_settings({"contextLength": 262144})
+        with patch.object(s.http.client, "HTTPConnection") as connection:
+            connection.return_value.getresponse.return_value.status = 200
+            s.omlx_apply_context("org__Qwen4-35B")
+            s.omlx_apply_context("org__Qwen4-35B")
+            self.assertEqual(connection.return_value.request.call_count, 1)
+            args = connection.return_value.request.call_args.args
+            self.assertEqual(args[:2], ("PUT", "/admin/api/models/org__Qwen4-35B/settings"))
+            self.assertEqual(args[2], '{"max_context_window": 262144}')
+            s.save_settings({"contextLength": 0})
+            s.omlx_apply_context("org__Qwen4-35B")
+            self.assertEqual(connection.return_value.request.call_args.args[2], '{"max_context_window": null}')
+
+    def test_model_settings(self):
+        s = self.s
+        info = s.omlx_model_settings(str(self.model))
+        self.assertTrue(info["moe"])
+        self.assertFalse(info["settings"]["moe_expert_offload_enabled"])
+        s.OMLX_DIR.mkdir(parents=True, exist_ok=True)
+        (s.OMLX_DIR / "model_settings.json").write_text(
+            '{"version":3,"models":{"org__Qwen4-35B":{"mtp_enabled":true,"moe_expert_offload_resident_fraction":0.5}}}')
+        info = s.omlx_model_settings(str(self.model))
+        self.assertEqual((info["settings"]["mtp_enabled"], info["settings"]["moe_expert_offload_resident_fraction"]), (True, 0.5))
+        for bad in ({"x": 1}, {"turboquant_kv_bits": 5}, {"mtp_enabled": "ja"}, {"moe_expert_offload_resident_fraction": 2}):
+            with self.assertRaises(ValueError):
+                s.validate_omlx_settings(bad)
+        with patch.object(s, "ensure_omlx"), patch.object(s.http.client, "HTTPConnection") as connection:
+            connection.return_value.getresponse.return_value.status = 200
+            s.save_omlx_model_settings(str(self.model), {"moe_expert_offload_enabled": True})
+            args = connection.return_value.request.call_args.args
+            self.assertEqual(args[:3], ("PUT", "/admin/api/models/org__Qwen4-35B/settings", '{"moe_expert_offload_enabled": true}'))

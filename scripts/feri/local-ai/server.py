@@ -48,6 +48,12 @@ STATE_DIR = HOME / ".local/share/overtchat/local-ai"
 JOBS_DIR = STATE_DIR / "training"
 SETTINGS_FILE = STATE_DIR / "settings.json"
 PY = sys.executable
+OMLX_PORT = 5099
+# Eingebaute oMLX-Engine: liegt in der App (Resources/overtchat-omlx), Daten hier.
+OMLX_DIR = STATE_DIR.parent / "omlx"
+OMLX_KEY_FILE = OMLX_DIR / "api-key"
+OMLX_HOME_FILE = STATE_DIR / "omlx-home"
+OMLX_DEFAULT_HOME = Path("/Applications/OvertChat Feri.app/Contents/Resources/overtchat-omlx")
 MLX_PORT = 5096
 LLAMA_PORT = 5097
 VLM_PORT = 5098
@@ -97,16 +103,32 @@ def system_info() -> dict:
     return _system_cache
 
 
+# Wählbare Stufen für Antwortlänge und Kontext-Fenster (4K … 1M).
+CONTEXT_STEPS = (4096, 8192, 16384, 32768, 131072, 262144, 524288, 1048576)
+MAX_CONTEXT = CONTEXT_STEPS[-1]
+
+
+def clamp_max_tokens(value) -> int:
+    return max(256, min(MAX_CONTEXT, int(value)))
+
+
+def clamp_context(value) -> int:
+    value = int(value)
+    return 0 if value <= 0 else max(2048, min(MAX_CONTEXT, value))
+
+
 def load_settings() -> dict:
     defaults: dict = {"maxTokens": 8192, "contextLength": 0, "temperature": None}
     try:
         if SETTINGS_FILE.is_file():
             raw = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
             if isinstance(raw, dict):
+                if raw.get("engine") in ("mlx", "omlx", "gguf"):
+                    defaults["engine"] = raw["engine"]
                 mt = int(raw.get("maxTokens", defaults["maxTokens"]))
                 cl = int(raw.get("contextLength", defaults["contextLength"]))
-                defaults["maxTokens"] = max(256, min(32768, mt))
-                defaults["contextLength"] = 0 if cl <= 0 else max(2048, min(65536, cl))
+                defaults["maxTokens"] = clamp_max_tokens(mt)
+                defaults["contextLength"] = clamp_context(cl)
                 temp = raw.get("temperature")
                 if temp is not None:
                     defaults["temperature"] = round(max(0.0, min(2.0, float(temp))), 2)
@@ -117,17 +139,26 @@ def load_settings() -> dict:
 
 def save_settings(patch: dict) -> dict:
     cur = load_settings()
+    if "engine" in patch:
+        if patch["engine"] not in ("mlx", "omlx", "gguf"):
+            raise ValueError("Ungültige lokale Engine.")
+        cur["engine"] = patch["engine"]
+        if patch["engine"] != "omlx":
+            with runtime_lock:
+                if "omlx" in runtimes:
+                    stop_runtime("omlx")
     prev_ctx = cur["contextLength"]
     if "maxTokens" in patch and patch["maxTokens"] is not None:
-        cur["maxTokens"] = max(256, min(32768, int(patch["maxTokens"])))
+        cur["maxTokens"] = clamp_max_tokens(patch["maxTokens"])
     if "contextLength" in patch and patch["contextLength"] is not None:
-        cl = int(patch["contextLength"])
-        cur["contextLength"] = 0 if cl <= 0 else max(2048, min(65536, cl))
+        cur["contextLength"] = clamp_context(patch["contextLength"])
     if "temperature" in patch:
         temp = patch["temperature"]
         cur["temperature"] = None if temp is None else round(max(0.0, min(2.0, float(temp))), 2)
     STATE_DIR.mkdir(parents=True, exist_ok=True)
-    SETTINGS_FILE.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+    temp_file = SETTINGS_FILE.with_suffix(f".{uuid.uuid4().hex}.tmp")
+    temp_file.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+    temp_file.replace(SETTINGS_FILE)
     if cur["contextLength"] != prev_ctx:
         with runtime_lock:
             rt = runtimes.get("llama")
@@ -308,6 +339,36 @@ def thinking_fields(model: Path) -> dict:
             "thinkingEfforts": list(efforts) if kind else []}
 
 
+def native_context(model: str) -> int | None:
+    """Kontextlänge, mit der das Modell trainiert ist (config.json), sonst None."""
+    folder = Path(model)
+    if folder.suffix.lower() == ".gguf":
+        return None
+    try:
+        cfg = json.loads((folder / "config.json").read_text(encoding="utf-8"))
+        for part in (cfg.get("text_config") or {}, cfg):
+            value = part.get("max_position_embeddings")
+            if isinstance(value, int) and value > 0:
+                return value
+    except (OSError, ValueError, AttributeError):
+        pass
+    return None
+
+
+def gguf_auto_context() -> int:
+    return 8192 if system_info().get("memoryGb", 16) <= 24 else 32768
+
+
+def effective_context(model: str) -> int:
+    """Kontext-Fenster, das ein Chat mit diesem Modell tatsächlich nutzen kann."""
+    chosen = load_settings().get("contextLength", 0)
+    if chosen > 0:
+        return chosen
+    if model.lower().endswith(".gguf"):
+        return gguf_auto_context()
+    return native_context(model) or 32768
+
+
 def list_models() -> list[dict]:
     out = []
     for folder in sorted(MODELS_DIR.iterdir()) if MODELS_DIR.exists() else []:
@@ -326,6 +387,7 @@ def list_models() -> list[dict]:
             "format": fmt,
             "sizeBytes": dir_size(folder),
             "capabilities": meta.get("capabilities", ""),
+            "contextLength": effective_context(path),
             **thinking_fields(Path(path)),
         })
     return out
@@ -340,7 +402,7 @@ def list_tuned() -> list[dict]:
         if not info:
             continue
         out.append({**info, "path": str(folder), "sizeBytes": dir_size(folder),
-                    **thinking_fields(folder)})
+                    "contextLength": effective_context(str(folder)), **thinking_fields(folder)})
     out.sort(key=lambda x: x.get("created", ""), reverse=True)
     return out
 
@@ -639,9 +701,247 @@ def named_llama_server(executable: str) -> str:
     return str(binary)
 
 
+def omlx_key() -> str:
+    """Eigener Schlüssel für die eingebaute oMLX-Engine (entsteht beim ersten Start)."""
+    OMLX_DIR.mkdir(parents=True, exist_ok=True)
+    if not OMLX_KEY_FILE.is_file() or not OMLX_KEY_FILE.read_text().strip():
+        OMLX_KEY_FILE.write_text(uuid.uuid4().hex + uuid.uuid4().hex)
+    os.chmod(OMLX_KEY_FILE, 0o600)
+    return OMLX_KEY_FILE.read_text().strip()
+
+
+def runtime_headers(port: int) -> dict:
+    if port != OMLX_PORT:
+        return {}
+    return {"Authorization": f"Bearer {omlx_key()}"}
+
+
+def omlx_home() -> Path:
+    """Ordner mit Python, omlx und omlx_web in der installierten App."""
+    try:
+        home = Path(OMLX_HOME_FILE.read_text(encoding="utf-8").strip())
+    except OSError:
+        home = OMLX_DEFAULT_HOME
+    if not (home / "Python/cpython-3.11/bin/python3").is_file() or not (home / "omlx").is_dir():
+        raise RuntimeError("Die eingebaute oMLX-Engine fehlt in der App. Bitte OvertChat Feri neu installieren.")
+    return home
+
+
+def omlx_take_over_settings() -> None:
+    """Übernimmt einmalig die Einstellungen der früheren oMLX-App (~/.omlx)."""
+    old = HOME / ".omlx"
+    OMLX_DIR.mkdir(parents=True, exist_ok=True)
+    for name in ("settings.json", "model_settings.json"):
+        target = OMLX_DIR / name
+        if not target.exists() and (old / name).is_file():
+            shutil.copy2(old / name, target)
+    settings = OMLX_DIR / "settings.json"
+    if settings.is_file():
+        try:
+            data = json.loads(settings.read_text(encoding="utf-8"))
+            changed = False
+            # Die OvertChat-Engine ist nur lokal erreichbar und meldet sich selbst nicht an.
+            for section, key, value in (("server", "host", HOST), ("server", "port", OMLX_PORT),
+                                        ("server", "auto_start_on_launch", False),
+                                        ("model", "model_dirs", [str(MODELS_DIR)]), ("model", "model_dir", str(MODELS_DIR))):
+                if data.setdefault(section, {}).get(key) != value:
+                    data[section][key] = value
+                    changed = True
+            if changed:
+                settings.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        except (OSError, ValueError, AttributeError):
+            pass
+
+
+def omlx_ready(seconds: float) -> bool:
+    end = time.time() + seconds
+    while time.time() < end:
+        rt = runtimes.get("omlx")
+        if rt and rt["proc"].poll() is not None:
+            return False
+        try:
+            conn = http.client.HTTPConnection(HOST, OMLX_PORT, timeout=3)
+            conn.request("GET", "/v1/models", headers=runtime_headers(OMLX_PORT))
+            ok = conn.getresponse().status == 200
+            conn.close()
+            if ok:
+                return True
+        except (OSError, http.client.HTTPException):
+            pass
+        time.sleep(0.5)
+    return False
+
+
+def ensure_omlx() -> None:
+    """Startet die eingebaute oMLX-Engine, falls sie noch nicht läuft."""
+    with runtime_lock:
+        rt = runtimes.get("omlx")
+        if rt and rt["proc"].poll() is None:
+            starting = False
+        else:
+            if rt:
+                runtimes.pop("omlx")
+            if port_open(OMLX_PORT):
+                raise RuntimeError(f"Port {OMLX_PORT} ist belegt. Bitte OvertChat Feri neu starten.")
+            home = omlx_home()
+            omlx_take_over_settings()
+            env = {**os.environ, "PYTHONHOME": str(home / "Python/cpython-3.11"), "PYTHONDONTWRITEBYTECODE": "1",
+                   "PYTHONPATH": f"{home}:{home / 'Python/framework-mlx-base/lib/python3.11/site-packages'}"}
+            cmd = [str(home / "Python/cpython-3.11/bin/python3"), "-m", "omlx.cli", "serve", "--headless",
+                   "--host", HOST, "--port", str(OMLX_PORT), "--model-dir", str(MODELS_DIR),
+                   "--base-path", str(OMLX_DIR), "--api-key", omlx_key()]
+            log("Starte eingebaute oMLX-Engine", home)
+            logf = open(STATE_DIR / "omlx.log", "ab")
+            proc = subprocess.Popen(cmd, stdout=logf, stderr=subprocess.STDOUT, env=env, cwd=str(home))
+            runtimes["omlx"] = {"proc": proc, "model": "omlx"}
+            starting = True
+    if not omlx_ready(300 if starting else 30):
+        raise RuntimeError("Die eingebaute oMLX-Engine startet nicht (siehe local-ai/omlx.log).")
+
+
+_omlx_context_applied: dict[str, int | None] = {}
+
+
+def omlx_apply_context(name: str) -> None:
+    """Setzt in oMLX das Kontext-Fenster des Modells (None = volle Modelllänge)."""
+    chosen = load_settings().get("contextLength", 0)
+    wanted = chosen if chosen > 0 else None
+    if name in _omlx_context_applied and _omlx_context_applied[name] == wanted:
+        return
+    conn = http.client.HTTPConnection(HOST, OMLX_PORT, timeout=30)
+    try:
+        conn.request("PUT", f"/admin/api/models/{name}/settings",
+                     json.dumps({"max_context_window": wanted}),
+                     {"Content-Type": "application/json", **runtime_headers(OMLX_PORT)})
+        response = conn.getresponse()
+        response.read()
+        if response.status != 200:
+            raise RuntimeError(f"oMLX hat das Kontext-Fenster nicht übernommen (HTTP {response.status}).")
+        _omlx_context_applied[name] = wanted
+        log("oMLX-Kontext", name, wanted or "Modell-Maximum")
+    finally:
+        conn.close()
+
+
+def omlx_model(model: str) -> str:
+    folder = Path(model)
+    if folder.parent != MODELS_DIR or not folder.is_dir() or folder.name.startswith("."):
+        raise RuntimeError("oMLX benötigt ein Modell aus dem gemeinsamen Modellordner.")
+    ensure_omlx()
+    conn = http.client.HTTPConnection(HOST, OMLX_PORT, timeout=10)
+    try:
+        conn.request("GET", "/v1/models", headers=runtime_headers(OMLX_PORT))
+        response = conn.getresponse()
+        if response.status != 200:
+            raise RuntimeError(f"oMLX-Modellliste nicht verfügbar (HTTP {response.status}).")
+        if any(entry["id"] == folder.name for entry in json.load(response)["data"]):
+            omlx_apply_context(folder.name)
+            return folder.name
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError):
+        raise RuntimeError("Eingebaute oMLX-Engine nicht erreichbar oder ungültige Modellliste.") from None
+    finally:
+        conn.close()
+    raise RuntimeError(f"oMLX führt {folder.name} nicht in /v1/models. Bitte Modellordner prüfen.")
+
+
+# Pro-Modell-Einstellungen der eingebauten oMLX-Engine, die OvertChat anbietet.
+OMLX_MODEL_DEFAULTS = {
+    "moe_expert_offload_enabled": False,
+    "moe_expert_offload_resident_fraction": 0.25,
+    "turboquant_kv_enabled": False,
+    "turboquant_kv_bits": 4.0,
+    "mtp_enabled": False,
+    "enable_thinking": True,
+    "thinking_budget_enabled": False,
+    "thinking_budget_tokens": 8192,
+}
+TURBOQUANT_BITS = (2, 2.5, 3, 3.5, 4, 6, 8)
+
+
+def omlx_model_name(model: str) -> str:
+    folder = Path(model)
+    if folder.parent != MODELS_DIR or not folder.is_dir() or folder.name.startswith("."):
+        raise ValueError("Nur Modelle aus dem gemeinsamen Modellordner haben oMLX-Einstellungen.")
+    return folder.name
+
+
+def model_is_moe(model: str) -> bool:
+    try:
+        cfg = json.loads((Path(model) / "config.json").read_text(encoding="utf-8"))
+        part = cfg.get("text_config") or cfg
+        return int(part.get("num_experts") or part.get("num_local_experts") or part.get("n_routed_experts") or 0) > 1
+    except (OSError, ValueError, AttributeError, TypeError):
+        return False
+
+
+def omlx_model_settings(model: str) -> dict:
+    """Gespeicherte oMLX-Einstellungen eines Modells (aus model_settings.json)."""
+    name = omlx_model_name(model)
+    saved: dict = {}
+    try:
+        saved = json.loads((OMLX_DIR / "model_settings.json").read_text(encoding="utf-8"))["models"].get(name, {})
+    except (OSError, ValueError, KeyError, AttributeError):
+        pass
+    values = {key: (saved.get(key) if saved.get(key) is not None else default)
+              for key, default in OMLX_MODEL_DEFAULTS.items()}
+    return {"model": name, "moe": model_is_moe(model), "settings": values}
+
+
+def validate_omlx_settings(patch: dict) -> dict:
+    out: dict = {}
+    for key, value in (patch or {}).items():
+        if key not in OMLX_MODEL_DEFAULTS:
+            raise ValueError(f"Unbekannte oMLX-Einstellung: {key}")
+        default = OMLX_MODEL_DEFAULTS[key]
+        if isinstance(default, bool):
+            if not isinstance(value, bool):
+                raise ValueError(f"{key} muss an oder aus sein.")
+        elif key == "moe_expert_offload_resident_fraction":
+            value = float(value)
+            if not 0.05 <= value <= 1:
+                raise ValueError("Der Anteil im Arbeitsspeicher muss zwischen 5 und 100 % liegen.")
+        elif key == "turboquant_kv_bits":
+            value = float(value)
+            if value not in TURBOQUANT_BITS:
+                raise ValueError("TurboQuant erlaubt 2, 2,5, 3, 3,5, 4, 6 oder 8 Bit.")
+        elif key == "thinking_budget_tokens":
+            value = int(value)
+            if not 256 <= value <= MAX_CONTEXT:
+                raise ValueError("Das Denk-Budget muss zwischen 256 und 1M Tokens liegen.")
+        out[key] = value
+    return out
+
+
+def save_omlx_model_settings(model: str, patch: dict) -> dict:
+    """Schreibt Einstellungen über die laufende Engine (sie übernimmt und speichert sie)."""
+    name = omlx_model_name(model)
+    values = validate_omlx_settings(patch)
+    if values.get("moe_expert_offload_enabled") and not model_is_moe(model):
+        raise ValueError("SSD-Auslagerung gibt es nur für MoE-Modelle.")
+    ensure_omlx()
+    conn = http.client.HTTPConnection(HOST, OMLX_PORT, timeout=60)
+    try:
+        conn.request("PUT", f"/admin/api/models/{name}/settings", json.dumps(values),
+                     {"Content-Type": "application/json", **runtime_headers(OMLX_PORT)})
+        response = conn.getresponse()
+        body = response.read()
+        if response.status != 200:
+            try:
+                detail = json.loads(body).get("detail")
+            except (ValueError, AttributeError):
+                detail = None
+            raise RuntimeError(f"oMLX hat die Einstellung abgelehnt: {detail or f'HTTP {response.status}'}")
+    finally:
+        conn.close()
+    log("oMLX-Einstellungen", name, values)
+    return omlx_model_settings(model)
+
+
 def ensure_runtime(model: str) -> tuple[int, str]:
     """Start the right server for the model path and return (port, model name for it)."""
-    is_gguf = model.endswith(".gguf")
+    is_gguf = model.lower().endswith(".gguf")
+    if not is_gguf and load_settings().get("engine") == "omlx":
+        return OMLX_PORT, omlx_model(model)
     kind = "llama" if is_gguf else ("vlm" if is_vision_model(model) else "mlx")
     port = {"llama": LLAMA_PORT, "vlm": VLM_PORT, "mlx": MLX_PORT}[kind]
     with runtime_lock:
@@ -659,12 +959,10 @@ def ensure_runtime(model: str) -> tuple[int, str]:
             if not exe:
                 raise RuntimeError("Für GGUF-Modelle fehlt llama.cpp (brew install llama.cpp).")
             ram_gb = system_info().get("memoryGb", 16)
-            cfg_ctx = load_settings().get("contextLength", 0)
+            ctx = str(effective_context(model))
             if ram_gb <= 24:
-                ctx = str(cfg_ctx if cfg_ctx > 0 else 8192)
                 extra = ["-np", "1", "-b", "512", "-ub", "512", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]
             else:
-                ctx = str(cfg_ctx if cfg_ctx > 0 else 32768)
                 extra = ["-np", "2"]
             cmd = [named_llama_server(exe), "-m", model, "--host", "127.0.0.1", "--port", str(port), "--jinja", "-c", ctx, "-ngl", "999", *extra]
         elif kind == "vlm":
@@ -705,7 +1003,7 @@ def chat_once(model: str, prompt: str, max_tokens: int = 400, *, strict: bool = 
         body = json.dumps({"model": name, "messages": [{"role": "user", "content": prompt}],
                            "max_tokens": max_tokens, "temperature": 0.3, "stream": False})
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=600)
-        conn.request("POST", "/v1/chat/completions", body, {"Content-Type": "application/json"})
+        conn.request("POST", "/v1/chat/completions", body, {"Content-Type": "application/json", **runtime_headers(port)})
         try:
             response = conn.getresponse()
             data = json.loads(response.read() or b"{}")
@@ -1669,7 +1967,7 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
                 "127.0.0.1", port, "/v1/chat/completions",
                 {"model": name, "messages": [{"role": "user", "content": _model_content(prompt, files)}],
                  "max_tokens": 4000, "stream": False},
-                {}, folder, run, member=member,
+                runtime_headers(port), folder, run, member=member,
             )
     if mid == "or":
         model, key = run["models"].get("or"), run.get("openrouterKey")
@@ -2024,7 +2322,10 @@ class Handler(BaseHTTPRequestHandler):
             changed = False
             cfg = load_settings()
             if isinstance(body, dict) and "max_tokens" not in body and "max_completion_tokens" not in body:
-                body["max_tokens"] = cfg.get("maxTokens", 8192)
+                limit = cfg.get("maxTokens", 8192)
+                if isinstance(model, str) and model:
+                    limit = min(limit, effective_context(model))
+                body["max_tokens"] = limit
                 changed = True
             if isinstance(body, dict) and cfg.get("temperature") is not None:
                 body["temperature"] = cfg["temperature"]
@@ -2071,7 +2372,12 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, AttributeError):
             return self._json(400, {"error": {"message": "Ungültige Modellanfrage."}})
         try:
-            with use_runtime(model) as (port, _):
+            with use_runtime(model) as (port, name):
+                if port == OMLX_PORT:
+                    if self.path.rstrip("/") != "/v1/chat/completions":
+                        return self._json(404, {"error": {"message": "Unbekannter oMLX-Endpunkt."}})
+                    body["model"] = name
+                    raw = json.dumps(body, ensure_ascii=False).encode()
                 self._forward_runtime(method, port, raw)
         except (BrokenPipeError, ConnectionResetError):
             return
@@ -2083,6 +2389,7 @@ class Handler(BaseHTTPRequestHandler):
         self._runtime_response_started = False
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=1800)
         headers = {"Content-Type": "application/json"}
+        headers.update(runtime_headers(port))
         conn.request(method, self.path, raw, headers)
         resp = conn.getresponse()
         self._runtime_response_started = True
@@ -2113,6 +2420,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, system_info() | load_settings())
         if url.path == "/api/settings":
             return self._json(200, load_settings())
+        if url.path == "/api/omlx/model-settings":
+            try:
+                return self._json(200, omlx_model_settings(parse_qs(url.query).get("model", [""])[0]))
+            except ValueError as error:
+                return self._json(400, {"error": str(error)})
         if url.path == "/api/models":
             return self._json(200, {"models": list_models(), "downloads": list_downloads()})
         if url.path == "/api/agents":
@@ -2161,6 +2473,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"ok": True})
             if url.path == "/api/settings":
                 return self._json(200, save_settings(b))
+            if url.path == "/api/omlx/model-settings":
+                try:
+                    return self._json(200, save_omlx_model_settings(b.get("model", ""), b.get("settings") or {}))
+                except ValueError as error:
+                    return self._json(400, {"error": str(error)})
+                except RuntimeError as error:
+                    return self._json(502, {"error": str(error)})
             if url.path == "/api/download":
                 return self._json(200, start_download(b["repo"], b.get("format", "mlx"), b.get("name") or b["repo"],
                                                      b.get("capabilities", ""), b.get("quant", "Q4_K_M"),

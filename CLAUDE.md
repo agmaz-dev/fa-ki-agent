@@ -147,3 +147,56 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - `apps/desktop/src/main/speech.ts`: Prozessgruppen-Cleanup mit `SIGKILL`-Fallback beim Beenden.
 - `scripts/feri/local-ai/server.py`: Lokale Modelle (`lo`) und OpenRouter (`or`) erhalten im Agentenmodus Arbeitsordner-Kontext + Datei-Werkzeuge (`ordner_auflisten`, `datei_lesen`, `datei_schreiben`, `vorschau_zeigen`), streng auf den gewählten Ordner begrenzt. Alle 6 Agenten kennen das rechte Webbrowser-Panel (`browser-open` / ````html`-Vorschau).
 - `apps/web/components/feri/TeamView.tsx`: „Agenten“-Auswahl öffnet im laufenden Chat jetzt fest angepinnt direkt unter der Kopfzeile (statt außerhalb des Scrollbereichs) und enthält rechts den Seiten-Browser-Knopf (`PanelRight` / `desktopBridge()?.toggleBrowser?.()`) wie im normalen Chat.
+
+## oMLX-Engine & Kontext bis 1M (18.12.2026, lokal, noch nicht gebaut)
+- Engine-Wahl MLX/GGUF/oMLX in „Lokale Modelle“ wird in `~/.local/share/overtchat/local-ai/settings.json` (`engine`) gespeichert. oMLX: Anfragen gehen an `127.0.0.1:8000` mit dem API-Schlüssel aus `~/.omlx/settings.json`.
+- Antwortlänge (Regler) und Kontext-Fenster: Stufen 4K, 8K, 16K, 32K, 128K, 256K, 512K, 1M (`CONTEXT_STEPS` in `server.py`, `TOKEN_STEPS` in `LocalModelsPanel.tsx`). Kontext „Auto“ = volle Modelllänge aus `config.json` (GGUF: 8K/32K nach RAM).
+- Ursache des Abbruchs bei 32K: Die Chat-Datenbank hatte für alle lokalen Modelle `context_window = 32768`. Jetzt gleicht `apps/web/lib/feri/local-context.ts` das nach jeder Einstellungsänderung und beim Öffnen der Seite mit dem Dienst ab (`/api/models` liefert `contextLength`).
+- oMLX bekommt das gewählte Fenster pro Modell über `PUT /admin/api/models/<id>/settings` (`max_context_window`, `null` = Modell-Maximum).
+- Python-Tests: `~/.local/share/overtchat/local-ai/.venv/bin/python -m unittest discover -s scripts/feri/local-ai` (6 grün).
+- Bau 18.12.2026 auf MacBook Pro M3 Max: offizielles Node 22.24.0 unter `~/.local/node22` (kein Homebrew), `npm ci`, Web-Build (--webpack), `package:mac --arm64`; overtchat-speech/-services/-voice und Node-Runtime aus der installierten App übernommen, neue Skripte hineinkopiert, ad hoc signiert. Typprüfung/Lint ok, 218 Web-Tests + 6 Python-Tests grün.
+- Installiert; alte App unter `~/Applications-Sicherung/OvertChat Feri.vor-omlx-1M.app`. Nach dem Start stand der Kontext in der Datenbank bei Qwen4 35B auf 1.048.576 und bei Qwen3.8 27B auf 262.144.
+- Offen: Push auf GitHub (zweite Etappe). Der Download von Jundot__Qwen3.8-Flash-Next wurde beim Installieren abgebrochen und muss neu gestartet werden.
+
+## oMLX fest eingebaut (18.12.2026, installiert)
+- Die oMLX-Engine (Apache 2.0: `omlx`, `omlx_web`, eigenes CPython 3.11 + MLX, ~1,3 GB) liegt in der App unter `Contents/Resources/overtchat-omlx`. oMLX.app wird nicht mehr gebraucht.
+- `install.sh` schreibt den Pfad nach `~/.local/share/overtchat/local-ai/omlx-home`. Der lokale KI-Dienst startet die Engine selbst (`python -m omlx.cli serve --headless`, Port 5099, `--base-path ~/.local/share/overtchat/omlx`, eigener Schlüssel `omlx/api-key`), sobald ein Chat mit der Engine oMLX läuft. Sie wird beim Wechsel der Engine und beim Beenden der App gestoppt. Log: `local-ai/omlx.log`.
+- Beim ersten Start werden `settings.json` und `model_settings.json` aus `~/.omlx` übernommen (Port, Host und Modellordner werden angepasst).
+- Pro-Modell-Einstellungen (Knopf mit Reglersymbol in der Modellliste, nur bei Engine oMLX; `OmlxModelSettings.tsx`, API `/api/omlx/model-settings`): SSD-Auslagerung (MoE, 25/50/75 % im Arbeitsspeicher), TurboQuant (3/4/6/8 Bit), MTP, Denken und Denk-Budget. Gespeichert über `PUT /admin/api/models/<id>/settings`.
+- Bauskript übernimmt die Engine aus `OVERTCHAT_OMLX_SOURCE`, sonst aus der installierten OvertChat-App, sonst aus oMLX.app.
+- Geprüft: 9 Python-Tests, 218 Web-Tests, Typprüfung; echte Antwort des Qwen4 35B über die eingebaute Engine auf Port 5099 (17 s inkl. Laden). Sicherung der vorherigen App: `~/Applications-Sicherung/OvertChat Feri.vor-omlx-eingebaut.app`.
+
+## E-Mail über die Mail-App (18.12.2026, installiert)
+- Mac-Werkzeuge (`scripts/feri/mac-tools/server.py`) haben vier Werkzeuge: `mail_konten`, `mails_suchen` (Betreff/Absender, Konto, Postfach, ungelesen, Tage, Anzahl), `mail_lesen` (id „Konto|Postfach|Nummer“), `mail_entwurf` (öffnet einen Entwurf in Mail, sendet nie).
+- Umsetzung per JavaScript for Automation (`osascript -l JavaScript`). Die Anfrage geht als JSON-Argument mit, es wird nichts in Skriptcode eingesetzt. Konten richtet der Nutzer in Mail/Internetaccounts ein, deshalb gibt es keine eigene Google- oder Microsoft-Anmeldung.
+- Tests: `~/.local/share/overtchat/mac-tools/.venv/bin/python -m unittest discover -s scripts/feri/mac-tools` (4 grün). Live geprüft: Konten, Suche und Lesen mit dem iCloud-Konto (0,3–1,3 s). `mail_entwurf` wurde nicht live geöffnet.
+- In die installierte App übernommen (`overtchat-services/mac-tools-server.py`, ad hoc neu signiert).
+
+## Vorlesen mit Qwen3-TTS (19.12.2026, installiert)
+- `speech/apple/server.py`: Vorlesen läuft über **Qwen3-TTS 12Hz 0.6B CustomVoice, 8 Bit (MLX)** (`mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit`, Apache 2.0) über `mlx-audio 0.6.12` im Streaming (Abschnitte von 0,4 s, Sprache German). Phonon/Anton bleibt als Rückfall, falls Qwen nicht lädt (`OVERTCHAT_TTS_ENGINE=phonon` erzwingt Phonon).
+- Qwen3-TTS hat keine deutsche Stimme, die 9 Stimmen sind chinesisch, englisch, japanisch oder koreanisch. Standard ist „Sohee“ (von Feridun gewählt, Ryan als zweiter Favorit), änderbar über `OVERTCHAT_QWEN_TTS_SPEAKER`. Alle vier getesteten Stimmen wurden von Parakeet wortgetreu erkannt.
+- Messung M3 Max: erstes Audio nach ~100 ms (der erste Satz nach dem Laden braucht ~2,8 s), ~1,1 s Rechenzeit für ~4,7 s Audio (Echtzeitfaktor ~0,23), Laden ~11 s.
+- `mlx-audio` wurde in den Sprachdienst-venv installiert (mlx 0.32.2 → 0.33.0). Paketliste vorher: `~/.local/share/overtchat/apple-speech/pakete.vor-qwen3-tts.txt`, alter Server: `server.vor-qwen3-tts.py`. Modell in `~/.local/share/overtchat/apple-speech/models/hub/`.
+- Tests: 10 grün (`.venv/bin/python -m unittest test_server` in speech/apple). In die installierte App kopiert (`overtchat-speech/server.py`, ad hoc signiert).
+- Offen: Die DMG/das Bauskript installiert `mlx-audio` und das Modell noch nicht automatisch.
+
+## Abkürzungen beim Vorlesen (19.12.2026, gebaut und installiert)
+- „z. B.“, „d. h.“, „bzw.“, „usw.“, „ca.“, „Nr.“ usw. (33 Stück) werden vor dem Sprechen ausgeschrieben, auch ohne Leerzeichen („z.B.“) und am Satzanfang groß. Python: `expand_abbreviations` in `speech/apple/server.py` (gilt für Vorlese-Knopf und Live-Gespräch). Web: `apps/web/lib/feri/speech-text.ts` (`expandAbbreviations`, `takeCompleteSentences`), eingebunden in `LiveMatrixVoice.tsx`.
+- Live-Gespräch: Ein Satz endet nur noch bei Satzzeichen mit folgendem Leerzeichen. Endet der Puffer auf ein kurzes Wort mit Punkt (z. B. „z.“), wartet er auf den nächsten Teil. Vorher wurde „z.“ als eigener Satz abgeschickt.
+- Tests: 5 Vitest (`lib/feri/speech-text.test.ts`), 12 Python (speech/apple). Live geprüft mit Sohee, Parakeet erkannte „zum Beispiel … das heißt … circa … beziehungsweise … und so weiter“.
+- Neu gebaut (Web + Desktop) und installiert, VERSION `<hash>-tts3`. Sicherung: `~/Applications-Sicherung/OvertChat Feri.vor-tts-abk.app`.
+- Die 5 Lint-Fehler „Cannot access refs during render“ in `LiveMatrixVoice.tsx` (Zeilen 109–113) stammen aus älterem, unverändertem Code.
+
+## Live-Gespräch: Ton stückweise (19.12.2026, gebaut und installiert)
+- `LiveMatrixVoice.tsx` holt jeden Satz als rohes PCM (`response_format: "pcm"`, 24 kHz, 16 Bit) und spielt jedes Netzstück sofort ab (`pcm16ToFloat`, nahtlos über `nextPlayTimeRef`). Vorher wartete die App auf die ganze MP3 pro Satz.
+- Der erste Teil einer Antwort geht schon beim ersten Komma, Semikolon, Doppelpunkt oder Gedankenstrich nach mindestens 24 Zeichen raus (`takeFirstClause`).
+- Nur der nächste Satz wird vorab angefragt, nicht alle. Vorher konnten mehr als 8 gleichzeitige Anfragen am Limit des Sprachdienstes (503) scheitern, und Sätze fielen weg.
+- Messung: Bei einem langen Satz kam der erste Ton nach 0,12 s statt nach 2,86 s.
+- Tests: 38 (lib/feri, lib/speech). Neu gebaut und installiert, VERSION `<hash>-tts4`. Sicherung: `~/Applications-Sicherung/OvertChat Feri.vor-tts-stream.app`.
+- Nachtrag 19.12.2026: In der ersten Stream-Version sprach Sohee teils Fantasiesprache. Ursache: Qwen3-TTS läuft bei sehr kurzen Texten („Ja.“, „Gern!“) ohne Begrenzung davon, im Test einmal 655 s Audio. Fix im Sprachdienst: `max_tokens = qwen_token_limit(text)` (≥ 30, sonst 1,8 je Zeichen + 12). Danach bleiben kurze Texte ≤ 2,4 s, lange Sätze sind vollständig, der erste Ton kommt nach 0,1 s. Einzelne Wörter klingen bei Qwen weiterhin unsauber („Gern!“ → „Gun“). Installiert: tts4 mit neuem `overtchat-speech/server.py`. Die Zwischenversion `tts3` bleibt unter `~/Applications-Sicherung/OvertChat Feri.vor-tts-stream.app`.
+
+## Bilder sichtbar und Ansage bei Werkzeugen (19.12.2026, gebaut und installiert)
+- Bilder aus Werkzeug-Ergebnissen (zum Beispiel Hugging Face Z-Image) stehen jetzt direkt in der Antwort unter dem Werkzeug-Schritt (`answerImages` in `apps/web/lib/feri/tool-images.ts`, `MessageBubble.tsx`). Ein Klick lädt sie herunter. Bildschirmfotos der Mac-Browser-Werkzeuge (`mcp__Mac__…`) bleiben im aufklappbaren Schritt. Vorher waren auch erzeugte Bilder nur dort zu sehen.
+- Live-Gespräch: Startet ein Werkzeug, sagt die Stimme einmal pro Aufruf „Moment, ich erstelle das Bild.“ / „… schaue in deine Mails.“ / „… schaue kurz nach.“ / „… kümmere mich darum.“ (`toolNotice`; `runningToolOf` in `ChatArea.tsx`, Prop `runningTool` in `LiveMatrixVoice.tsx`).
+- Tests: 2.633 Web-Tests grün (davon neu `lib/feri/tool-images.test.ts`). Installiert als VERSION `<hash>-tts5`. Sicherung: `~/Applications-Sicherung/OvertChat Feri.vor-bilder-ansage.app`.
+- Gelernt: Hörbare Tests nie laufen lassen, während Feridun das Live-Gespräch nutzt. Das Mikrofon nimmt sie als seine Worte auf.

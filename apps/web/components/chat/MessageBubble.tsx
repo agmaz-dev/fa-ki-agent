@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { writeText as clipboardWriteText } from "clipboard-polyfill";
 import type { FileUIPart, UIMessage } from "ai";
@@ -56,6 +56,7 @@ import {
 import { Sources } from "./Sources";
 import { MediaIcon } from "./attachment-icons";
 import { ChainOfThought } from "./ChainOfThought";
+import { answerImages } from "@/lib/feri/tool-images";
 import { CodeFileLink, CodeFilesProvider } from "./CodeExecutionFiles";
 import { DocumentCard } from "./DocumentCard";
 import { GeneratedImageCard } from "./GeneratedImageCard";
@@ -401,14 +402,26 @@ function AssistantBubble({
                     trailing as Parameters<typeof isToolSettled>[0],
                   );
             const active = streaming && isLast && !trailingDone;
+            const images = answerImages(seg.parts);
             return (
-              <ChainOfThought
-                key={seg.startIndex}
-                parts={
-                  seg.parts as Parameters<typeof ChainOfThought>[0]["parts"]
-                }
-                active={active}
-              />
+              <Fragment key={seg.startIndex}>
+                <ChainOfThought
+                  parts={
+                    seg.parts as Parameters<typeof ChainOfThought>[0]["parts"]
+                  }
+                  active={active}
+                />
+                {images.map((src, index) => (
+                  <a key={index} href={src} download={`bild-${index + 1}`} className="block">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- data URL from the tool result */}
+                    <img
+                      src={src}
+                      alt={t("chat.activity.image")}
+                      className="max-h-[32rem] max-w-full rounded-xl border object-contain"
+                    />
+                  </a>
+                ))}
+              </Fragment>
             );
           });
         })()}

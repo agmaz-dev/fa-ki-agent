@@ -368,3 +368,11 @@ export function deleteModelUserCredential(
       .run().changes > 0
   );
 }
+
+/** Store a new context window for one model config (used for local models). */
+export function setModelContextWindow(id: string, contextWindow: number): void {
+  db.update(modelConfigs)
+    .set({ contextWindow, updatedAt: new Date() })
+    .where(eq(modelConfigs.id, id))
+    .run();
+}

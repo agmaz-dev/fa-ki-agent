@@ -2,6 +2,7 @@ import { requireFeriAdmin } from "@/lib/feri/auth";
 import { localAiFetch } from "@/lib/feri/local-ai";
 import { huggingFaceToken } from "@/lib/feri/huggingface";
 import { openRouterKey } from "@/lib/feri/openrouter";
+import { syncLocalContextWindows } from "@/lib/feri/local-context";
 
 type Params = { params: Promise<{ path: string[] }> };
 
@@ -27,6 +28,10 @@ async function forward(req: Request, { params }: Params, method: "GET" | "POST")
       body,
       headers: { "Content-Type": req.headers.get("content-type") ?? "application/json" },
     });
+    // A new context window must also reach the chat, or it compacts or stops at the old limit.
+    if (method === "POST" && target === "/api/settings" && response.ok) {
+      await syncLocalContextWindows().catch(() => undefined);
+    }
     return new Response(await response.arrayBuffer(), {
       status: response.status,
       headers: { "Content-Type": response.headers.get("content-type") ?? "application/json" },

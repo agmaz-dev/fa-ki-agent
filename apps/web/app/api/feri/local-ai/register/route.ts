@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireFeriAdmin } from "@/lib/feri/auth";
 import { isLocalAiModel, localAiConnection } from "@/lib/feri/local-ai";
 import { createModelConfig, deleteModelConfig, listModelConfigs } from "@/lib/db/modelConfigs";
+import { localContextWindows, syncLocalContextWindows } from "@/lib/feri/local-context";
 import { ModelConfigSchema } from "@/lib/model-config/schema";
 
 async function listActiveModelConfigs() {
@@ -29,6 +30,7 @@ const Body = z.object({
 export async function GET(req: Request) {
   const guard = await requireFeriAdmin(req);
   if ("error" in guard) return guard.error;
+  await syncLocalContextWindows().catch(() => undefined);
   const rows = await listActiveModelConfigs();
   return Response.json({
     registered: rows.filter((row) => isLocalAiModel(row.baseUrl)).map((row) => ({ id: row.id, path: row.model, label: row.label })),
@@ -53,7 +55,10 @@ export async function POST(req: Request) {
     model: parsed.data.path,
     modelType: "chat",
     toolCallingEnabled: true,
-    contextWindow: parsed.data.contextWindow ?? 32768,
+    contextWindow:
+      parsed.data.contextWindow ??
+      (await localContextWindows().catch(() => new Map<string, number>())).get(parsed.data.path) ??
+      32768,
     discoveredCapabilities: {
       toolCalling: true,
       attachment: !!parsed.data.vision,

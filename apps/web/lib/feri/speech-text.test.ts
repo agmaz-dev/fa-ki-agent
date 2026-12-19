@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { expandAbbreviations, pcm16ToFloat, takeCompleteSentences, takeFirstClause } from "./speech-text";
+
+describe("expandAbbreviations", () => {
+  it("speaks common German abbreviations in full", () => {
+    expect(expandAbbreviations("Obst, z. B. Äpfel, d.h. gesund, bzw. lecker usw.")).toBe(
+      "Obst, zum Beispiel Äpfel, das heißt gesund, beziehungsweise lecker und so weiter",
+    );
+    expect(expandAbbreviations("Z. B. so, ca. 5 Mio. Euro, vgl. Nr. 3")).toBe(
+      "Zum Beispiel so, circa 5 Millionen Euro, vergleiche Nummer 3",
+    );
+  });
+
+  it("leaves word endings alone", () => {
+    expect(expandAbbreviations("Das Herz. Bald kurz. Bitte")).toBe("Das Herz. Bald kurz. Bitte");
+  });
+});
+
+describe("takeCompleteSentences", () => {
+  it("waits when the buffer ends in a possible abbreviation", () => {
+    expect(takeCompleteSentences("Es gibt viele Sorten Obst, z. ")).toEqual({
+      sentences: [],
+      rest: "Es gibt viele Sorten Obst, z. ",
+    });
+  });
+
+  it("splits finished sentences and keeps the unfinished tail", () => {
+    expect(takeCompleteSentences("Das ist der erste Satz. Und hier kommt")).toEqual({
+      sentences: ["Das ist der erste Satz."],
+      rest: "Und hier kommt",
+    });
+  });
+
+  it("does not split an expanded abbreviation", () => {
+    const text = expandAbbreviations("Es gibt viele Sorten, z. B. Äpfel und Birnen. Weiter");
+    expect(takeCompleteSentences(text).sentences).toEqual(["Es gibt viele Sorten, zum Beispiel Äpfel und Birnen."]);
+  });
+});
+
+describe("takeFirstClause", () => {
+  it("starts at the first comma after a few words", () => {
+    expect(takeFirstClause("Gute Frage, die ich gern beantworte, also los")).toEqual({
+      clause: "Gute Frage, die ich gern beantworte,",
+      rest: "also los",
+    });
+  });
+
+  it("waits while the clause is too short", () => {
+    expect(takeFirstClause("Ja, also").clause).toBeNull();
+  });
+});
+
+describe("pcm16ToFloat", () => {
+  it("converts little-endian samples and keeps a split byte", () => {
+    const { samples, leftover } = pcm16ToFloat(new Uint8Array([0x00, 0x40, 0x00, 0xc0, 0x7f]));
+    expect(Array.from(samples)).toEqual([0.5, -0.5]);
+    expect(Array.from(leftover)).toEqual([0x7f]);
+  });
+});

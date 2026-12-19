@@ -170,3 +170,60 @@ for line in sys.stdin:
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QwenTtsTests(unittest.TestCase):
+    def test_qwen_chunks_become_streamed_pcm(self):
+        class Result:
+            def __init__(self, audio):
+                self.audio = audio
+
+        class FakeQwen:
+            sample_rate = 24000
+            calls = []
+
+            def generate(self, **kwargs):
+                self.calls.append(kwargs)
+                yield Result(np.array([0.5, -2.0], dtype=np.float32))
+                yield Result(np.array([0.0], dtype=np.float32))
+
+        models = server.Models.__new__(server.Models)
+        models.qwen = FakeQwen()
+        chunks = list(models.speech("Hallo Feri.", "anton", 1.0))
+        self.assertEqual(chunks, [np.array([16383, -32767], "<i2").tobytes(), np.array([0], "<i2").tobytes()])
+        call = FakeQwen.calls[0]
+        self.assertEqual((call["lang_code"], call["stream"], call["text"]), ("German", True, "Hallo Feri."))
+        self.assertEqual(call["max_tokens"], server.qwen_token_limit("Hallo Feri."))
+        self.assertIn(call["voice"].lower(), {"ryan", "aiden", "serena", "vivian", "uncle_fu", "eric", "dylan", "ono_anna", "sohee"})
+
+    def test_qwen_model_is_accepted(self):
+        self.assertIn("qwen3", server.TTS_MODELS)
+
+
+class AbbreviationTests(unittest.TestCase):
+    def test_abbreviations_are_spoken_in_full(self):
+        self.assertEqual(server.expand_abbreviations("Obst, z. B. Äpfel, d.h. gesund usw."),
+                         "Obst, zum Beispiel Äpfel, das heißt gesund und so weiter")
+        self.assertEqual(server.expand_abbreviations("Ca. 5 Mio. Euro"), "Circa 5 Millionen Euro")
+        self.assertEqual(server.expand_abbreviations("Das Herz. Bald"), "Das Herz. Bald")
+
+    def test_speech_input_is_expanded(self):
+        class FakeQwen:
+            sample_rate = 24000
+            texts = []
+
+            def generate(self, **kwargs):
+                self.texts.append(kwargs["text"])
+                return iter(())
+
+        models = server.Models.__new__(server.Models)
+        models.qwen = FakeQwen()
+        list(models.speech("Etwa z. B. so.", "anton", 1.0))
+        self.assertEqual(FakeQwen.texts, ["Etwa zum Beispiel so."])
+
+
+class TokenLimitTests(unittest.TestCase):
+    def test_short_text_gets_a_tight_but_safe_limit(self):
+        self.assertEqual(server.qwen_token_limit("Ja."), 30)
+        long = "Das ist ein ganz normaler deutscher Satz mit etwas mehr Inhalt als üblich."
+        self.assertGreater(server.qwen_token_limit(long), len(long) * 1.5)
