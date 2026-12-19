@@ -95,7 +95,6 @@ export const settings: Translation["settings"] = {
       finetuning: "微调",
       remote: "远程访问",
       services: "服务",
-      agents: "智能体",
       users: "用户",
     },
   },

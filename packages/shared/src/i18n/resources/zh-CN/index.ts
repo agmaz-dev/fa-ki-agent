@@ -7,7 +7,6 @@ import { app } from "./app";
 import { auth } from "./auth";
 import { chat } from "./chat";
 import { common } from "./common";
-import { connections } from "./connections";
 import { data } from "./data";
 import { feri } from "./feri";
 import { library } from "./library";
@@ -31,7 +30,6 @@ export const zhCN: Translation = {
   auth,
   chat,
   common,
-  connections,
   data,
   feri,
   library,

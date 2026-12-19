@@ -94,7 +94,6 @@ test("all settings pages fit narrow screens and MCP transport preserves draft fi
     ["data", "Data"],
     ["models", "Models"],
     ["services", "Services"],
-    ["connections", "Agents"],
     ["users", "Users"],
     ["models/new", "Add model"],
     ["tools/mcp/new", "Add MCP server"],

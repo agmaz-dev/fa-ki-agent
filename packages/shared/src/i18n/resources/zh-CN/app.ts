@@ -43,9 +43,6 @@ export const app: Translation["app"] = {
   pages: {
     agents: {
       title: "智能体",
-      emptyTitle: "在文件夹中启动智能体",
-      emptyDescription: "在此服务器上或通过 SSH 添加文件夹，然后选择要在其中工作的编程智能体。",
-      addWorkspace: "添加工作区",
     },
     library: {
       title: "资料库",

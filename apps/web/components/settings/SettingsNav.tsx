@@ -58,7 +58,6 @@ type NavItemId =
   | "finetuning"
   | "remote"
   | "services"
-  | "agents"
   | "users";
 
 type NavGroupId = "preferences" | "account" | "administration";

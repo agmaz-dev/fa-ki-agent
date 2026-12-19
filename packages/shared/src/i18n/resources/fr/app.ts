@@ -45,10 +45,6 @@ export const app: Translation["app"] = {
   pages: {
     agents: {
       title: "Agents",
-      emptyTitle: "Démarrez un agent dans un dossier",
-      emptyDescription:
-        "Ajoutez un dossier sur ce serveur ou via SSH, puis choisissez l’agent de programmation qui y travaille.",
-      addWorkspace: "Ajouter un espace de travail",
     },
     library: {
       title: "Bibliothèque",

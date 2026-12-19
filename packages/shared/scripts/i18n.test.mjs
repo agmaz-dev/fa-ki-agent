@@ -133,27 +133,27 @@ test("the system language resolves to a supported locale", () => {
 
 test("the instance starts in German and switches synchronously", () => {
   assert.equal(i18n.language, "de");
-  assert.equal(i18n.t("agents.refresh.synced", { count: 3 }), "3 Agenten-Arbeitsbereiche synchronisiert.");
+  assert.equal(i18n.t("activity.profile.models.used", { count: 3 }), "3 genutzt");
   setLocale("en");
   assert.equal(i18n.language, "en");
-  assert.equal(i18n.t("agents.refresh.synced", { count: 1 }), "1 agent workspace synced.");
-  assert.equal(i18n.t("agents.refresh.synced", { count: 3 }), "3 agent workspaces synced.");
+  assert.equal(i18n.t("activity.profile.models.used", { count: 1 }), "1 used");
+  assert.equal(i18n.t("activity.profile.models.used", { count: 3 }), "3 used");
   const now = new Date(2026, 9, 23, 15, 0).getTime();
   assert.equal(formatUpdatedAt(now - 5 * 60_000, i18n.t, "en-US", now), "5m ago");
   try {
     setLocale("zh-CN");
     assert.equal(i18n.language, "zh-CN");
-    assert.equal(i18n.t("agents.refresh.synced", { count: 3 }), "已同步 3 个智能体工作区。");
+    assert.equal(i18n.t("activity.profile.models.used", { count: 3 }), "已使用 3 个");
     assert.equal(formatUpdatedAt(now - 5 * 60_000, i18n.t, "zh-CN", now), "5 分钟前");
     setLocale("fr");
     assert.equal(i18n.language, "fr");
     assert.equal(
-      i18n.t("agents.refresh.synced", { count: 1 }),
-      "1 espace de travail d’agents synchronisé.",
+      i18n.t("activity.profile.models.used", { count: 1 }),
+      "1 utilisé",
     );
     assert.equal(
-      i18n.t("agents.refresh.synced", { count: 3 }),
-      "3 espaces de travail d’agents synchronisés.",
+      i18n.t("activity.profile.models.used", { count: 3 }),
+      "3 utilisés",
     );
     assert.equal(formatUpdatedAt(now - 5 * 60_000, i18n.t, "fr-FR", now), "il y a 5\u00a0min");
     assert.equal(formatUpdatedAt(now - 5 * 60_000, i18n.t, "fr-CA", now), "il y a 5\u00a0min");

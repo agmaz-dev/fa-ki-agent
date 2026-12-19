@@ -98,7 +98,6 @@ export const settings = {
       finetuning: "Fine-tuning",
       remote: "Remote access",
       services: "Services",
-      agents: "Agents",
       users: "Users",
     },
   },

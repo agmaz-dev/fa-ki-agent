@@ -41,10 +41,6 @@ export const app = {
   pages: {
     agents: {
       title: "Agents",
-      emptyTitle: "Start an agent in a folder",
-      emptyDescription:
-        "Add a folder on this server or over SSH, then choose which coding agent works in it.",
-      addWorkspace: "Add workspace",
     },
     library: {
       title: "Library",

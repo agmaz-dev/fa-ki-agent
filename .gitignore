@@ -40,15 +40,10 @@ ROADMAP_MOBILE.md
 GEMINI.md
 CLAUDE.md
 /scripts/*
-!/scripts/install-connector.sh
 !/scripts/bundle-apple-speech.mjs
-!/scripts/dev.mjs
-!/scripts/dev.test.mjs
 !/scripts/i18n-untranslated.mjs
 /apps/web/scripts/seed.ts
 
-# generated local-development credentials and Host Connector runtime state
-/.overtchat-dev/
 
 # debug
 npm-debug.log*

@@ -224,9 +224,15 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - Original-Doku (`docs/deploy|development|release|comparison|readme-media.md`, `.github/assets`, `apps/web/media`, Media-Skripte) gelöscht, README neu auf Deutsch. Versehentlich eingecheckte `apps/web/node_modules` (1.497 Dateien) aus Git entfernt.
 - Auf dem Mac gelöscht: Docker-Reste in `~/.local/share/overtchat` (compose.yml, searxng, preview), `server.py.kokoro-original`, alte `server.py.vor-*`-Kopien, alte Bauordner.
 - Tests: Web 2.576, Mobile 461, Shared 67, Desktop 38, Typprüfung 7/7. Installiert als VERSION `<hash>-fa3`.
-- Offen: Host-Connector/Upstream-Agentensystem (`apps/connector`), Server-Update- und Handy-Kopplungs-Texte; GGUF mit llama.cpp fest einbauen.
+- Offen: siehe „Upstream-Agentensystem entfernt“.
 
 ## GGUF fest eingebaut (19.12.2026, lokal, Bau folgt)
 - llama.cpp **b13492** (offizielles Release ggml-org, MIT, sha256 `e62d9049…78b2e`) liegt in der App unter `Contents/Resources/overtchat-llama` (nur `llama-server` + Bibliotheken, ~34 MB). Kein `brew install llama.cpp` mehr nötig, auch nicht bei Freunden.
 - Bauskript lädt genau diese Version und prüft die Prüfsumme. `install.sh` schreibt den Pfad nach `~/.local/share/overtchat/local-ai/llama-home`; `llama_server_path()` in `server.py` nimmt diesen, sonst einen `llama-server` im PATH.
 - Geprüft mit `Qwen3-0.6B-Q4_0.gguf`: direkt ~280 Token/s (Metal) und über den lokalen KI-Dienst. Testmodell danach gelöscht. Python-Tests local-ai grün.
+
+## Upstream-Agentensystem und Entwickler-Reste entfernt (19.12.2026, lokal, Bau folgt)
+- Das Original-Agentensystem über den „Host Connector“ wurde nie benutzt (alle Tabellen leer) und ist raus: `apps/connector`, `packages/agent-bridge`, `packages/agent-runtime`, `components/agents`, `lib/agents`, `/api/agent-*`, `/api/host-connectors`, Seite Einstellungen → Verbindungen, Terminal-Relay (Port 14717, Paket `ws`), Agenten-Benachrichtigungen, alte Agenten-Seiten der Handy-App (Schublade jetzt nur Chats), Texte in allen Sprachen. Tabellen per Migration `0040_drop_agent_connector` gelöscht.
+- Bleibt: eigene Agenten-Seite (`TeamView`, `TeamChatList`, Dienst `local-ai`) und der Umschalter Chat/Agenten (`lib/feri/sidebarMode.ts`).
+- Ebenfalls raus: CLI-Verwaltungsschnittstelle `/api/internal/management/*` (für das gelöschte `overtchat`-Programm), `scripts/dev.mjs` (Docker + Connector), `scripts/install-connector.sh`, `.env.example`, 40 Upstream-Skripte in `.github/scripts` (nur `check-mobile-push` und `check-single-instance-deps` bleiben), `AGENTS.md`-Hinweise auf den neuen Stand gebracht.
+- Tests: Web 2.001, Mobile 298, Shared 50, Desktop 38, Python grün, Typprüfung 4/4. Bekannt und älter: ein Test in `check-mobile-push.test.mjs` (Android-Archiv) und 7 Lint-Fehler in `LiveMatrixVoice`/`MatrixVoiceAvatar`/`FinetuningPanel`.

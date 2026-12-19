@@ -7,37 +7,6 @@ where any client can read it and read it again after losing its connection.
 
 ## Architecture
 
-- `app/api` serves browser, desktop, and mobile clients. Every other path is
-  served by `app/[[...slug]]`, which renders the client-only UI in `spa/`.
-- `spa/` is the browser application: TanStack Router routes, loaders, and the
-  `App` entry. The desktop app bundles the same `App`. UI code reaches the
-  server only through `/api`, resolved with `apiUrl()`. It must not import
-  server modules or `next/*` routing, image, or header APIs.
-- Route loaders and `beforeLoad` guards read data through the `queryOptions`
-  in `lib/queries`, so the hooks start with that data already cached. A missing
-  resource redirects, and any other failure surfaces as an error.
-- `components/AppShell.tsx`, `components/Sidebar.tsx`, and
-  `components/chat/ChatArea.tsx` form the main browser application.
-- `lib/db` owns schema, queries, transactions, migrations, and search indexing.
-- `lib/providers` owns provider definitions, model discovery, generated model
-  metadata, protocol adapters, and AI SDK model construction.
-- `lib/chat` owns chat request validation and message helpers; `lib/streams`
-  owns cancellation and optional reconnectable-stream integration.
-- `lib/capabilities` validates search and speech configuration;
-  `lib/db/serverCapabilities.ts` persists it.
-- `lib/voice` owns realtime-session tickets, browser transport, audio
-  delivery, session leases, and service availability. Voice and text
-  turns share canonical messages and generation in `lib/chat/run.ts`. Chat kind
-  is legacy provenance; it does not restrict input mode.
-- `lib/agents` owns Agent Connections projections and access rules.
-  `lib/agents/connector` owns the authorized web-side connector relay.
-- `lib/mcp` owns MCP configuration, connections, tool bindings, and lifecycle.
-- `lib/integrations` owns each user's sign-in to their own outside account
-  (Google) and the integrations it covers (Gmail, Google Calendar): the
-  operator's OAuth client, sign-in, token refresh, and the chat tools that use
-  them. It is unrelated to the Host Connector.
-- `lib/queries` owns client-side React Query keys, queries, and mutations.
-
 ## Authentication boundaries
 
 Better Auth sessions authorize browser and mobile APIs. Clients on other
@@ -63,12 +32,6 @@ either.
 `lib/cors.ts`; routes do not set CORS headers or export `OPTIONS` handlers.
 Increment `CLIENT_API_LEVEL` in `@overtchat/shared/ping` when a change breaks
 existing bundled clients.
-
-Host Connector routes authenticate connector tokens. Internal management routes
-authenticate `OVERTCHAT_MANAGEMENT_SECRET`. Keep both separate from user
-sessions, and never expose connector tokens, management secrets, provider keys,
-integration tokens or OAuth client secrets, or executable MCP configuration
-through user APIs.
 
 Realtime voice browser routes require the user session and issue short-lived,
 chat-bound tickets. Internal voice routes independently authenticate
@@ -172,26 +135,6 @@ chat-deletion cleanup.
 
 ## Agent Connections
 
-`lib/agents/connector/broker.ts` owns live connector channels, request dispatch,
-reconnect handling, and subscriptions. It is process-local; durable connection,
-workspace, and session metadata belongs in `lib/db`.
-
-`lib/agents/sessionReplica.ts` re-exports the bridge's shared client replica
-helpers for connector snapshots and ordered events. It is not an independent
-runtime or persistence layer.
-Preserve cursor, epoch, and sequence reconciliation when changing the
-agent-session APIs or SSE client.
-
-A command can have an unknown outcome when the connector disconnects. Do not
-automatically replay it unless the connector command journal makes that
-operation replay-safe.
-
-Protocol payloads come from `@overtchat/agent-bridge`. Provider transcript
-normalization remains in the runtime/connector. `lib/agents/presentation.ts`
-re-exports the shared transcript projection from
-`@overtchat/shared/agent-presentation`; browser-specific rendering stays in
-`components/agents`.
-
 ## Database and startup
 
 `lib/db/schema.ts` is authoritative. Generate and review a Drizzle migration
@@ -216,11 +159,6 @@ and stream completion.
 
 Shared theme values come from `@overtchat/shared/theme.css`; web-specific tokens
 remain in `app/globals.css`.
-
-Use `@/*` for workspace imports. Run focused tests while iterating, then the web
-typecheck, lint, and build. Auth, chat persistence, migrations, connector
-transport, and import/export changes require their relevant integration or E2E
-coverage.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -105,7 +105,6 @@ export const settings: Translation["settings"] = {
       finetuning: "Ajustement fin",
       remote: "Accès à distance",
       services: "Services",
-      agents: "Agents",
       users: "Utilisateurs",
     },
   },

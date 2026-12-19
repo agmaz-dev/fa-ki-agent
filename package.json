@@ -12,12 +12,9 @@
     "npm": "10.x"
   },
   "scripts": {
-    "dev": "node scripts/dev.mjs",
-    "dev:web": "node scripts/dev.mjs --web-only",
     "dev:mobile": "npm run dev -w apps/mobile --",
     "dev:desktop": "npm run dev -w apps/desktop --",
-    "dev:reset-connector": "node scripts/dev.mjs --reset-connector",
-    "test:dev": "node --test scripts/dev.test.mjs .github/scripts/*.test.mjs",
+    "test:dev": "node --test .github/scripts/check-mobile-push.test.mjs",
     "build": "turbo run build",
     "lint": "npm run speech:check && turbo run lint",
     "typecheck": "turbo run typecheck",
