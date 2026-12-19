@@ -65,9 +65,9 @@ try:
             const { id } = await registration.json();
             const chat = await send("/api/chat", {
               chatId: crypto.randomUUID(), modelConfigId: id, temporary: true,
-              reasoningLevel: "off", webSearchEnabled: false,
+              webSearchEnabled: false,
               messages: [{
-                id: crypto.randomUUID(), role: "user", parts: [{ type: "text", text: "Say hello." }],
+                id: crypto.randomUUID(), role: "user", parts: [{ type: "text", text: "Reply with only the word Hello." }],
               }],
             }, "text/event-stream");
             const transcript = await chat.text();
