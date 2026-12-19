@@ -859,36 +859,6 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   type __Unused = __Check
 }
 
-// Validate ../../app/api/internal/voice/v1/audio/speech/route.ts
-{
-  type __IsExpected<Specific extends RouteHandlerConfig<"/api/internal/voice/v1/audio/speech">> = Specific
-  const handler = {} as typeof import("../../app/api/internal/voice/v1/audio/speech/route.js")
-  type __Check = __IsExpected<typeof handler>
-  
-  // @ts-ignore
-  type __Unused = __Check
-}
-
-// Validate ../../app/api/internal/voice/v1/audio/transcriptions/route.ts
-{
-  type __IsExpected<Specific extends RouteHandlerConfig<"/api/internal/voice/v1/audio/transcriptions">> = Specific
-  const handler = {} as typeof import("../../app/api/internal/voice/v1/audio/transcriptions/route.js")
-  type __Check = __IsExpected<typeof handler>
-  
-  // @ts-ignore
-  type __Unused = __Check
-}
-
-// Validate ../../app/api/internal/voice/v1/chat/completions/route.ts
-{
-  type __IsExpected<Specific extends RouteHandlerConfig<"/api/internal/voice/v1/chat/completions">> = Specific
-  const handler = {} as typeof import("../../app/api/internal/voice/v1/chat/completions/route.js")
-  type __Check = __IsExpected<typeof handler>
-  
-  // @ts-ignore
-  type __Unused = __Check
-}
-
 // Validate ../../app/api/library/route.ts
 {
   type __IsExpected<Specific extends RouteHandlerConfig<"/api/library">> = Specific
@@ -1413,56 +1383,6 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
 {
   type __IsExpected<Specific extends RouteHandlerConfig<"/api/users">> = Specific
   const handler = {} as typeof import("../../app/api/users/route.js")
-  type __Check = __IsExpected<typeof handler>
-  
-  // @ts-ignore
-  type __Unused = __Check
-}
-
-// Validate ../../app/api/voice/events/route.ts
-{
-  type __IsExpected<Specific extends RouteHandlerConfig<"/api/voice/events">> = Specific
-  const handler = {} as typeof import("../../app/api/voice/events/route.js")
-  type __Check = __IsExpected<typeof handler>
-  
-  // @ts-ignore
-  type __Unused = __Check
-}
-
-// Validate ../../app/api/voice/history/route.ts
-{
-  type __IsExpected<Specific extends RouteHandlerConfig<"/api/voice/history">> = Specific
-  const handler = {} as typeof import("../../app/api/voice/history/route.js")
-  type __Check = __IsExpected<typeof handler>
-  
-  // @ts-ignore
-  type __Unused = __Check
-}
-
-// Validate ../../app/api/voice/interrupt/route.ts
-{
-  type __IsExpected<Specific extends RouteHandlerConfig<"/api/voice/interrupt">> = Specific
-  const handler = {} as typeof import("../../app/api/voice/interrupt/route.js")
-  type __Check = __IsExpected<typeof handler>
-  
-  // @ts-ignore
-  type __Unused = __Check
-}
-
-// Validate ../../app/api/voice/session/route.ts
-{
-  type __IsExpected<Specific extends RouteHandlerConfig<"/api/voice/session">> = Specific
-  const handler = {} as typeof import("../../app/api/voice/session/route.js")
-  type __Check = __IsExpected<typeof handler>
-  
-  // @ts-ignore
-  type __Unused = __Check
-}
-
-// Validate ../../app/api/voice/tools/route.ts
-{
-  type __IsExpected<Specific extends RouteHandlerConfig<"/api/voice/tools">> = Specific
-  const handler = {} as typeof import("../../app/api/voice/tools/route.js")
   type __Check = __IsExpected<typeof handler>
   
   // @ts-ignore

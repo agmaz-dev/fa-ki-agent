@@ -1,11 +1,6 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 
-const voiceOrigin = (process.env.VOICE_URL ?? "http://voice:8765").replace(
-  /\/$/,
-  "",
-);
-
 const nextConfig: NextConfig = {
   output: "standalone",
   serverExternalPackages: ["ws"],
@@ -21,7 +16,7 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
     "/*": ["./data/**/*"],
   },
-  transpilePackages: ["@overtchat/agent-bridge", "@overtchat/shared", "@overtchat/voice-client"],
+  transpilePackages: ["@overtchat/agent-bridge", "@overtchat/shared"],
   // Hosts allowed to load `next dev` assets cross-origin. Only used in dev
   // (Next.js ignores this at build time). Phone-on-LAN testing needs the
   // host's LAN IP listed here.
@@ -32,10 +27,6 @@ const nextConfig: NextConfig = {
         {
           source: "/api/agent-terminals/socket",
           destination: `http://127.0.0.1:${process.env.OVERTCHAT_TERMINAL_RELAY_PORT ?? "14717"}/api/agent-terminals/socket`,
-        },
-        {
-          source: "/api/voice/realtime",
-          destination: `${voiceOrigin}/v1/realtime`,
         },
       ],
     };

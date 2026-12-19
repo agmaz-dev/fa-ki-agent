@@ -149,7 +149,7 @@ function ServiceForm({ capability }: { capability: AdminServerCapability }) {
         />
         {draft.provider === "bundled" && !draft.bundledInstalled && (
           <Row
-            title={t("services.voice.notInstalledLabel")}
+            title={t("services.mobile.status.notInstalled")}
             detail={t("services.mobile.detail.notInstalledDetail")}
           />
         )}

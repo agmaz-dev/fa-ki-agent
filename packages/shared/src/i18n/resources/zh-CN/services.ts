@@ -81,21 +81,6 @@ export const services: Translation["services"] = {
     loadCapabilitiesFailed: "无法加载服务器功能。",
     serviceRequestFailed: "无法完成服务请求。",
   },
-  voice: {
-    title: "实时语音",
-    description: "使用上方的语音服务商和所选对话模型进行可打断的实时语音对话。",
-    statusTitle: "状态",
-    configuredLabel: "已配置",
-    configuredDescription: "此服务器已支持实时语音对话。",
-    notInstalledLabel: "未安装",
-    notInstalledDescription: "请运行 overtchat setup 并启用实时语音对话。",
-    needsSttLabel: "需要语音转文字",
-    needsSttDescription: "请在上方选择一个语音转文字服务商。",
-    needsTtsLabel: "需要文字转语音",
-    needsTtsDescription: "请在上方选择一个文字转语音服务商。",
-    incompleteSetupLabel: "配置不完整",
-    incompleteSetupDescription: "请运行 overtchat setup 以修复实时语音配置。",
-  },
   mobile: {
     list: {
       sectionTitle: "服务器服务",
@@ -103,13 +88,9 @@ export const services: Translation["services"] = {
     },
     status: {
       needsSetup: "需要配置",
-      unavailable: "不可用",
       disabled: "已禁用",
-    },
-    voice: {
-      rowTitle: "语音对话",
-      readyDetail: "已就绪，可进行实时语音对话。",
-      unavailableDetail: "需要已安装的实时语音和已配置的语音服务商。请在主机上运行 overtchat setup 以安装或修复。",
+      configured: "已配置",
+      notInstalled: "未安装",
     },
     detail: {
       fallbackTitle: "服务",

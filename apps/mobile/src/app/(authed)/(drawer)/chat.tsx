@@ -50,8 +50,6 @@ import {
   type ChatUsageSheetRef,
 } from "@/components/chat/ChatUsageSheet";
 import { ErrorNotice } from "@/components/ErrorNotice";
-import { VoiceControls } from "@/components/chat/VoiceControls";
-import { useMobileVoice } from "@/lib/voice/useMobileVoice";
 import { Composer } from "@/components/chat/Composer";
 import { ChatHeaderMenu } from "@/components/chat/ChatHeaderMenu";
 import { ShareChatModal } from "@/components/chat/ShareChatModal";
@@ -359,20 +357,6 @@ function ChatSurface({
     void qc.invalidateQueries({ queryKey: queryKeys.chatMessages(chatId) });
     void qc.invalidateQueries({ queryKey: queryKeys.chatUsage(chatId) });
   }, [chatId, qc]);
-  const voice = useMobileVoice({
-    chatId,
-    onMessage: message => setMessages(current => current.some(item => item.id === message.id)
-      ? current.map(item => item.id === message.id ? message : item)
-      : [...current, message]),
-    onRefresh: setMessages,
-    onPersisted: handleGenerationSettled,
-  });
-  // Read by a refresh that finishes later. Updated after each render rather
-  // than during it, which the React Compiler requires of a ref.
-  const voiceBusyRef = useRef(voice.busy);
-  useEffect(() => {
-    voiceBusyRef.current = voice.busy;
-  });
   const {
     generation,
     reconnecting,
@@ -381,8 +365,7 @@ function ChatSurface({
     baseURL,
     chatId,
     transport,
-    enabled: chatPersisted && !voice.busy,
-    suspended: voice.busy,
+    enabled: chatPersisted,
     status,
     resumeOnMount: !isNew,
     stopLocalStream: stop,
@@ -395,7 +378,7 @@ function ChatSurface({
   const chatQueue = useChatQueue({
     chatId,
     userId: session.data?.user.id,
-    status: voice.busy ? "submitted" : status,
+    status,
     sendMessage: (message, options) => {
       setLocalAnchorRequestKey((key) => key + 1);
       return sendMessage(message, options);
@@ -451,35 +434,7 @@ function ChatSurface({
     : t("chat.mobile.unavailableForModel");
   const openuiAvailable = modelSupportsToolCalling(selectedModel);
   const openuiUnavailableReason = t("chat.mobile.unavailableForModel");
-  const voiceCapability = capabilitiesData?.capabilities.voice;
-  const voiceInstalled = Boolean(voiceCapability?.installed);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const voiceEligible = Boolean(
-    !editingId &&
-      !imageOptions &&
-      !searchRequested &&
-      !openuiRequested &&
-      chatQueue.messages.length === 0,
-  );
-  const voiceAvailable = Boolean(
-    voice.available &&
-      voiceCapability?.available &&
-      configured &&
-      voiceEligible,
-  );
-  const voiceUnavailableReason = !voice.available
-    ? t("chat.mobile.voice.requiresUpdate")
-    : !configured
-      ? modelLoading
-        ? t("chat.composer.loadingModelPlaceholder")
-        : t("chat.composer.unavailable.configureModelBeforeVoice")
-      : voiceCapability?.unavailableReason === "stt-unavailable"
-        ? t("chat.composer.unavailable.sttDisabled")
-        : voiceCapability?.unavailableReason === "tts-unavailable"
-          ? t("chat.composer.unavailable.ttsDisabled")
-          : voiceCapability?.unavailableReason === "not-configured"
-            ? t("chat.composer.unavailable.voiceAuthNotConfigured")
-            : t("chat.composer.unavailable.voiceUnavailable");
 
   const {
     attachments,
@@ -664,7 +619,7 @@ function ChatSurface({
             pinPending={chatActions.pinPending}
             pinningSupported={pinningSupported}
             disabled={!chatPersisted}
-            disabledActions={streaming || voice.busy ? ["share", "delete"] : []}
+            disabledActions={streaming ? ["share", "delete"] : []}
             onSelect={onHeaderAction}
           />
         </View>
@@ -683,7 +638,6 @@ function ChatSurface({
     pinningSupported,
     chatPersisted,
     streaming,
-    voice.busy,
     usage,
     t,
   ]);
@@ -736,18 +690,17 @@ function ChatSurface({
   }, [error]);
 
   async function onRefreshMessages() {
-    if (isNew || voice.busy) return;
+    if (isNew) return;
     const res = await refreshMessages();
     if (res?.error) toastError(i18n.t("chat.mobile.refreshMessagesFailed"), res.error);
-    else if (res?.data?.messages && !voiceBusyRef.current)
+    else if (res?.data?.messages)
       setMessages(res.data.messages);
   }
 
   function handleSubmit(text: string, files: FileUIPart[], openuiAction?: OpenUIAction) {
-    if (voice.busy) return files.length ? false : voice.sendMessage(text);
     Keyboard.dismiss();
     if (!openuiAction && text.trim().toLowerCase() === "/compact" && files.length === 0) {
-      if (voice.busy || streaming || !configured || messages.length === 0) return;
+      if (streaming || !configured || messages.length === 0) return;
       setContextStatus(null);
       setLocalAnchorRequestKey((key) => key + 1);
       void sendMessage(undefined, { body: requestBody({ type: "compact" }) });
@@ -794,7 +747,7 @@ function ChatSurface({
   }
 
   function handleContinue(messageId: string) {
-    if (voice.busy || streaming || !configured || messages.at(-1)?.id !== messageId) return;
+    if (streaming || !configured || messages.at(-1)?.id !== messageId) return;
     setContextStatus(null);
     setLocalAnchorRequestKey((key) => key + 1);
     void sendMessage(undefined, {
@@ -803,7 +756,7 @@ function ChatSurface({
   }
 
   function handleRegenerate(messageId: string) {
-    if (voice.busy || streaming || !configured) return;
+    if (streaming || !configured) return;
     setLocalAnchorRequestKey((key) => key + 1);
     regenerate({
       messageId,
@@ -821,7 +774,7 @@ function ChatSurface({
   }
 
   function handleFork(messageId: string) {
-    if (voice.busy || streaming || !chatPersisted || forkChat.isPending) return;
+    if (streaming || !chatPersisted || forkChat.isPending) return;
     forkChat.mutate(
       { id: chatId, messageId },
       {
@@ -838,7 +791,7 @@ function ChatSurface({
     files: FileUIPart[],
   ) {
     setEditingId(null);
-    if (voice.busy || streaming || !configured) return;
+    if (streaming || !configured) return;
     const trimmed = text.trim();
     if (!trimmed && files.length === 0) return;
     Keyboard.dismiss();
@@ -858,16 +811,12 @@ function ChatSurface({
   // an update to the reply being written does not redraw every other message
   // and the composer along with it.
   const reconnect = useStableEvent(() => {
-    if (voice.busy || streaming) return;
+    if (streaming) return;
     // The reply may have gone on without this screen: join it, or take what
     // it left.
     lookForReply();
   });
   const playMessage = useStableEvent(async (id: string, text: string) => {
-    if (voice.busy) {
-      toastError(i18n.t("chat.mobile.voice.endBeforePlayback"));
-      return;
-    }
     await speech.play(id, text);
   });
   const { activeId: speechActiveId, status: speechStatus } = speech;
@@ -877,7 +826,7 @@ function ChatSurface({
   );
   const refreshNow = useStableEvent(onRefreshMessages);
   const startEdit = useStableEvent((id: string) => {
-    if (!voice.busy && !streaming) setEditingId(id);
+    if (!streaming) setEditingId(id);
   });
   const cancelEdit = useStableEvent(() => setEditingId(null));
   const saveEdit = useStableEvent(handleSaveEdit);
@@ -892,15 +841,6 @@ function ChatSurface({
     setImageOptions({ size: "auto", quality: "auto" });
   });
   const selectModel = useStableEvent((modelId: string) => {
-    if (voice.busy) {
-      void voice.end().then((ended) => {
-        if (!ended) return;
-        setSearchRequested(false);
-        setImageOptions(undefined);
-        setSelectedId(modelId);
-      });
-      return;
-    }
     setSearchRequested(false);
     setOpenuiRequested(false);
     setImageOptions(undefined);
@@ -908,41 +848,10 @@ function ChatSurface({
   });
   const selectReasoningLevel = useStableEvent((level: Parameters<typeof setReasoningLevel>[1]) => {
     if (!selectedId) return;
-    if (voice.busy) {
-      void voice.end().then((ended) => {
-        if (ended) setReasoningLevel(selectedId, level);
-      });
-      return;
-    }
     setReasoningLevel(selectedId, level);
   });
   const submit = useStableEvent(handleSubmit);
   const stopSpeech = useStableEvent(() => speech.stop());
-  const endVoice = useStableEvent(() => {
-    void voice.end();
-  });
-  const startVoice = useStableEvent(() => {
-    if (
-      !selectedId ||
-      streaming ||
-      voice.busy ||
-      attachments.length ||
-      uploading ||
-      chatQueue.messages.length
-    ) {
-      return;
-    }
-    speech.stop();
-    Keyboard.dismiss();
-    void voice.start({
-      chatId,
-      projectId,
-      modelConfigId: selectedId,
-      webSearchEnabled: searchAvailable,
-      reasoningLevel,
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    });
-  });
 
   return (
     <DocumentViewerProvider value={documentViewer}>
@@ -956,7 +865,7 @@ function ChatSurface({
         <View
           style={[
             styles.empty,
-            (voice.busy || keyboardVisible) && styles.emptyCompact,
+            keyboardVisible && styles.emptyCompact,
           ]}
         >
           <Text
@@ -1009,12 +918,12 @@ function ChatSurface({
           editingId={editingId}
           speech={messageSpeech}
           refreshing={refreshingMessages}
-          onRefresh={isNew || voice.busy ? undefined : refreshNow}
+          onRefresh={isNew ? undefined : refreshNow}
           onStartEdit={startEdit}
           onCancelEdit={cancelEdit}
           onSaveEdit={saveEdit}
           onOpenUIAction={
-            !voice.busy && !streaming && configured && chatQueue.messages.length === 0
+            !streaming && configured && chatQueue.messages.length === 0
               ? submitOpenUIAction
               : undefined
           }
@@ -1022,7 +931,7 @@ function ChatSurface({
           onContinue={continueMessage}
           onFork={forkingSupported ? forkMessage : undefined}
           onImageReference={
-            !voice.busy && imageAvailable && imageCapability?.supportsEditing !== false
+            imageAvailable && imageCapability?.supportsEditing !== false
               ? referenceImage
               : undefined
           }
@@ -1036,34 +945,7 @@ function ChatSurface({
           { paddingBottom: keyboardVisible ? 8 : 12 + insets.bottom },
         ]}
       >
-          {!voice.busy && voice.error && (
-            <ErrorNotice
-              message={voice.error}
-              onDismiss={voice.dismissError}
-            />
-          )}
-          {!voice.busy && voice.warning && (
-            <ErrorNotice
-              message={voice.warning}
-              onDismiss={voice.dismissWarning}
-            />
-          )}
-          {voice.busy && (
-            <VoiceControls
-              voice={voice}
-              modelLabel={selectedModel?.label}
-            />
-          )}
           <Composer
-            voiceInstalled={voiceInstalled}
-            voiceEligible={voiceEligible}
-            voiceAvailable={voiceAvailable}
-            voiceActive={voice.busy}
-            voiceUnavailableReason={voiceUnavailableReason}
-            textInputDisabled={voice.status === "ending"}
-            endVoiceDisabled={voice.cleanupPending}
-            onStartVoice={startVoice}
-            onEndVoice={endVoice}
             onBeforeDictate={stopSpeech}
             configured={configured}
             modelLoading={modelLoading}
@@ -1073,9 +955,9 @@ function ChatSurface({
             imageSupportsQuality={imageCapability?.supportsQuality}
             imageConfiguredSize={imageCapability?.configuredSize}
             onImageOptions={setImageOptions}
-            searchAvailable={searchAvailable && !voice.busy}
-            searchRequested={searchAvailable && !voice.busy && searchRequested}
-            openuiRequested={openuiAvailable && !voice.busy && openuiRequested}
+            searchAvailable={searchAvailable}
+            searchRequested={searchAvailable && searchRequested}
+            openuiRequested={openuiAvailable && openuiRequested}
             modelLabel={selectedModel?.label}
             modelIconId={
               selectedModel?.modelIconId ?? selectedModel?.providerIconId
@@ -1121,28 +1003,23 @@ function ChatSurface({
 
       <AddToChatSheet
         ref={addSheetRef}
-        imageAvailable={imageAvailable && !voice.busy}
+        imageAvailable={imageAvailable}
         onCreateImage={() => {
-          if (voice.busy) return;
           setImageOptions({ size: "auto", quality: "auto" });
           addSheetRef.current?.dismiss();
         }}
-        searchAvailable={searchAvailable && !voice.busy}
-        searchUnavailableReason={
-          voice.busy
-            ? t("chat.composer.unavailable.searchVoice")
-            : searchUnavailableReason
-        }
-        searchRequested={searchAvailable && !voice.busy && searchRequested}
+        searchAvailable={searchAvailable}
+        searchUnavailableReason={searchUnavailableReason}
+        searchRequested={searchAvailable && searchRequested}
         onToggleSearchRequested={(next) => {
-          if (!voice.busy) setSearchRequested(next);
+          setSearchRequested(next);
         }}
-        onPickTool={voice.busy ? undefined : onPickTool}
-        openuiAvailable={openuiAvailable && !voice.busy}
-        openuiUnavailableReason={voice.busy ? t("chat.composer.unavailable.openuiVoice") : openuiUnavailableReason}
-        openuiRequested={openuiAvailable && !voice.busy && openuiRequested}
+        onPickTool={onPickTool}
+        openuiAvailable={openuiAvailable}
+        openuiUnavailableReason={openuiUnavailableReason}
+        openuiRequested={openuiAvailable && openuiRequested}
         onToggleOpenUIRequested={(next) => {
-          if (!voice.busy) setOpenuiRequested(next);
+          setOpenuiRequested(next);
         }}
       />
 

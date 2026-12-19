@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { desktopBridge } from "@/lib/desktop";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import type { VoiceCapability } from "@overtchat/shared";
 import { SpeechSection } from "@/components/settings/feri/SpeechSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -119,52 +118,6 @@ function providerOptionLabel(
   }
 }
 
-interface VoiceServicePresentation {
-  label: string;
-  description: string;
-  configured: boolean;
-}
-
-export function voiceServicePresentation(
-  voice: VoiceCapability,
-  t: TFunction,
-): VoiceServicePresentation {
-  if (voice.available) {
-    return {
-      label: t("services.voice.configuredLabel"),
-      description: t("services.voice.configuredDescription"),
-      configured: true,
-    };
-  }
-  switch (voice.unavailableReason) {
-    case "not-installed":
-      return {
-        label: t("services.voice.notInstalledLabel"),
-        description: t("services.voice.notInstalledDescription"),
-        configured: false,
-      };
-    case "stt-unavailable":
-      return {
-        label: t("services.voice.needsSttLabel"),
-        description: t("services.voice.needsSttDescription"),
-        configured: false,
-      };
-    case "tts-unavailable":
-      return {
-        label: t("services.voice.needsTtsLabel"),
-        description: t("services.voice.needsTtsDescription"),
-        configured: false,
-      };
-    case "not-configured":
-    default:
-      return {
-        label: t("services.voice.incompleteSetupLabel"),
-        description: t("services.voice.incompleteSetupDescription"),
-        configured: false,
-      };
-  }
-}
-
 function needsBaseUrl(capability: CapabilityDraft): boolean {
   return (
     capability.provider === "searxng" ||
@@ -250,7 +203,7 @@ function CapabilitySection({
                   ...current,
                   provider,
                   model: "qwen3",
-                  voice: "anton",
+                  voice: "sohee",
                 };
               }
               if (current.id === "tts" && provider === "openai-compatible") {
@@ -577,7 +530,7 @@ export function ServicesPanel() {
           <CapabilitySection key={capability.id} capability={capability} />
         ))}
       {data && (
-        <SpeechSection ttsReady={configured("tts")} sttReady={configured("stt")} voice={data.voice} />
+        <SpeechSection ttsReady={configured("tts")} sttReady={configured("stt")} />
       )}
     </SettingsPage>
   );

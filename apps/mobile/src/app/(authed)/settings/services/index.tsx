@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { SettingsStatus } from "@/components/settings/SettingsStatus";
 import { router } from "expo-router";
-import type { VoiceCapability } from "@overtchat/shared";
 import type { AdminServerCapability } from "@overtchat/shared/admin-settings";
 import { AdminGate } from "@/components/settings/AdminGate";
 import {
@@ -19,7 +18,6 @@ export const serviceNameKeys = {
 } as const;
 export type ServicesSnapshot = {
   capabilities: AdminServerCapability[];
-  voice: VoiceCapability;
 };
 export default function Services() {
   return (
@@ -59,7 +57,7 @@ function ServiceList() {
                   item.provider === "disabled"
                     ? t("services.mobile.status.disabled")
                     : item.configured
-                      ? t("services.voice.configuredLabel")
+                      ? t("services.mobile.status.configured")
                       : t("services.mobile.status.needsSetup")
                 }
                 state={
@@ -81,29 +79,6 @@ function ServiceList() {
           />
         ))}
       </Section>
-      {query.data && (
-        <Section title={t("services.voice.title")}>
-          <Row
-            title={t("services.mobile.voice.rowTitle")}
-            icon="headset-outline"
-            status={
-              <SettingsStatus
-                label={
-                  query.data.voice.available
-                    ? t("services.voice.configuredLabel")
-                    : t("services.mobile.status.unavailable")
-                }
-                state={query.data.voice.available ? "ready" : "neutral"}
-              />
-            }
-            detail={
-              query.data.voice.available
-                ? t("services.mobile.voice.readyDetail")
-                : t("services.mobile.voice.unavailableDetail")
-            }
-          />
-        </Section>
-      )}
     </SettingsPage>
   );
 }

@@ -108,44 +108,6 @@ printf 'oMLX inference engine (omlx, omlx_web) with bundled CPython 3.11 and MLX
 env -i HOME="$HOME" PYTHONHOME="$omlx/Python/cpython-3.11" PYTHONPATH="$omlx:$omlx/Python/framework-mlx-base/lib/python3.11/site-packages" \
   "$omlx/Python/cpython-3.11/bin/python3" -c "import omlx.cli, mlx.core"
 
-# Live-Gespräch: gleiche Engine wie das Docker-Bild voice/, aber direkt auf dem Mac.
-voice="$resources/overtchat-voice"
-mkdir -p "$voice/models/torch/hub" "$voice/models/nltk/tokenizers" "$voice/speech-to-speech"
-ditto "$python_home" "$voice/python"
-uv pip install --python "$voice/python/bin/python3.12" --break-system-packages \
-  torch==2.11.0 torchaudio==2.11.0 -r voice/requirements.txt
-s2s="$build_dir/speech-to-speech"
-rm -rf "$s2s"
-git clone -q --filter=blob:none --no-checkout https://github.com/huggingface/speech-to-speech.git "$s2s"
-git -C "$s2s" checkout -q --detach 3986f453012a131632eee4731995474046846794
-ditto "$s2s/src" "$voice/speech-to-speech/src"
-cp "$s2s/LICENSE" "$voice/speech-to-speech/LICENSE"
-vad="$voice/models/torch/hub/snakers4_silero-vad_master"
-git clone -q --filter=blob:none --no-checkout https://github.com/snakers4/silero-vad.git "$vad"
-git -C "$vad" checkout -q --detach 867c2aa692646a1f1de3e94a15c9dd9f614c0acb
-rm -rf "$vad/.git"
-cp voice/overtchat_runtime.py scripts/feri/voice/server.py "$voice/"
-cp voice/THIRD_PARTY_NOTICES.md "$voice/"
-env -i HOME="$HOME" NLTK_DATA="$voice/models/nltk" TORCH_HOME="$voice/models/torch" HF_HOME="$build_dir/hf" \
-  PYTHONPATH="$voice/speech-to-speech/src" "$voice/python/bin/python3.12" -c "
-import nltk, shutil, torch
-from huggingface_hub import hf_hub_download
-for name in ('punkt_tab', 'averaged_perceptron_tagger_eng'):
-    nltk.download(name, download_dir='$voice/models/nltk', raise_on_error=True)
-torch.hub.load('snakers4/silero-vad:master', 'silero_vad', trust_repo=True, skip_validation=True)
-shutil.copy(hf_hub_download(repo_id='pipecat-ai/smart-turn-v3', filename='smart-turn-v3.2-cpu.onnx',
-    revision='f766f81d3cfdf7737ac64aad813d91bbfd56bf93'), '$voice/models/smart-turn-v3.2-cpu.onnx')
-from speech_to_speech.api.openai_realtime.websocket_router import create_app
-from speech_to_speech.VAD.smart_turn import SmartTurnAnalyzer
-"
-ln -sfn ../taggers/averaged_perceptron_tagger_eng "$voice/models/nltk/tokenizers/averaged_perceptron_tagger_eng"
-find "$voice" -name __pycache__ -type d -prune -exec rm -rf {} +
-# Die Web-App leitet /api/voice/realtime an die Engine weiter (beim Bau festgelegte Adresse).
-for manifest in routes-manifest.json required-server-files.json; do
-  sed -i '' 's#http://voice:8765#http://127.0.0.1:8765#g' "$backend/apps/web/.next/$manifest"
-done
-grep -q "127.0.0.1:8765" "$backend/apps/web/.next/routes-manifest.json"
-
 codesign --force -s "$sign_identity" "$speech/parakeet/OvertChatParakeet"
 codesign --force --deep -s "$sign_identity" "$app"
 codesign --verify --deep --strict "$app"

@@ -10,7 +10,6 @@ const TRANSLATED = [
   "src/app/(authed)/(drawer)/chat.tsx",
   "src/components/chat/**/*.{ts,tsx}",
   "src/lib/chat/**/*.{ts,tsx}",
-  "src/lib/voice/**/*.{ts,tsx}",
   "src/lib/useDictation.ts",
   "src/lib/useSpeech.ts",
   "src/app/(authed)/(drawer)/agent/**",

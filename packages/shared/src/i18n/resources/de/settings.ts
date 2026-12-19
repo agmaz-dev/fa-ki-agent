@@ -123,7 +123,7 @@ export const settings: Translation["settings"] = {
       openBrowserFailed: "Browser konnte nicht geöffnet werden",
       adminRequired: "Administratorrechte erforderlich.",
       settingUnavailable: "Diese Einstellung ist nicht verfügbar. Prüfe deine Serverversion.",
-      serviceNotInstalled: "Dieser Dienst ist nicht installiert. Führe overtchat setup auf dem Server aus.",
+      serviceNotInstalled: "Dieser Dienst ist nicht installiert. Installiere FA KI Agent neu.",
     },
     index: {
       yourProfile: "Dein Profil",

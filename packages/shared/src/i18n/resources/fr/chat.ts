@@ -19,7 +19,6 @@ export const chat: Translation["chat"] = {
     scheduledLabel: "Tâche planifiée : {{name}}",
   },
   composer: {
-    resumeVoicePlaceholder: "Reprenez la voix pour continuer",
     replyPlaceholder: "Répondre…",
     messagePlaceholderWithProject:
       "Message… / pour les commandes, # pour les fichiers du projet",
@@ -44,9 +43,6 @@ export const chat: Translation["chat"] = {
     quoteFormat: "« {{text}} »",
     removeQuote: "Retirer la citation",
     stopGenerating: "Arrêter la génération",
-    endVoiceSession: "Terminer la session vocale",
-    startVoiceConversation: "Démarrer un chat vocal",
-    voiceConversation: "Chat vocal",
     queueMessage: "Mettre le message en file d’attente",
     sendAfterResponse: "Envoyer après la réponse en cours",
     sendMessage: "Envoyer le message",
@@ -64,23 +60,13 @@ export const chat: Translation["chat"] = {
       searchDisabled:
         "La recherche web est désactivée dans Paramètres → Outils",
       searchModel: "La recherche web n’est pas disponible pour ce modèle",
-      searchVoice:
-        "Terminez la conversation vocale pour exiger une recherche web. Les conversations vocales peuvent tout de même lancer des recherches automatiquement.",
       openuiModel:
         "L’interface interactive n’est pas disponible pour ce modèle",
-      openuiVoice:
-        "Terminez la conversation vocale pour demander une interface interactive.",
       connectorReconnect:
         "Reconnectez {{connector}} dans Paramètres → Outils → Connecteurs",
       connectorModel: "{{connector}} n’est pas disponible pour ce modèle",
       connectorAlwaysAvailable: "Toujours disponible",
       connectorOnForChat: "Activé pour ce chat",
-      configureModelBeforeVoice:
-        "Configurez un modèle avant de démarrer la voix",
-      sttDisabled: "La transcription vocale est désactivée",
-      ttsDisabled: "La synthèse vocale est désactivée",
-      voiceAuthNotConfigured: "L’authentification vocale n’est pas configurée",
-      voiceUnavailable: "La voix en temps réel n’est pas disponible",
       waitForResponse: "Attendez la fin de la réponse",
       configureModelFirst: "Configurez d’abord un modèle",
       startConversationFirst: "Démarrez d’abord un chat",
@@ -543,38 +529,6 @@ export const chat: Translation["chat"] = {
     durationSec: "{{value}} s",
     tpsValue: "{{value}} tokens/s",
   },
-  voice: {
-    status: {
-      connecting: "Connexion",
-      userSpeaking: "À votre écoute",
-      thinking: "Réflexion",
-      assistantSpeaking: "L’assistant parle",
-      closed: "Terminée",
-      listening: "Écoute",
-    },
-    permissionDenied:
-      "L’accès au microphone a été refusé. Autorisez-le dans votre navigateur et réessayez.",
-    httpsRequired:
-      "L’accès au microphone nécessite HTTPS pour les adresses non locales.",
-    startFailed: "La session vocale n’a pas pu démarrer.",
-    endFailed: "Impossible de terminer la session vocale.",
-    finishFailed:
-      "Impossible de terminer la session vocale. Réessayez avec Terminer.",
-    stillStopping:
-      "La réponse est encore en cours d’arrêt. Réessayez avec Terminer.",
-    startRequestFailed: "Impossible de démarrer la conversation vocale.",
-    historyConnectFailed: "Impossible de connecter l’historique vocal.",
-    connectionEnded:
-      "La connexion vocale a pris fin. Mettez fin à la conversation vocale, puis reconnectez-vous.",
-    notConfirmedSent: "Envoi non confirmé. Vérifiez le chat avant de renvoyer.",
-    endAndRetry: "Terminez la session et réessayez",
-    subtitleMuted: "{{model}} · Microphone coupé",
-    subtitleActive: "{{model}} · Voix en temps réel",
-    muteMicrophone: "Couper le microphone",
-    unmuteMicrophone: "Réactiver le microphone",
-    stopAssistant: "Arrêter l’assistant",
-    endVoiceFailedTitle: "Impossible de terminer la voix",
-  },
   dictation: {
     stop: "Arrêter de dicter",
     transcribing: "Transcription",
@@ -871,39 +825,6 @@ export const chat: Translation["chat"] = {
       loading: "Chargement",
       pause: "Pause",
       play: "Lecture",
-    },
-    voice: {
-      requiresUpdate:
-        "La voix en direct nécessite une version à jour de l’application mobile",
-      requiresUpdateSentence:
-        "La voix en direct nécessite une version à jour de l’application mobile.",
-      endBeforePlayback:
-        "Mettez fin à la conversation vocale en direct avant de lire un message.",
-      keepOpen: "Gardez OvertChat ouvert pour utiliser la voix en direct.",
-      allowMicrophone:
-        "Autorisez l’accès au microphone dans les paramètres pour démarrer la voix en direct.",
-      audioInterrupted:
-        "La voix a pris fin car l’audio a été interrompu. Redémarrez la voix lorsque vous êtes prêt.",
-      initAudioFailed: "Impossible d’initialiser l’audio de la voix.",
-      microphoneInUse:
-        "Le microphone est utilisé. Réessayez lorsque les autres sons ont terminé.",
-      ending: "Fin en cours",
-      endingError:
-        "Impossible de terminer la voix. Vérifiez votre connexion et touchez à nouveau Terminer.",
-      startFailed:
-        "Impossible de démarrer la voix. Vérifiez votre connexion et les services vocaux, puis réessayez.",
-      conflict:
-        "Ce chat a déjà une réponse ou un appel vocal actif. Terminez-le avant de démarrer la voix.",
-      disconnected:
-        "La voix a été déconnectée ou l’audio a été interrompu. Redémarrez la voix lorsque vous êtes prêt.",
-      lostConnection:
-        "La voix a perdu sa connexion. Redémarrez la voix une fois connecté.",
-      responseFailed:
-        "La réponse vocale a échoué. Essayez de parler à nouveau.",
-      messageNotConfirmed:
-        "Votre message n’a pas été confirmé. Vérifiez le chat avant de réessayer.",
-      subtitleMutedNoModel: "Microphone coupé",
-      subtitleActiveNoModel: "Voix en temps réel",
     },
     activity: {
       inputHeader: "ENTRÉE",

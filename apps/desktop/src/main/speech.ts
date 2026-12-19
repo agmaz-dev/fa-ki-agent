@@ -49,8 +49,7 @@ export function startSpeechService(): void {
   for (const name of readdirSync(agents)) {
     if (!/^com\.overtchat\.speech\.[a-f0-9]+\.plist$/.test(name) &&
         name !== "de.agmaz.overtchatferi.mactools.plist" &&
-        name !== "de.agmaz.overtchatferi.localai.plist" &&
-        name !== "de.agmaz.overtchatferi.voice.plist") continue;
+        name !== "de.agmaz.overtchatferi.localai.plist") continue;
 
     const label = name.slice(0, -".plist".length);
     if (services.has(label)) continue;

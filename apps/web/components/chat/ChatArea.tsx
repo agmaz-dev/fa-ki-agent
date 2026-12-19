@@ -118,10 +118,6 @@ import { Composer, type ComposerHandle } from "./Composer";
 import { useLiveMatrixVoice } from "@/components/feri/LiveMatrixVoice";
 import { MessageList } from "./MessageList";
 import { MiniSpeechPlayer } from "./MiniSpeechPlayer";
-import {
-  RealtimeVoiceSession,
-  type RealtimeVoiceSessionHandle,
-} from "./RealtimeVoiceSession";
 import { apiUrl } from "@/lib/api-url";
 
 const MESSAGE_STATS_STORAGE_KEY = "overtchat_stats_for_nerds";
@@ -231,8 +227,6 @@ export function ChatArea({
   const forkingSupported = capabilitiesData?.capabilities.chatForking === true;
   const imageAvailable = Boolean(imageCapability?.available && modelSupportsSearch);
   const [imageOptions, setImageOptions] = useState<ImageGenerationOptions>();
-  const voiceCapability = capabilitiesData?.capabilities.voice;
-  const [voiceActive, setVoiceActive] = useState(false);
   const [messageStatsEnabled] = useLocalStorage<boolean>(
     MESSAGE_STATS_STORAGE_KEY,
     false,
@@ -286,7 +280,6 @@ export function ChatArea({
 
   const isNewRef = useRef(isNew ?? false);
   const composerRef = useRef<ComposerHandle>(null);
-  const voiceSessionRef = useRef<RealtimeVoiceSessionHandle>(null);
   // FA KI Agent: Settings → Services → Live voice.
   const [liveVoiceEnabled] = useLocalStorage<boolean>(LIVE_VOICE_STORAGE_KEY, true);
 
@@ -429,7 +422,7 @@ export function ChatArea({
     chatId,
     transport,
     temporary,
-    enabled: !temporary && chatPersisted && !voiceActive,
+    enabled: !temporary && chatPersisted,
     status,
     resumeOnMount: !isNew,
     stopLocalStream: stop,
@@ -662,7 +655,6 @@ export function ChatArea({
   });
 
   const fileDrop = useFileDropZone({
-    disabled: voiceActive,
     onFiles: (files) => composerRef.current?.addFiles(files),
   });
 
@@ -699,16 +691,12 @@ export function ChatArea({
     openuiAction?: OpenUIAction,
   ) {
     if (
-      !voiceActive &&
       !openuiAction &&
       text.trim().toLowerCase() === "/compact" &&
       attachments.length === 0
     ) {
       handleCompact();
       return;
-    }
-    if (voiceActive) {
-      return voiceSessionRef.current?.sendMessage(text) ?? false;
     }
     setInferenceActivity(null);
     setContextStatus(null);
@@ -843,11 +831,10 @@ export function ChatArea({
   // A per-message search request is scoped to the model that supports it, so
   // switching models drops it.
   function handleSelectModel(modelId: string) {
-    if (voiceActive) {
-      void endVoice().then((ended) => { if (ended) handleSelectModelAfterVoice(modelId); });
-      return;
-    }
-    handleSelectModelAfterVoice(modelId);
+    setSearchRequested(false);
+    setOpenuiRequested(false);
+    setImageOptions(undefined);
+    setSelectedId(modelId);
   }
 
   const modelUnload = useRef(Promise.resolve());
@@ -870,69 +857,11 @@ export function ChatArea({
       .catch(() => undefined);
   }, [isAdmin, selectedModel]);
 
-  function handleSelectModelAfterVoice(modelId: string) {
-    setSearchRequested(false);
-    setOpenuiRequested(false);
-    setImageOptions(undefined);
-    setSelectedId(modelId);
-  }
-
-  const mergeVoiceMessages = useCallback(
-    (incoming: UIMessage[]) => {
-      if (incoming.length === 0) return;
-      setMessages((current) => {
-        const next = [...current];
-        const indexes = new Map(
-          next.map((message, index) => [message.id, index] as const),
-        );
-        for (const message of incoming) {
-          const index = indexes.get(message.id);
-          if (index === undefined) {
-            indexes.set(message.id, next.length);
-            next.push(message);
-          } else {
-            next[index] = message;
-          }
-        }
-        return next;
-      });
-    },
-    [setMessages],
-  );
-
-  const handleVoicePersisted = useCallback(() => {
-    setChatPersisted(true);
-    markNewChatPersisted();
-    void Promise.all([
-      qc.invalidateQueries({ queryKey: chatKeys.list() }),
-      qc.invalidateQueries({ queryKey: chatKeys.usage(chatId) }),
-      qc.invalidateQueries({ queryKey: activityKeys.all() }),
-    ]);
-  }, [chatId, markNewChatPersisted, qc]);
-
-  const [voiceEnding, setVoiceEnding] = useState(false);
-  async function endVoice() {
-    if (voiceEnding) return;
-    setVoiceEnding(true);
-    try {
-      await voiceSessionRef.current?.end();
-      setVoiceActive(false);
-      return true;
-    } catch (error) {
-      toast.error({
-        title: t("chat.voice.endVoiceFailedTitle"),
-        description:
-          error instanceof Error ? error.message : t("chat.errors.tryAgain"),
-      });
-      return false;
-    } finally { setVoiceEnding(false); }
-  }
-
   // Temporary mode is only switchable before the first message, matching the
   // header toggle's visibility rule.
   const canToggleTemporary =
-    Boolean(isNew) && messages.length === 0 && !voiceActive && !renderEmptyState;
-  const showEmptyState = messages.length === 0 && !voiceActive;
+    Boolean(isNew) && messages.length === 0 && !renderEmptyState;
+  const showEmptyState = messages.length === 0;
   let contextUsage: { usedTokens: number; contextWindow?: number } | undefined;
   if (contextMeterEnabled) {
     for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -975,20 +904,12 @@ export function ChatArea({
       ref={composerRef}
       configured={configured}
       streaming={streaming}
-      searchAvailable={searchAvailable && !voiceActive}
-      searchUnavailableReason={
-        voiceActive
-          ? t("chat.composer.unavailable.searchVoice")
-          : searchUnavailableReason
-      }
-      searchRequested={searchAvailable && !voiceActive && searchRequested}
-      openuiAvailable={openuiAvailable && !voiceActive}
-      openuiUnavailableReason={
-        voiceActive
-          ? t("chat.composer.unavailable.openuiVoice")
-          : openuiUnavailableReason
-      }
-      openuiRequested={openuiAvailable && !voiceActive && openuiRequested}
+      searchAvailable={searchAvailable}
+      searchUnavailableReason={searchUnavailableReason}
+      searchRequested={searchAvailable && searchRequested}
+      openuiAvailable={openuiAvailable}
+      openuiUnavailableReason={openuiUnavailableReason}
+      openuiRequested={openuiAvailable && openuiRequested}
       imageAvailable={imageAvailable}
       imageModel={imageCapability?.model}
       imageSupportsQuality={imageCapability?.supportsQuality}
@@ -1000,42 +921,21 @@ export function ChatArea({
       selectedModelId={selectedId}
       reasoningControls={reasoningControls}
       reasoningLevel={reasoningLevel}
-      voiceInstalled={voiceCapability?.installed ?? false}
-      voiceEligible={!temporary}
-      voiceAvailable={Boolean(voiceCapability?.available && configured && liveVoiceEnabled)}
-      voiceActive={voiceActive}
-      voiceUnavailableReason={
-        !configured
-          ? modelLoading
-            ? t("chat.composer.loadingModelPlaceholder")
-            : t("chat.composer.unavailable.configureModelBeforeVoice")
-          : voiceCapability?.unavailableReason === "stt-unavailable"
-            ? t("chat.composer.unavailable.sttDisabled")
-            : voiceCapability?.unavailableReason === "tts-unavailable"
-              ? t("chat.composer.unavailable.ttsDisabled")
-              : voiceCapability?.unavailableReason === "not-configured"
-                ? t("chat.composer.unavailable.voiceAuthNotConfigured")
-                : t("chat.composer.unavailable.voiceUnavailable")
-      }
-      attachmentsEnabled={!voiceActive}
+      attachmentsEnabled
       projectFiles={projectFiles}
-      textInputDisabled={voiceEnding}
       commandActions={{
-        compact:
-          !voiceActive
-            ? {
-                onCompact: handleCompact,
-                unavailableReason: streaming
-                  ? t("chat.composer.unavailable.waitForResponse")
-                  : !configured
-                    ? modelLoading
-                      ? t("chat.composer.loadingModelPlaceholder")
-                      : t("chat.composer.unavailable.configureModelFirst")
-                    : messages.length === 0
-                      ? t("chat.composer.unavailable.startConversationFirst")
-                      : undefined,
-              }
-            : undefined,
+        compact: {
+          onCompact: handleCompact,
+          unavailableReason: streaming
+            ? t("chat.composer.unavailable.waitForResponse")
+            : !configured
+              ? modelLoading
+                ? t("chat.composer.loadingModelPlaceholder")
+                : t("chat.composer.unavailable.configureModelFirst")
+              : messages.length === 0
+                ? t("chat.composer.unavailable.startConversationFirst")
+                : undefined,
+        },
         temporary: canToggleTemporary
           ? { active: temporary, onToggle: () => setTemporary((t) => !t) }
           : undefined,
@@ -1045,16 +945,13 @@ export function ChatArea({
         onSelectModel: handleSelectModel,
       }}
       onSelectReasoningLevel={(level) => {
-        if (voiceActive) void endVoice().then((ended) => {
-          if (ended) setReasoningLevels({ ...reasoningLevels, [selectedId]: level });
-        });
-        else setReasoningLevels({ ...reasoningLevels, [selectedId]: level });
+        setReasoningLevels({ ...reasoningLevels, [selectedId]: level });
       }}
       onToggleSearch={() => {
-        if (searchAvailable && !voiceActive) setSearchRequested((selected) => !selected);
+        if (searchAvailable) setSearchRequested((selected) => !selected);
       }}
       onToggleOpenUI={() => {
-        if (openuiAvailable && !voiceActive) {
+        if (openuiAvailable) {
           setOpenuiRequested((selected) => !selected);
         }
       }}
@@ -1071,10 +968,8 @@ export function ChatArea({
       chatQueue={chatQueue}
       onSubmit={handleSubmit}
       onStop={handleStop}
-      onStartVoice={() => setVoiceActive(true)}
-      onEndVoice={() => void endVoice()}
       onBeforeDictate={() => speech.stop()}
-      liveMatrixVoice={liveMatrixVoice}
+      liveMatrixVoice={liveVoiceEnabled ? liveMatrixVoice : undefined}
       isAdmin={isAdmin}
       draftUserId={session?.user.id}
       draftScope={composerDraftScope}
@@ -1094,7 +989,7 @@ export function ChatArea({
     >
       <ChatHeader
         shareChatId={chatPersisted && !temporary ? chatId : undefined}
-        sharingDisabled={streaming || voiceActive}
+        sharingDisabled={streaming}
         files={{
           count: files.outputs.length + files.uploads.length,
           open: panel !== null,
@@ -1173,7 +1068,7 @@ export function ChatArea({
             contextStatus={contextStatus}
             error={error}
             reconnecting={reconnecting}
-            configured={configured && !voiceActive}
+            configured={configured}
             speech={speech}
             showStats={messageStatsEnabled}
             storedStats={storedStats}
@@ -1184,7 +1079,7 @@ export function ChatArea({
             onLoadOlderMessages={handleLoadOlderMessages}
             onLoadAllOlderMessages={handleLoadAllOlderMessages}
             onRegenerate={handleRegenerate}
-            onContinue={voiceActive ? undefined : handleContinue}
+            onContinue={handleContinue}
             onFork={
               forkingSupported && chatPersisted && !temporary
                 ? handleFork
@@ -1195,34 +1090,17 @@ export function ChatArea({
                   setImageOptions({ size: "auto", quality: "auto" });
                 } : undefined}
             onOpenUIAction={
-              !voiceActive && configured && !streaming && chatQueue.messages.length === 0
+              configured && !streaming && chatQueue.messages.length === 0
                 ? (action) => handleSubmit(action.message, [], action)
                 : undefined
             }
-            onQuote={
-              voiceActive
-                ? undefined
-                : (text) => composerRef.current?.addQuote(text)
-            }
+            onQuote={(text) => composerRef.current?.addQuote(text)}
             onEdit={handleEdit}
             onReconnect={handleReconnect}
           />
 
           <div className="px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
             <div className="mx-auto max-w-3xl">
-              {voiceActive && selectedModel && (
-                <RealtimeVoiceSession
-                  ref={voiceSessionRef}
-                  chatId={chatId}
-                  projectId={projectId ?? null}
-                  modelConfigId={selectedId}
-                  modelLabel={selectedModel.label}
-                  webSearchEnabled={searchAvailable}
-                  reasoningLevel={reasoningLevel}
-                  onMessages={mergeVoiceMessages}
-                  onPersisted={handleVoicePersisted}
-                />
-              )}
               {replyAlert.missed && !temporary && <AlertsIntro agents={isAdmin} />}
               {composer}
             </div>

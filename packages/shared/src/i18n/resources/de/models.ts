@@ -176,7 +176,7 @@ export const models: Translation["models"] = {
     },
     endpointTitle: "Endpunkt",
     endpointLocalDescription:
-      "Basis-URL der Modell-API. Wenn FA KI Agent in Docker läuft, verwende host.docker.internal statt localhost.",
+      "Basis-URL der Modell-API, zum Beispiel http://127.0.0.1:8080/v1.",
     endpointDescription: "Basis-URL der Modell-API.",
     apiKeyTitle: "API-Schlüssel",
     apiKeyOptionalDescription:

@@ -216,3 +216,12 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - „phonon“ steht nur noch in den fremden Bibliotheken `mlx_audio`/`transformers` (Modellliste), das gehört zu Qwen3-TTS.
 - Regel: Beim Ersetzen das Alte sofort restlos entfernen.
 - Installiert als VERSION `<hash>-fa2`.
+
+## Altes Live-Sprachsystem und Original-Reste entfernt (19.12.2026, gebaut und installiert)
+- Das Original-„Realtime Voice“ (Docker-Engine speech-to-speech auf Port 8765, Knopf mit Tonbalken im Senden-Platz, 832 MB) wurde nie benutzt (0 Sitzungen) und ist komplett raus: `RealtimeVoiceSession`, `/api/voice/*`, `/api/internal/voice/*`, `lib/voice/*`, `packages/voice-client`, Fähigkeit `voice` in `/api/capabilities` und `/api/server-capabilities`, Voice-Teile der Handy-App (inkl. `modules/two-way-audio`), Ordner `voice/` und `scripts/feri/voice/`, Installer-/Bauskript-Teile, LaunchAgent `de.agmaz.overtchatferi.voice`, `~/.local/share/overtchat/voice`. Tabelle `voice_sessions` per Migration `0039_drop_voice_sessions` gelöscht.
+- Bleibt: das eigene Live-Gespräch mit Avatar (`LiveMatrixVoice`, Sohee). Der Schalter „Live-Gespräch“ in Einstellungen → Dienste steuert jetzt diesen Knopf.
+- Ungenutzte Voice-Texte in allen Sprachen entfernt. `apps/desktop/src/renderer/process-env.d.ts` deklariert `process.env` für den Renderer (kam vorher über das alte System).
+- Original-Doku (`docs/deploy|development|release|comparison|readme-media.md`, `.github/assets`, `apps/web/media`, Media-Skripte) gelöscht, README neu auf Deutsch. Versehentlich eingecheckte `apps/web/node_modules` (1.497 Dateien) aus Git entfernt.
+- Auf dem Mac gelöscht: Docker-Reste in `~/.local/share/overtchat` (compose.yml, searxng, preview), `server.py.kokoro-original`, alte `server.py.vor-*`-Kopien, alte Bauordner.
+- Tests: Web 2.576, Mobile 461, Shared 67, Desktop 38, Typprüfung 7/7. Installiert als VERSION `<hash>-fa3`.
+- Offen: Host-Connector/Upstream-Agentensystem (`apps/connector`), Server-Update- und Handy-Kopplungs-Texte; GGUF mit llama.cpp fest einbauen.

@@ -1,21 +1,11 @@
 # Repository guidance
 
-OvertChat is a self-hosted chat application for local and hosted LLMs, with
-web/mobile clients and optional coding-agent control. Users own the server and
-data; a host-native connector runs Codex, Claude Code, Pi, Oh My Pi,
-OpenCode, and Hermes sessions locally or over SSH.
+FA KI Agent is a standalone Mac app (Electron + bundled Next.js server) for
+local and hosted LLMs, speech and coding agents, forked from OvertChat (MIT).
 
 ## Sources of truth
 
-- `docs/deploy.md` owns managed installation, deployment, and operator procedures.
-- `docs/development.md` owns development setup, environment loading, and
-  development validation.
-- `docs/release.md` owns version, tag, artifact, promotion, and release-specific
-  validation procedures.
-- `docs/deploy.md#mobile` owns Android and iOS installation, plus Android sideloading.
-
-Update a runbook when its process changes. In `AGENTS.md`, link to the owning
-runbook instead of copying its instructions.
+- `CLAUDE.md` owns the project state (FA KI Agent), build, install and release steps.
 
 ## Repository map and ownership
 
@@ -69,7 +59,7 @@ cross-workspace or release-sensitive changes.
   package build step unless all consumers and Turbo dependencies are updated
   together.
 - Interface text in the web, desktop and mobile clients goes through the shared
-  translation catalog; see `docs/development.md#translations`. Text for models
+  translation catalog; see `packages/shared/src/i18n`. Text for models
   and text the server authors stays English.
 - Add a scoped `AGENTS.md` only when a subtree has distinct ownership,
   invariants, or validation.

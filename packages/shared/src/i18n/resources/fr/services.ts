@@ -87,27 +87,6 @@ export const services: Translation["services"] = {
     loadCapabilitiesFailed: "Impossible de charger les capacités du serveur.",
     serviceRequestFailed: "Impossible de terminer la requête de service.",
   },
-  voice: {
-    title: "Voix en temps réel",
-    description:
-      "Conversations vocales en direct et interruptibles utilisant les fournisseurs vocaux ci-dessus et le modèle de chat sélectionné.",
-    statusTitle: "Statut",
-    configuredLabel: "Configurée",
-    configuredDescription:
-      "Les chats vocaux en temps réel sont disponibles sur ce serveur.",
-    notInstalledLabel: "Non installée",
-    notInstalledDescription:
-      "Exécutez overtchat setup et activez les chats vocaux en temps réel.",
-    needsSttLabel: "Nécessite la transcription vocale",
-    needsSttDescription:
-      "Choisissez un fournisseur de transcription vocale ci-dessus.",
-    needsTtsLabel: "Nécessite la synthèse vocale",
-    needsTtsDescription:
-      "Choisissez un fournisseur de synthèse vocale ci-dessus.",
-    incompleteSetupLabel: "Configuration incomplète",
-    incompleteSetupDescription:
-      "Exécutez overtchat setup pour réparer la configuration de la voix en temps réel.",
-  },
   mobile: {
     list: {
       sectionTitle: "Services du serveur",
@@ -116,14 +95,9 @@ export const services: Translation["services"] = {
     },
     status: {
       needsSetup: "Configuration requise",
-      unavailable: "Indisponible",
       disabled: "Désactivé",
-    },
-    voice: {
-      rowTitle: "Chats vocaux",
-      readyDetail: "Prêt pour les chats vocaux en direct.",
-      unavailableDetail:
-        "Nécessite l’installation de la voix en temps réel et la configuration de fournisseurs vocaux. Exécutez overtchat setup sur l’hôte pour l’installer ou le réparer.",
+      configured: "Configurée",
+      notInstalled: "Non installée",
     },
     detail: {
       fallbackTitle: "Service",

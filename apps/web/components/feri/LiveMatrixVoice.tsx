@@ -74,7 +74,7 @@ function encodeWav16k(chunks: Float32Array[], sourceRate: number): Blob {
   return new Blob([buffer], { type: "audio/wav" });
 }
 
-/** Strips markdown & code blocks so Anton reads clean natural German prose. */
+/** Strips markdown & code blocks so the voice reads clean natural German prose. */
 function cleanForSpeech(raw: string): string {
   return expandAbbreviations(
     raw
@@ -360,7 +360,7 @@ export function useLiveMatrixVoice({
     enqueueSentence(toolNotice(runningToolName));
   }, [active, runningToolId, runningToolName, enqueueSentence]);
 
-  // Stream sentences to Anton AS the model generates, then flush any remaining tail on completion!
+  // Stream sentences to the voice AS the model generates, then flush any remaining tail on completion!
   useEffect(() => {
     if (!active) {
       trackedReplyIdRef.current = latestReplyId;

@@ -81,22 +81,6 @@ export const services = {
     loadCapabilitiesFailed: "Could not load server capabilities.",
     serviceRequestFailed: "Could not complete the service request.",
   },
-  voice: {
-    title: "Realtime voice",
-    description:
-      "Live, interruptible conversations using the speech providers above and the selected chat model.",
-    statusTitle: "Status",
-    configuredLabel: "Configured",
-    configuredDescription: "Realtime voice conversations are available on this server.",
-    notInstalledLabel: "Not installed",
-    notInstalledDescription: "Run overtchat setup and enable realtime voice conversations.",
-    needsSttLabel: "Needs speech-to-text",
-    needsSttDescription: "Choose a speech-to-text provider above.",
-    needsTtsLabel: "Needs text-to-speech",
-    needsTtsDescription: "Choose a text-to-speech provider above.",
-    incompleteSetupLabel: "Incomplete setup",
-    incompleteSetupDescription: "Run overtchat setup to repair the realtime voice configuration.",
-  },
   mobile: {
     list: {
       sectionTitle: "Server services",
@@ -104,14 +88,9 @@ export const services = {
     },
     status: {
       needsSetup: "Needs setup",
-      unavailable: "Unavailable",
       disabled: "Disabled",
-    },
-    voice: {
-      rowTitle: "Voice conversations",
-      readyDetail: "Ready for live voice conversations.",
-      unavailableDetail:
-        "Requires installed realtime voice and configured speech providers. Run overtchat setup on the host to install or repair it.",
+      configured: "Configured",
+      notInstalled: "Not installed",
     },
     detail: {
       fallbackTitle: "Service",

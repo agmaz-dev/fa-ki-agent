@@ -44,10 +44,7 @@ CLAUDE.md
 !/scripts/bundle-apple-speech.mjs
 !/scripts/dev.mjs
 !/scripts/dev.test.mjs
-!/scripts/readme-media.mjs
-!/scripts/readme-android.mjs
 !/scripts/i18n-untranslated.mjs
-/.readme-media/
 /apps/web/scripts/seed.ts
 
 # generated local-development credentials and Host Connector runtime state

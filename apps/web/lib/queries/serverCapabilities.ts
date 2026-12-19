@@ -8,7 +8,6 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { VoiceCapability } from "@overtchat/shared";
 import type {
   AdminServerCapability,
   ServerCapabilityInput,
@@ -18,7 +17,6 @@ import { apiUrl } from "@/lib/api-url";
 
 export interface AdminServicesSnapshot {
   capabilities: AdminServerCapability[];
-  voice: VoiceCapability;
 }
 
 export const serverCapabilitiesQuery = queryOptions({
@@ -45,15 +43,14 @@ export function useUpdateServerCapability() {
       });
       const body = (await response.json().catch(() => ({}))) as {
         capability?: AdminServerCapability;
-        voice?: VoiceCapability;
         error?: string;
       };
-      if (!response.ok || !body.capability || !body.voice) {
+      if (!response.ok || !body.capability) {
         throw apiError(response.status, body, i18n.t("services.errors.serviceRequestFailed"));
       }
-      return { capability: body.capability, voice: body.voice };
+      return { capability: body.capability };
     },
-    onSuccess: ({ capability, voice }) => {
+    onSuccess: ({ capability }) => {
       queryClient.setQueryData<AdminServicesSnapshot>(
         serverCapabilityKeys.list(),
         (current) =>
@@ -62,7 +59,6 @@ export function useUpdateServerCapability() {
                 capabilities: current.capabilities.map((item) =>
                   item.id === capability.id ? capability : item,
                 ),
-                voice,
               }
             : current,
       );

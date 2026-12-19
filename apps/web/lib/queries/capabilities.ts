@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type { VoiceCapability, ImageCapability } from "@overtchat/shared";
+import type { ImageCapability } from "@overtchat/shared";
 import { i18n } from "@overtchat/shared/i18n";
 import { apiUrl } from "@/lib/api-url";
 
@@ -13,7 +13,6 @@ interface PublicCapabilitiesResponse {
     chatForking?: boolean;
     /** Absent on a server from before scheduled tasks. */
     scheduledTasks?: boolean;
-    voice: VoiceCapability;
     images: ImageCapability;
     [key: string]: unknown;
   };

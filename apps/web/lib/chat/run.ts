@@ -179,10 +179,7 @@ export interface ChatPrincipal {
 }
 
 export interface ChatExecutionOptions {
-  /** Internal voice transport adapter; authorization remains at each entry point. */
-  respond?: (stream: ReadableStream<import("ai").UIMessageChunk>) => Promise<Response>;
   onUserMessage?: (message: import("ai").UIMessage) => void;
-  voiceSessionId?: string;
   /** Stops the generation, along with the Stop button's own controller. */
   signal?: AbortSignal;
   /**
@@ -700,7 +697,6 @@ export async function runChat(
         clientRequestId,
         requestFingerprint,
         staleStreamId,
-        voiceSessionId: options.voiceSessionId,
         truncateFromMessageId,
         ...(options.unattended
           ? {
@@ -774,11 +770,11 @@ export async function runChat(
   const pendingContextStatuses: ContextStatus[] = [];
 
   try {
-    // A saved turn outlives its request: only Stop, a voice session ending
-    // or the caller's own signal ends it.
+    // A saved turn outlives its request: only Stop or the caller's own signal
+    // ends it.
     const signals = [
       ...(controller ? [controller.signal] : []),
-      ...(options.voiceSessionId || !controller ? [req.signal] : []),
+      ...(!controller ? [req.signal] : []),
       ...(options.signal ? [options.signal] : []),
     ];
     const abortSignal =
@@ -1284,7 +1280,6 @@ export async function runChat(
         writer.merge(convertedUiStream);
       },
     });
-    if (options.respond) return await options.respond(uiStream);
     if (temporary) {
       // Nothing of a temporary chat is kept, so its reply is the response
       // body and nothing else. Reading it here to the end lets the cleanup

@@ -1,6 +1,6 @@
 import { i18n } from "@overtchat/shared/i18n";
 import { useQuery } from "@tanstack/react-query";
-import type { ImageCapability, VoiceCapability } from "@overtchat/shared";
+import type { ImageCapability } from "@overtchat/shared";
 import { authFetch, getApiBase } from "@/lib/api";
 import { queryKeys } from "./keys";
 
@@ -10,7 +10,6 @@ export function useCapabilities() {
     queryFn: async (): Promise<{
       capabilities: {
         images?: ImageCapability;
-        voice?: VoiceCapability;
         chatPinning?: boolean;
         /** Absent on a server from before chats could fork. */
         chatForking?: boolean;

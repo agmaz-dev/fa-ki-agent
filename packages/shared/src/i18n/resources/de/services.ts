@@ -12,7 +12,7 @@ export const services: Translation["services"] = {
   page: {
     title: "Dienste",
     description:
-      "Such- und Sprachanbieter für diesen Server verwalten. Lokale Dienste werden mit overtchat setup installiert.",
+      "Such- und Sprachanbieter verwalten. Die lokalen Dienste bringt FA KI Agent selbst mit.",
     loading: "Dienste werden geladen…",
     loadError: "Serverdienste konnten nicht geladen werden.",
   },
@@ -58,7 +58,7 @@ export const services: Translation["services"] = {
   },
   fields: {
     providerTitle: "Anbieter",
-    bundledMissingDescription: "{{provider}} ist auf diesem Server nicht installiert. Führe aus: overtchat setup",
+    bundledMissingDescription: "{{provider}} ist nicht installiert. Installiere FA KI Agent neu.",
     providerOptionNotInstalled: "{{provider}} – nicht installiert",
     apiBaseUrlTitle: "API-Basis-URL",
     apiKeyTitle: "API-Schlüssel",
@@ -83,22 +83,6 @@ export const services: Translation["services"] = {
     loadCapabilitiesFailed: "Serverfunktionen konnten nicht geladen werden.",
     serviceRequestFailed: "Die Dienstanfrage konnte nicht abgeschlossen werden.",
   },
-  voice: {
-    title: "Live-Sprache",
-    description:
-      "Live-Unterhaltungen, die man unterbrechen kann, mit den Sprachanbietern oben und dem gewählten Chatmodell.",
-    statusTitle: "Status",
-    configuredLabel: "Eingerichtet",
-    configuredDescription: "Live-Sprachunterhaltungen sind auf diesem Server verfügbar.",
-    notInstalledLabel: "Nicht installiert",
-    notInstalledDescription: "Führe overtchat setup aus und aktiviere Live-Sprachunterhaltungen.",
-    needsSttLabel: "Spracherkennung nötig",
-    needsSttDescription: "Wähle oben einen Anbieter für die Spracherkennung.",
-    needsTtsLabel: "Sprachausgabe nötig",
-    needsTtsDescription: "Wähle oben einen Anbieter für die Sprachausgabe.",
-    incompleteSetupLabel: "Einrichtung unvollständig",
-    incompleteSetupDescription: "Führe overtchat setup aus, um die Live-Sprache zu reparieren.",
-  },
   mobile: {
     list: {
       sectionTitle: "Serverdienste",
@@ -106,20 +90,15 @@ export const services: Translation["services"] = {
     },
     status: {
       needsSetup: "Einrichtung nötig",
-      unavailable: "Nicht verfügbar",
       disabled: "Deaktiviert",
-    },
-    voice: {
-      rowTitle: "Sprachunterhaltungen",
-      readyDetail: "Bereit für Live-Sprachunterhaltungen.",
-      unavailableDetail:
-        "Erfordert installierte Live-Sprache und eingerichtete Sprachanbieter. Führe overtchat setup auf dem Server aus, um sie zu installieren oder zu reparieren.",
+      configured: "Eingerichtet",
+      notInstalled: "Nicht installiert",
     },
     detail: {
       fallbackTitle: "Dienst",
       notFound: "Dienst nicht gefunden.",
       providerDescription: "Änderungen gelten für alle auf diesem Server.",
-      notInstalledDetail: "Führe overtchat setup auf dem Server aus, um diesen Dienst zu installieren.",
+      notInstalledDetail: "Installiere FA KI Agent neu, um diesen Dienst einzurichten.",
       apiKeySavedHint: "Ein Schlüssel ist gespeichert. Leer lassen, um ihn zu behalten.",
       apiKeyEmptyHint: "Gib den Schlüssel deines Anbieters ein.",
       searchFallbackNote:

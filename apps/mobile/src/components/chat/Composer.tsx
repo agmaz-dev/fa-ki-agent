@@ -14,7 +14,6 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Svg, { Path } from "react-native-svg";
 import { ImageOptions } from "./ImageOptions";
 import { ModelBrandIcon } from "@/components/ModelBrandIcon";
 import type { AttachmentMeta } from "@/lib/chat/attachments";
@@ -24,15 +23,6 @@ import { toastError } from "@/lib/toast";
 import { useDictation } from "@/lib/useDictation";
 import { MessageQueue, type MessageQueueProps } from "./MessageQueue";
 import { AttachmentChip } from "./AttachmentChip";
-
-const AUDIO_LINES_PATHS = [
-  "M2 10v3",
-  "M6 6v11",
-  "M10 3v18",
-  "M14 8v7",
-  "M18 5v13",
-  "M22 10v3",
-] as const;
 
 /**
  * Runs a task with the busy flag up, lowering it however the task ends. It
@@ -50,15 +40,6 @@ async function whileBusy<T>(setBusy: (busy: boolean) => void, task: () => Promis
 
 function ComposerView({
   chatQueue,
-  voiceInstalled = false,
-  voiceEligible = false,
-  voiceAvailable = false,
-  voiceActive = false,
-  voiceUnavailableReason,
-  textInputDisabled = false,
-  endVoiceDisabled = false,
-  onStartVoice,
-  onEndVoice,
   onBeforeDictate,
   configured,
   modelLoading = false,
@@ -86,15 +67,6 @@ function ComposerView({
   onStop,
 }: {
   chatQueue: MessageQueueProps;
-  voiceInstalled?: boolean;
-  voiceEligible?: boolean;
-  voiceAvailable?: boolean;
-  voiceActive?: boolean;
-  voiceUnavailableReason?: string;
-  textInputDisabled?: boolean;
-  endVoiceDisabled?: boolean;
-  onStartVoice?: () => void;
-  onEndVoice?: () => void;
   onBeforeDictate?: () => void;
   configured: boolean;
   modelLoading?: boolean;
@@ -127,8 +99,6 @@ function ComposerView({
 }) {
   const { colors, radii, fonts } = useTheme();
   const { t } = useTranslation();
-  const resolvedVoiceUnavailableReason =
-    voiceUnavailableReason ?? t("chat.composer.unavailable.voiceUnavailable");
   const [input, setInput] = useState("");
 
   const dictation = useDictation((text) => {
@@ -142,7 +112,7 @@ function ComposerView({
 
   async function submit() {
     const text = input.trim();
-    if (uploading || !configured || submitting || textInputDisabled) return;
+    if (uploading || !configured || submitting) return;
     if (streaming && text.toLowerCase() === "/compact" && !attachments.length) return;
     if (!text && attachments.length === 0) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
@@ -179,17 +149,7 @@ function ComposerView({
     (input.trim().length > 0 || attachments.length > 0) &&
     !uploading &&
     !submitting &&
-    !textInputDisabled &&
     configured;
-  const showVoiceButton =
-    !voiceActive &&
-    !streaming &&
-    voiceInstalled &&
-    voiceEligible &&
-    !input.trim() &&
-    attachments.length === 0 &&
-    !uploading &&
-    dictation.status === "idle";
   const showAttachmentsRow = attachments.length > 0 || uploading;
 
   return (
@@ -266,7 +226,7 @@ function ComposerView({
         <TextInputWrapper
           style={styles.inputWrapper}
           onPaste={(payload) => {
-            if (!voiceActive && payload.type === "images") onPasteImages(payload.uris);
+            if (payload.type === "images") onPasteImages(payload.uris);
           }}
         >
           <TextInput
@@ -274,19 +234,16 @@ function ComposerView({
             onChangeText={setInput}
             editable={
               configured &&
-              !textInputDisabled &&
               !submitting &&
               dictation.status !== "transcribing"
             }
             multiline
             placeholder={
-              textInputDisabled
-                ? t("chat.composer.resumeVoicePlaceholder")
-                : configured
-                  ? t("chat.mobile.composer.messagePlaceholder")
-                  : modelLoading
-                    ? t("chat.composer.loadingModelPlaceholder")
-                    : t("chat.composer.noModelsPlaceholder")
+              configured
+                ? t("chat.mobile.composer.messagePlaceholder")
+                : modelLoading
+                  ? t("chat.composer.loadingModelPlaceholder")
+                  : t("chat.composer.noModelsPlaceholder")
             }
             placeholderTextColor={colors.mutedForeground}
             style={[
@@ -304,14 +261,11 @@ function ComposerView({
                 ? t("chat.mobile.addToChat.title")
                 : t("chat.mobile.composer.addToChatNoSearch")
             }
-            accessibilityState={{ disabled: voiceActive || textInputDisabled }}
-            disabled={voiceActive || textInputDisabled}
             onPress={openAdd}
             style={({ pressed }) => [
               styles.iconHitTarget,
               {
-                opacity:
-                  voiceActive || textInputDisabled ? 0.4 : pressed ? 0.7 : 1,
+                opacity: pressed ? 0.7 : 1,
               },
             ]}
           >
@@ -328,7 +282,7 @@ function ComposerView({
             </View>
           </Pressable>
 
-          {searchRequested && !voiceActive ? (
+          {searchRequested ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t("chat.mobile.composer.turnOffSearch")}
@@ -401,12 +355,10 @@ function ComposerView({
                     })
                   : t("chat.mobile.composer.modelLabel", { model: modelLabel })
               }
-              accessibilityState={{ disabled: textInputDisabled }}
-              disabled={textInputDisabled}
               onPress={openModelPicker}
               style={({ pressed }) => [
                 styles.modelHitTarget,
-                { opacity: textInputDisabled ? 0.5 : pressed ? 0.8 : 1 },
+                { opacity: pressed ? 0.8 : 1 },
               ]}
             >
               <View
@@ -457,7 +409,7 @@ function ComposerView({
 
           <View style={styles.controlsSpacer} />
 
-          {!voiceActive && !streaming && !canSend ? (
+          {!streaming && !canSend ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
@@ -537,99 +489,7 @@ function ComposerView({
               </View>
             </Pressable>
           )}
-          {voiceActive && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("chat.composer.endVoiceSession")}
-              accessibilityState={{ disabled: endVoiceDisabled }}
-              disabled={endVoiceDisabled}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
-                  () => {},
-                );
-                onEndVoice?.();
-              }}
-              style={({ pressed }) => [
-                styles.iconHitTarget,
-                {
-                  opacity: endVoiceDisabled ? 0.4 : pressed ? 0.85 : 1,
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.secondaryButtonSurface,
-                  {
-                    backgroundColor: colors.secondary,
-                    borderColor: "transparent",
-                    borderRadius: radii.pill,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name="close"
-                  size={19}
-                  color={colors.secondaryForeground}
-                />
-              </View>
-            </Pressable>
-          )}
-          {showVoiceButton ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("chat.composer.startVoiceConversation")}
-              accessibilityHint={
-                !voiceAvailable ? resolvedVoiceUnavailableReason : undefined
-              }
-              accessibilityState={{ disabled: !voiceAvailable }}
-              onPress={() => {
-                if (!voiceAvailable) {
-                  toastError(resolvedVoiceUnavailableReason);
-                  return;
-                }
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
-                  () => {},
-                );
-                onStartVoice?.();
-              }}
-              style={({ pressed }) => [
-                styles.iconHitTarget,
-                {
-                  opacity: !voiceAvailable ? 0.4 : pressed ? 0.85 : 1,
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.primaryButtonSurface,
-                  {
-                    backgroundColor: colors.primary,
-                    borderRadius: radii.pill,
-                  },
-                ]}
-              >
-                <Svg
-                  accessible={false}
-                  width={18}
-                  height={18}
-                  viewBox="0 0 24 24"
-                  fill="none"
-                >
-                  {AUDIO_LINES_PATHS.map((d) => (
-                    <Path
-                      key={d}
-                      d={d}
-                      stroke={colors.primaryForeground}
-                      strokeWidth={2}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  ))}
-                </Svg>
-              </View>
-            </Pressable>
-          ) : (
-            (canSend || !streaming) && (
+          {(canSend || !streaming) && (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
@@ -671,7 +531,6 @@ function ComposerView({
                   )}
                 </View>
               </Pressable>
-            )
           )}
         </View>
       </View>

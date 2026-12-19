@@ -32,7 +32,7 @@ fi
 replaceable() {
   [ -f "$1" ] || return 0
   first=$(plutil -extract ProgramArguments.0 raw -o - "$1" 2>/dev/null)
-  case "$first" in */overtchat-services/python/*|*/overtchat-voice/python/*) return 0 ;; esac
+  case "$first" in */overtchat-services/python/*) return 0 ;; esac
   [ -x "$first" ] && return 1
   return 0
 }
@@ -94,20 +94,6 @@ if [ "$speech_ok" = 0 ] && [ -f "$R/overtchat-speech/server.py" ]; then
   done
   write_agent "$A/com.overtchat.speech.fe71.plist" com.overtchat.speech.fe71 "$D/apple-speech/speech.log" \
     "$(env_pair PYTHONUNBUFFERED 1)" "$PY" "$R/overtchat-speech/server.py" --config "$S/service.json"
-fi
-
-# Live-Gespräch (speech-to-speech), falls mitgeliefert.
-V="$R/overtchat-voice"
-if [ -x "$V/python/bin/python3.12" ]; then
-  mkdir -p "$D/voice" && chmod 700 "$D/voice"
-  if [ ! -s "$D/voice/token" ]; then
-    (umask 077 && openssl rand -hex 32 > "$D/voice/token") || exit 1
-  fi
-  agent="$A/de.agmaz.overtchatferi.voice.plist"
-  if replaceable "$agent"; then
-    write_agent "$agent" de.agmaz.overtchatferi.voice "$D/voice/voice.log" \
-      "$(env_pair PYTHONUNBUFFERED 1)$(env_pair OVERTCHAT_VOICE_HOME "$V")" "$V/python/bin/python3.12" "$V/server.py"
-  fi
 fi
 
 # Browser für die Mac-Werkzeuge einmalig im Hintergrund laden.

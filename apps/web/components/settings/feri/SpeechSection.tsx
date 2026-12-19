@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { VoiceCapability } from "@overtchat/shared";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
@@ -13,7 +12,7 @@ import { useLocalStorage } from "@/lib/useLocalStorage";
 import { GREEN, GREY, StatusPill } from "./parts";
 
 /** FA KI Agent: speech on the Mac – Qwen3-TTS (Sohee), Parakeet and live voice. */
-export function SpeechSection({ ttsReady, sttReady, voice }: { ttsReady: boolean; sttReady: boolean; voice?: VoiceCapability }) {
+export function SpeechSection({ ttsReady, sttReady }: { ttsReady: boolean; sttReady: boolean }) {
   const { t } = useTranslation();
   const [live, setLive] = useLocalStorage<boolean>(LIVE_VOICE_STORAGE_KEY, true);
   const [playing, setPlaying] = useState(false);
@@ -91,7 +90,7 @@ export function SpeechSection({ ttsReady, sttReady, voice }: { ttsReady: boolean
       <SettingsRow title={t("feri.speech.live")} description={t("feri.speech.liveDescription")} layout="toggle">
         <div className="flex items-center justify-end gap-2">
           <span className="text-xs text-muted-foreground">{live ? t("feri.common.on") : t("feri.common.off")}</span>
-          <Switch checked={live} disabled={voice ? !voice.available : false} onCheckedChange={setLive} aria-label={t("feri.speech.live")} />
+          <Switch checked={live} disabled={!ttsReady || !sttReady} onCheckedChange={setLive} aria-label={t("feri.speech.live")} />
         </div>
       </SettingsRow>
     </SettingsSection>

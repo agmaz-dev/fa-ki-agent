@@ -20,7 +20,6 @@ import type {
 import { formatQuotedMessage } from "@overtchat/shared";
 import {
   AlertCircle,
-  AudioLines,
   ArrowUp,
   Check,
   Cpu,
@@ -141,15 +140,9 @@ interface ComposerProps {
   selectedModelId: string;
   reasoningControls?: ModelReasoningControls;
   reasoningLevel: ChatReasoningLevel;
-  voiceInstalled: boolean;
-  voiceEligible: boolean;
-  voiceAvailable: boolean;
-  voiceActive: boolean;
-  voiceUnavailableReason: string;
   attachmentsEnabled: boolean;
   /** The chat's project files, offered by `#` in the draft. */
   projectFiles?: readonly ProjectFileItem[];
-  textInputDisabled: boolean;
   commandActions: ComposerCommandActions;
   onSelectReasoningLevel: (level: ChatReasoningLevel) => void;
   onToggleSearch: () => void;
@@ -157,8 +150,6 @@ interface ComposerProps {
   /** Return false when the submission was not accepted; retain the draft. */
   onSubmit: (input: string, attachments: FileUIPart[]) => void | boolean;
   onStop: () => void;
-  onStartVoice: () => void;
-  onEndVoice: () => void;
   /** Stops text-to-speech before dictation so playback is not transcribed. */
   onBeforeDictate?: () => void;
   liveMatrixVoice?: LiveMatrixVoiceHandle;
@@ -186,22 +177,14 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   selectedModelId,
   reasoningControls,
   reasoningLevel,
-  voiceInstalled,
-  voiceEligible,
-  voiceAvailable,
-  voiceActive,
-  voiceUnavailableReason,
   attachmentsEnabled,
   projectFiles = NO_PROJECT_FILES,
-  textInputDisabled,
   commandActions,
   onSelectReasoningLevel,
   onToggleSearch,
   onToggleOpenUI,
   onSubmit,
   onStop,
-  onStartVoice,
-  onEndVoice,
   onBeforeDictate,
   liveMatrixVoice,
   isAdmin,
@@ -647,7 +630,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
   function submit() {
     const text = input.trim();
-    if (uploading || textInputDisabled) return;
+    if (uploading) return;
     if (streaming && text.toLowerCase() === "/compact" && !readyParts.length) return;
     // Staged quotes alone do not send: they wait for something said about them.
     if (!text && readyParts.length === 0) return;
@@ -788,21 +771,18 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             ref={textareaRef}
             rows={1}
             placeholder={
-              textInputDisabled
-                ? t("chat.composer.resumeVoicePlaceholder")
-                : configured
-                  ? quotes.length > 0
-                    ? t("chat.composer.replyPlaceholder")
-                    : projectFiles.length > 0
-                      ? t("chat.composer.messagePlaceholderWithProject")
-                      : t("chat.composer.messagePlaceholder")
-                  : models === null || models.length > 0
-                    ? t("chat.composer.loadingModelPlaceholder")
-                    : t("chat.composer.noModelsPlaceholder")
+              configured
+                ? quotes.length > 0
+                  ? t("chat.composer.replyPlaceholder")
+                  : projectFiles.length > 0
+                    ? t("chat.composer.messagePlaceholderWithProject")
+                    : t("chat.composer.messagePlaceholder")
+                : models === null || models.length > 0
+                  ? t("chat.composer.loadingModelPlaceholder")
+                  : t("chat.composer.noModelsPlaceholder")
             }
             className="max-h-48 min-h-10 resize-none border-0 bg-transparent px-1 py-0 shadow-none focus-visible:ring-0 md:text-sm dark:bg-transparent"
             value={input}
-            disabled={textInputDisabled}
             onChange={(e) => {
               setInput(e.target.value);
               setCaret(e.target.selectionStart);
@@ -1018,13 +998,13 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             <div className="flex shrink-0 items-center gap-1">
               <DictateButton
                 dictation={dictation}
-                disabled={voiceActive || liveMatrixVoice?.active}
+                disabled={liveMatrixVoice?.active}
                 onBeforeStart={onBeforeDictate}
               />
               {liveMatrixVoice && (
                 <LiveMatrixVoiceButton
                   voice={liveMatrixVoice}
-                  disabled={!configured || voiceActive}
+                  disabled={!configured}
                 />
               )}
               {streaming && (
@@ -1038,53 +1018,20 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                   <Square className="size-3 fill-current" />
                 </Button>
               )}
-              {voiceActive && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon-sm"
-                  className="shrink-0 rounded-full"
-                  onClick={onEndVoice}
-                  disabled={textInputDisabled}
-                  aria-label={t("chat.composer.endVoiceSession")}
-                >
-                  <X />
-                </Button>
-              )}
-              {!voiceActive && !streaming && voiceInstalled &&
-                voiceEligible &&
-                !input.trim() &&
-                readyParts.length === 0 ? (
-                <Button
-                  type="button"
-                  variant="default"
-                  size="icon-sm"
-                  className="shrink-0 rounded-full"
-                  onClick={onStartVoice}
-                  disabled={!voiceAvailable}
-                  aria-label={t("chat.composer.startVoiceConversation")}
-                  title={
-                    voiceAvailable ? t("chat.composer.voiceConversation") : voiceUnavailableReason
-                  }
-                >
-                  <AudioLines />
-                </Button>
-              ) : (
-                <Button
-                  size="icon-sm"
-                  className="shrink-0 rounded-full"
-                  disabled={
-                    textInputDisabled || uploading ||
-                    (!input.trim() &&
-                      readyParts.length === 0)
-                  }
-                  onClick={submit}
-                  aria-label={streaming ? t("chat.composer.queueMessage") : t("chat.composer.sendMessage")}
-                  title={streaming ? t("chat.composer.sendAfterResponse") : t("chat.composer.sendMessage")}
-                >
-                  {uploading ? <Loader2 className={motionClasses.spinner} /> : <ArrowUp />}
-                </Button>
-              )}
+              <Button
+                size="icon-sm"
+                className="shrink-0 rounded-full"
+                disabled={
+                  uploading ||
+                  (!input.trim() &&
+                    readyParts.length === 0)
+                }
+                onClick={submit}
+                aria-label={streaming ? t("chat.composer.queueMessage") : t("chat.composer.sendMessage")}
+                title={streaming ? t("chat.composer.sendAfterResponse") : t("chat.composer.sendMessage")}
+              >
+                {uploading ? <Loader2 className={motionClasses.spinner} /> : <ArrowUp />}
+              </Button>
             </div>
           </div>
             </div>

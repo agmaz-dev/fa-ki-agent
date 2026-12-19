@@ -49,7 +49,6 @@ const KNOWN_BAILOUTS: Record<string, string> = {
   "src/components/chat/DocumentViewer.tsx": "try with finally, or throw inside try",
   "src/components/chat/GeneratedImageCard.tsx": "try with finally, or throw inside try",
   "src/components/chat/OpenUICard.tsx": "try with finally, or throw inside try",
-  "src/components/chat/VoiceControls.tsx": "ref read or written during render",
   "src/components/drawer/AgentsDrawer.tsx": "ref read or written during render",
   "src/components/drawer/AppDrawer.tsx": "hook reached through a call; ref read or written during render",
   "src/components/personalization/MemoryEditorSheet.tsx": "try with finally, or throw inside try",
@@ -66,7 +65,6 @@ const KNOWN_BAILOUTS: Record<string, string> = {
   "src/lib/queries/settings.ts": "hook reached through a call",
   "src/lib/useDictation.ts": "try with finally, or throw inside try",
   "src/lib/useSpeech.ts": "try with finally, or throw inside try",
-  "src/lib/voice/useMobileVoice.ts": "try with finally, or throw inside try",
 };
 
 function reasonOf(detail: Record<string, unknown> | undefined): string {

@@ -135,7 +135,7 @@ describe("speech connection test", () => {
           ...draft,
           provider: "bundled",
           model: "qwen3",
-          voice: "anton",
+          voice: "sohee",
         })
       ).status,
     ).toBe(200);
