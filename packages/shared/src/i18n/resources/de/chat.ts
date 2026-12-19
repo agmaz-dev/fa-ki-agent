@@ -543,7 +543,7 @@ export const chat: Translation["chat"] = {
     errors: {
       permission: "Mikrofonzugriff verweigert. Erlaube ihn in den Browsereinstellungen, um zu diktieren.",
       insecureContext:
-        "Mikrofonzugriff erfordert unter dieser Adresse HTTPS. Öffne OvertChat über HTTPS oder nutze localhost auf dem Server-Computer.",
+        "Mikrofonzugriff erfordert unter dieser Adresse HTTPS. Öffne FA KI Agent über HTTPS oder nutze localhost auf dem Server-Computer.",
       unsupported: "Dein Browser unterstützt keine Audioaufnahme.",
       empty: "Keine Sprache erkannt. Versuch es erneut.",
       disabled: "Diktieren ist auf diesem Server ausgeschaltet.",
@@ -813,7 +813,7 @@ export const chat: Translation["chat"] = {
       requiresUpdate: "Live-Sprache erfordert eine aktualisierte Handy-App",
       requiresUpdateSentence: "Live-Sprache erfordert eine aktualisierte Handy-App.",
       endBeforePlayback: "Beende die Live-Sprache, bevor du eine Nachricht abspielst.",
-      keepOpen: "Lass OvertChat geöffnet, um Live-Sprache zu nutzen.",
+      keepOpen: "Lass FA KI Agent geöffnet, um Live-Sprache zu nutzen.",
       allowMicrophone: "Erlaube den Mikrofonzugriff in den Einstellungen, um Live-Sprache zu starten.",
       audioInterrupted: "Die Sprache wurde beendet, weil der Ton unterbrochen wurde. Starte sie neu, wenn du bereit bist.",
       initAudioFailed: "Sprach-Audio konnte nicht initialisiert werden.",

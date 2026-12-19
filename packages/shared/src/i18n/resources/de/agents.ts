@@ -114,9 +114,9 @@ export const agents: Translation["agents"] = {
   },
   worktreeRemoval: {
     description:
-      "<name>{{name}}</name> und die zugehörigen Agenten-Chats werden aus OvertChat entfernt, und der Worktree-Ordner wird auf dem Host gelöscht.",
+      "<name>{{name}}</name> und die zugehörigen Agenten-Chats werden aus FA KI Agent entfernt, und der Worktree-Ordner wird auf dem Host gelöscht.",
     descriptionWithBranch:
-      "<name>{{name}}</name> und die zugehörigen Agenten-Chats werden aus OvertChat entfernt, und der Worktree-Ordner wird auf dem Host gelöscht. Die Commits bleiben auf dem Branch <branch>{{branch}}</branch>.",
+      "<name>{{name}}</name> und die zugehörigen Agenten-Chats werden aus FA KI Agent entfernt, und der Worktree-Ordner wird auf dem Host gelöscht. Die Commits bleiben auf dem Branch <branch>{{branch}}</branch>.",
     checking: "Prüfe auf nicht committete Änderungen…",
     alreadyGone: "Der Worktree-Ordner existiert bereits nicht mehr.",
     uncommittedLost_one: "{{count}} nicht committete Änderung geht verloren.",

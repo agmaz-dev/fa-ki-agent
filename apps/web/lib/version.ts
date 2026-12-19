@@ -1,5 +1,5 @@
 /**
- * App version for OvertChat Feri. An explicit public value can identify a
+ * App version for FA KI Agent. An explicit public value can identify a
  * custom build without requiring a second version file.
  */
 export const APP_VERSION =

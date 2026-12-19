@@ -2,7 +2,7 @@ import type { Translation } from "../../catalog";
 
 export const personalization: Translation["personalization"] = {
   title: "Personalisierung",
-  description: "Erzähl OvertChat etwas über dich und verwalte, was es sich zwischen Chats merkt.",
+  description: "Erzähl FA KI Agent etwas über dich und verwalte, was es sich zwischen Chats merkt.",
   loading: "Personalisierung wird geladen…",
   loadError: "Personalisierung konnte nicht geladen werden.",
   profile: {
@@ -16,7 +16,7 @@ export const personalization: Translation["personalization"] = {
     },
     preferredName: {
       title: "Bevorzugter Name",
-      description: "Wie soll OvertChat dich nennen?",
+      description: "Wie soll FA KI Agent dich nennen?",
     },
     occupation: {
       title: "Beruf",
@@ -40,14 +40,14 @@ export const personalization: Translation["personalization"] = {
     add: "Erinnerung hinzufügen",
     searchPlaceholder: "Erinnerungen durchsuchen",
     emptyTitle: "Noch nichts gemerkt",
-    emptyDescription: "Bitte OvertChat, sich etwas zu merken, oder füge es selbst hinzu.",
+    emptyDescription: "Bitte FA KI Agent, sich etwas zu merken, oder füge es selbst hinzu.",
     noMatches: "Keine Erinnerungen passen zu <query>{{query}}</query>.",
     updated: "Aktualisiert {{date}}",
     editAriaLabel: "{{key}} bearbeiten",
     editTitle: "Erinnerung bearbeiten",
     dialog: {
       description: "Gespeicherte Erinnerungen fließen in künftige Chats ein, wenn Personalisierung an ist.",
-      valueLabel: "Was soll sich OvertChat merken?",
+      valueLabel: "Was soll sich FA KI Agent merken?",
       valueAriaLabel: "Inhalt der Erinnerung",
       valuePlaceholder: "Bevorzugt kurze Antworten.",
       keyLabel: "Bezeichnung",
@@ -63,7 +63,7 @@ export const personalization: Translation["personalization"] = {
       ariaLabel: "{{key}} löschen",
       buttonTitle: "Erinnerung löschen",
       title: "Diese Erinnerung löschen?",
-      description: "OvertChat bezieht sie dann nicht mehr in künftige Unterhaltungen ein.",
+      description: "FA KI Agent bezieht sie dann nicht mehr in künftige Unterhaltungen ein.",
       deletedToast: "Erinnerung gelöscht",
       error: "Erinnerung konnte nicht gelöscht werden.",
     },

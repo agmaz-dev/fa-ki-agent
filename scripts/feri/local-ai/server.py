@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OvertChat Feri – Lokale KI (Mac).
+"""FA KI Agent – Lokale KI (Mac).
 
 Ein kleiner Dienst auf dem Mac (nur 127.0.0.1) für:
   * lokale Modelle: Hugging Face herunterladen (MLX oder GGUF), auflisten, löschen
@@ -53,7 +53,7 @@ OMLX_PORT = 5099
 OMLX_DIR = STATE_DIR.parent / "omlx"
 OMLX_KEY_FILE = OMLX_DIR / "api-key"
 OMLX_HOME_FILE = STATE_DIR / "omlx-home"
-OMLX_DEFAULT_HOME = Path("/Applications/OvertChat Feri.app/Contents/Resources/overtchat-omlx")
+OMLX_DEFAULT_HOME = Path("/Applications/FA KI Agent.app/Contents/Resources/overtchat-omlx")
 MLX_PORT = 5096
 LLAMA_PORT = 5097
 VLM_PORT = 5098
@@ -723,7 +723,7 @@ def omlx_home() -> Path:
     except OSError:
         home = OMLX_DEFAULT_HOME
     if not (home / "Python/cpython-3.11/bin/python3").is_file() or not (home / "omlx").is_dir():
-        raise RuntimeError("Die eingebaute oMLX-Engine fehlt in der App. Bitte OvertChat Feri neu installieren.")
+        raise RuntimeError("Die eingebaute oMLX-Engine fehlt in der App. Bitte FA KI Agent neu installieren.")
     return home
 
 
@@ -782,7 +782,7 @@ def ensure_omlx() -> None:
             if rt:
                 runtimes.pop("omlx")
             if port_open(OMLX_PORT):
-                raise RuntimeError(f"Port {OMLX_PORT} ist belegt. Bitte OvertChat Feri neu starten.")
+                raise RuntimeError(f"Port {OMLX_PORT} ist belegt. Bitte FA KI Agent neu starten.")
             home = omlx_home()
             omlx_take_over_settings()
             env = {**os.environ, "PYTHONHOME": str(home / "Python/cpython-3.11"), "PYTHONDONTWRITEBYTECODE": "1",
@@ -1378,7 +1378,7 @@ class Training:
             (folder / "feri-model.json").write_text(json.dumps(info, ensure_ascii=False, indent=2))
             strength_word = {"l": "Leicht", "m": "Mittel", "s": "Stark"}.get(st["strength"], st["strength"])
             (folder / "info.txt").write_text(
-                f"Angepasstes Modell (OvertChat Feri)\n\nName: {info['name']}\nBasismodell: {st['base']}\n"
+                f"Angepasstes Modell (FA KI Agent)\n\nName: {info['name']}\nBasismodell: {st['base']}\n"
                 f"Datum: {info['created']}\nBeispiele: {st['examples']}\nStärke: {strength_word}\n"
                 f"Bester Prüfwert: {st.get('bestVal')}\nFormat: MLX (komplettes Modell)\n")
             st["status"] = "done"
@@ -1722,7 +1722,7 @@ TEAM_FILE_TOOLS = [
         "type": "function",
         "function": {
             "name": "vorschau_zeigen",
-            "description": "Öffnet eine HTML-Datei aus dem Arbeitsordner oder eine http(s)-URL direkt rechts im integrierten Webbrowser-Panel von OvertChat Feri.",
+            "description": "Öffnet eine HTML-Datei aus dem Arbeitsordner oder eine http(s)-URL direkt rechts im integrierten Webbrowser-Panel von FA KI Agent.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -1845,7 +1845,7 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
     sys_msg = (
         f"Dein Arbeitsordner auf diesem Mac ist: {folder}\n"
         f"Aktueller Inhalt:\n{_folder_overview(folder)}\n\n"
-        "OvertChat Feri hat rechts neben dem Chat ein integriertes Webbrowser-Panel. "
+        "FA KI Agent hat rechts neben dem Chat ein integriertes Webbrowser-Panel. "
         "Nutze bei Bedarf die Werkzeuge ordner_auflisten, datei_lesen, datei_schreiben und vorschau_zeigen "
         "(oder gib HTML-Vorschauen in einem ```html-Codeblock aus), um Dateien im Arbeitsordner zu bearbeiten "
         "und Webseiten/Layouts direkt rechts im Browser anzuzeigen."
@@ -1950,7 +1950,7 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
         prompt += "\n\nAngehängte Dateien (bitte ansehen bzw. lesen):\n" + "\n".join(f"- {f}" for f in files)
     if mid not in ("lo", "or"):
         prompt += (
-            "\n\nHinweis (OvertChat Feri): Rechts neben dem Chat gibt es ein integriertes Webbrowser-Panel. "
+            "\n\nHinweis (FA KI Agent): Rechts neben dem Chat gibt es ein integriertes Webbrowser-Panel. "
             "HTML-Vorschauen in einem ```html-Codeblock können dort direkt angezeigt werden; alternativ öffnet eine "
             "URL oder file://-Zeile in ~/.local/share/overtchat/mac-tools/browser-open die Seite sofort im rechten Browser."
         )

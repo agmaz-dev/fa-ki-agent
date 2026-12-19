@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth/server";
 import { sendTelegram } from "@/lib/feri/telegram";
 
-/** OvertChat Feri: a short notice to the phone, e.g. when fine-tuning is done. */
+/** FA KI Agent: a short notice to the phone, e.g. when fine-tuning is done. */
 export async function POST(req: Request) {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) return new Response("Unauthorized", { status: 401 });

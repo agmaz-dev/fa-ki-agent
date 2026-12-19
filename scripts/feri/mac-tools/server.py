@@ -1,4 +1,4 @@
-"""OvertChat Feri – Mac-Werkzeuge als MCP-Server (Streamable HTTP).
+"""FA KI Agent – Mac-Werkzeuge als MCP-Server (Streamable HTTP).
 
 Läuft nur auf 127.0.0.1 und nur mit Bearer-Token. Die App erreicht ihn
 über http://127.0.0.1:5094/mcp. Gestartet und beendet
@@ -198,7 +198,7 @@ def _mail(request: dict, timeout: int = 90):
         err = r.stderr.strip()
         if "-1743" in err or "nicht berechtigt" in err.lower() or "not authorized" in err.lower():
             raise RuntimeError("Kein Zugriff auf Mail. Bitte unter Systemeinstellungen → Datenschutz & Sicherheit "
-                               "→ Automation OvertChat Feri den Zugriff auf Mail erlauben.")
+                               "→ Automation FA KI Agent den Zugriff auf Mail erlauben.")
         raise RuntimeError(f"Mail-App: {err[-500:]}")
     return json.loads(r.stdout or "null")
 

@@ -18,7 +18,7 @@ export const connections: Translation["connections"] = {
     subtitleWithVersion: "Lokale Agenten und SSH · Host Connector {{version}}",
     pairAgain: "Neu koppeln",
     removeConnector: "Host Connector entfernen",
-    uninstalledTitle: "OvertChat-Host",
+    uninstalledTitle: "FA-KI-Agent-Host",
     uninstalledDescription:
       "Nicht installiert. Führe overtchat setup auf diesem Server aus oder kopple einen Connector auf einem anderen Computer.",
     pairConnector: "Connector koppeln",
@@ -44,7 +44,7 @@ export const connections: Translation["connections"] = {
     infoLabel: "Über den Host Connector",
     infoTitle: "Host Connector",
     infoDescription:
-      "Erlaubt OvertChat, die Agent-Programme, Projekte und SSH-Hosts auf dem Computer zu nutzen, auf dem er läuft: diesem Server oder deinem eigenen Computer. Er baut nur ausgehende Verbindungen zu OvertChat auf.",
+      "Erlaubt FA KI Agent, die Agent-Programme, Projekte und SSH-Hosts auf dem Computer zu nutzen, auf dem er läuft: diesem Server oder deinem eigenen Computer. Er baut nur ausgehende Verbindungen zu FA KI Agent auf.",
     viewInstallerSource: "Quellcode des Installers ansehen",
   },
   machines: {
@@ -110,11 +110,11 @@ export const connections: Translation["connections"] = {
     removeWorkspaceTitle: "Arbeitsbereich entfernen?",
     removeConnectorTitle: "Host Connector entfernen?",
     connectorDescription:
-      "<name>{{name}}</name> und alle Agenten, die ihn nutzen, werden aus OvertChat entfernt. Dateien und native Agent-Sitzungen bleiben auf ihren Rechnern.",
+      "<name>{{name}}</name> und alle Agenten, die ihn nutzen, werden aus FA KI Agent entfernt. Dateien und native Agent-Sitzungen bleiben auf ihren Rechnern.",
     linkedConnectorDescription:
-      "<name>{{name}}</name> und alle Agenten, die ihn nutzen, werden aus OvertChat entfernt, und der Host Connector wird vom Rechner deinstalliert. Dateien und native Agent-Sitzungen bleiben dort.",
+      "<name>{{name}}</name> und alle Agenten, die ihn nutzen, werden aus FA KI Agent entfernt, und der Host Connector wird vom Rechner deinstalliert. Dateien und native Agent-Sitzungen bleiben dort.",
     workspaceDescription:
-      "<name>{{name}}</name> und seine Agent-Chats werden aus OvertChat entfernt. Dateien und native Agent-Sitzungen bleiben auf dem Host.",
+      "<name>{{name}}</name> und seine Agent-Chats werden aus FA KI Agent entfernt. Dateien und native Agent-Sitzungen bleiben auf dem Host.",
   },
   dialog: {
     description:

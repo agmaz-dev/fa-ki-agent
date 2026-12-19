@@ -16,7 +16,7 @@ import { switchTunnelOffAtStart } from "./tunnel";
 import { hasLocalBackend, startLocalBackend, stopLocalBackend } from "./local-backend";
 import { watchSideBrowserRequests } from "./side-browser";
 
-app.setName("OvertChat Feri");
+app.setName("FA KI Agent");
 if (process.platform === "win32") app.setAppUserModelId("com.overtchat.desktop");
 // AppImage launchers can inject this switch when namespaces are unavailable.
 // Refuse it before creating any renderer; sandbox:true cannot override it.
@@ -56,14 +56,14 @@ if (!app.requestSingleInstanceLock()) {
         await installBundledServices(app.getPath("userData"));
         await startLocalBackend(app.getPath("userData"));
       } catch (error) {
-        dialog.showErrorBox("OvertChat Feri", error instanceof Error ? error.message : String(error));
+        dialog.showErrorBox("FA KI Agent", error instanceof Error ? error.message : String(error));
         app.quit();
         return;
       }
     }
     applyStoredLanguage();
     app.setAboutPanelOptions({
-      applicationName: "OvertChat Feri",
+      applicationName: "FA KI Agent",
       applicationVersion: app.getVersion(),
       copyright: i18n.t("app.desktopNative.aboutTagline"),
       website: "https://overtchat.com",

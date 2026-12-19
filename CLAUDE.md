@@ -1,8 +1,8 @@
-# OvertChat Feri – Projektstand
+# FA KI Agent (früher OvertChat Feri) – Projektstand
 
 Ort: `~/Desktop/Claude/overtchat-feri.nosync` (Verknüpfung `overtchat-feri` daneben; „.nosync“ = nicht in iCloud, Code liegt auf GitHub). Seit 09.12.2026; vorher ~/Projekte. Keine Verknüpfungen innerhalb des Projekts (node_modules o. ä.) – das bricht Turbopack/better-sqlite3. Regel: nur im freigegebenen Ordner `~/Desktop/Claude` arbeiten und anlegen; außerhalb nichts ohne Rückfrage.
 
-Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/overtchat-feri (privat).
+Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/overtchat-feri (bewusst öffentlich, damit GitHub Actions trotz verbrauchter Freiminuten baut – nie privat stellen; keine Schlüssel/Chats ins Repo). Push ab 19.12.2026 über gespeicherten Zugang im Schlüsselbund.
 
 ## Stand (2026-12-06)
 - Deutsch komplett als neue Sprache `de` ergänzt und als Standard gesetzt (`packages/shared/src/i18n/`).
@@ -200,3 +200,11 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - Live-Gespräch: Startet ein Werkzeug, sagt die Stimme einmal pro Aufruf „Moment, ich erstelle das Bild.“ / „… schaue in deine Mails.“ / „… schaue kurz nach.“ / „… kümmere mich darum.“ (`toolNotice`; `runningToolOf` in `ChatArea.tsx`, Prop `runningTool` in `LiveMatrixVoice.tsx`).
 - Tests: 2.633 Web-Tests grün (davon neu `lib/feri/tool-images.test.ts`). Installiert als VERSION `<hash>-tts5`. Sicherung: `~/Applications-Sicherung/OvertChat Feri.vor-bilder-ansage.app`.
 - Gelernt: Hörbare Tests nie laufen lassen, während Feridun das Live-Gespräch nutzt. Das Mikrofon nimmt sie als seine Worte auf.
+
+## Neuer Name „FA KI Agent“ (19.12.2026, gebaut und installiert)
+- App und Projekt heißen jetzt **FA KI Agent**. GitHub-Repo umbenannt in `agmaz-dev/fa-ki-agent` (öffentlich, alte Adresse leitet weiter), Remote `origin` zeigt auf die neue Adresse. Alte Releases und Tags (desktop/server/apk-aktuell) auf GitHub gelöscht.
+- Sichtbarer Name überall ersetzt: `productName`, `app.setName`, Fenster-/Seitentitel, Manifest, Kontomenü, Handy-App (`app.json`), Workflows, Skripte, alle deutschen Texte (`OvertChat` → `FA KI Agent`, Zusammensetzungen `FA-KI-Agent-…`). Englische Texte und Upstream-Kommentare blieben.
+- Bewusst unverändert, damit Chats, Schlüssel und Dienste bleiben: App-Kennung `de.agmaz.overtchatferi`, Datenordner `~/Library/Application Support/overtchat-feri`, `~/.local/share/overtchat`, Ordnernamen `overtchat-*` in der App, Team-Ordner `~/Desktop/Claude/OvertChat-Team`.
+- Installiert als `/Applications/FA KI Agent.app`, VERSION `<hash>-fa1`. `local-ai/omlx-home` zeigt auf den neuen Pfad. Sicherung: `~/Applications-Sicherung/OvertChat Feri.vor-umbenennung.app`.
+- Tests: Web 2.633, Mobile 494, Shared 67, Desktop 38, Python local-ai/mac-tools grün, Typprüfung 8/8.
+- Offen: Der lokale Projektordner heißt noch `Overchat Feri`.

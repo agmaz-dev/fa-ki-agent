@@ -110,7 +110,7 @@ export function MessageList({
   const scrollRef = useRef<HTMLDivElement>(null);
   const initialScrollCompleteRef = useRef(false);
   const latestMessageIdRef = useRef(messages.at(-1)?.id);
-  // OvertChat Feri: a streaming reply is followed until the reader scrolls up
+  // FA KI Agent: a streaming reply is followed until the reader scrolls up
   // themself (wheel, touch, keys or scrollbar). Large chunks no longer stop it.
   const contentRef = useRef<HTMLDivElement>(null);
   const followRef = useRef(true);

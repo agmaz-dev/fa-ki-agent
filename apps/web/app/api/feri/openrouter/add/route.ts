@@ -14,7 +14,7 @@ const Body = z.object({
   pricing: z.object({ input: z.number(), output: z.number() }).optional(),
 });
 
-/** OvertChat Feri: adds an OpenRouter model with one click. */
+/** FA KI Agent: adds an OpenRouter model with one click. */
 export async function POST(req: Request) {
   const guard = await requireFeriAdmin(req);
   if ("error" in guard) return guard.error;

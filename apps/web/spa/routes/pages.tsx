@@ -57,7 +57,7 @@ export const agentsHomeRoute = createRoute({
   beforeLoad: ({ context }) => {
     if (!context.isAdmin) throw redirect({ to: "/" });
   },
-  // OvertChat Feri: the Agents home is the team view.
+  // FA KI Agent: the Agents home is the team view.
   loader: ({ context }) => context.queryClient.ensureQueryData(agentConnectionListQuery),
   gcTime: 0,
   pendingComponent: AppPending,
@@ -289,7 +289,7 @@ export const activityIndexRoute = createRoute({
   getParentRoute: () => activityRoute,
   path: "/",
   pendingComponent: ActivityPending,
-  // OvertChat Feri: the usage page replaces the leaderboard.
+  // FA KI Agent: the usage page replaces the leaderboard.
   component: lazyRouteComponent(
     () => import("@/components/feri/UsagePage"),
     "UsagePage",

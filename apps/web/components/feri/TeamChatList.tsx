@@ -10,7 +10,7 @@ import { post, useTeamChats } from "@/lib/feri/client";
 import { useLocalStorage } from "@/lib/useLocalStorage";
 import { cn } from "@/lib/utils";
 
-/** OvertChat Feri: earlier team chats in the sidebar, each one deletable. */
+/** FA KI Agent: earlier team chats in the sidebar, each one deletable. */
 export function TeamChatList() {
   const { t } = useTranslation();
   const router = useRouter();

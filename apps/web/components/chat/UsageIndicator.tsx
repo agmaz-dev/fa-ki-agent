@@ -331,7 +331,7 @@ export function UsageIndicator({
   );
 }
 
-/** OvertChat Feri: input, output and cost of this chat, plus the OpenRouter balance. */
+/** FA KI Agent: input, output and cost of this chat, plus the OpenRouter balance. */
 function FeriUsageDetails({ usage }: { usage?: UsageIndicatorProps["sessionUsage"] }) {
   const { t } = useTranslation();
   const locale = useFormatLocale();

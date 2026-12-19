@@ -285,7 +285,7 @@ export function AccountMenu() {
                 </UpdateActionTooltip>
               ) : isDesktop ? (
                 // eslint-disable-next-line i18next/no-literal-string -- product name
-                "OvertChat"
+                "FA KI Agent"
               ) : (
                 // eslint-disable-next-line i18next/no-literal-string -- product name
                 <>{t("feri.account.version", { version: APP_VERSION })}</>

@@ -4,7 +4,7 @@ import { findTelegramChat, validTelegramToken } from "@/lib/feri/telegram";
 import { createMcpServer, deleteMcpServer, listMcpServers, updateMcpServer } from "@/lib/db/mcpServers";
 import { McpServerInputSchema } from "@/lib/mcp/schema";
 
-/** OvertChat Feri: connectors that are MCP servers behind a personal token. */
+/** FA KI Agent: connectors that are MCP servers behind a personal token. */
 const MCP: Record<string, { name: string; url: string }> = {
   github: { name: "GitHub", url: "https://api.githubcopilot.com/mcp/" },
   cloudflare: { name: "Cloudflare", url: "https://mcp.cloudflare.com/mcp" },

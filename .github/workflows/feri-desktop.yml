@@ -1,4 +1,4 @@
-name: OvertChat Feri Desktop (Mac)
+name: FA KI Agent Desktop (Mac)
 
 # Baut die eigenständige Mac-App (Server, lokale KI, Sprache, Mac-Werkzeuge) als DMG
 # und legt sie im Release "desktop-aktuell" ab. Läuft auf jedem Mac mit Apple Silicon,
@@ -56,16 +56,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          dmg="$RUNNER_TEMP/feri/OvertChat-Feri-Mac.dmg"
+          dmg="$RUNNER_TEMP/feri/FA-KI-Agent-Mac.dmg"
           ls -lh "$dmg"
           cat > notes.md <<EOF
           Automatisch gebaut aus ${GITHUB_SHA::8}. Mac mit Apple Silicon, ab macOS 14.
 
-          Installation: DMG öffnen, „OvertChat Feri“ in „Programme“ ziehen, App öffnen.
+          Installation: DMG öffnen, „FA KI Agent“ in „Programme“ ziehen, App öffnen.
           Beim ersten Öffnen meldet macOS, dass die App nicht geprüft werden kann:
           Systemeinstellungen → Datenschutz & Sicherheit → „Trotzdem öffnen“.
           Die Dienste (lokale KI, Diktat, Mac-Werkzeuge) richtet die App beim Start selbst ein.
           EOF
           gh release delete desktop-aktuell --yes --cleanup-tag || true
-          gh release create desktop-aktuell "$dmg" --title "OvertChat Feri Mac (aktuell)" \
+          gh release create desktop-aktuell "$dmg" --title "FA KI Agent Mac (aktuell)" \
             --notes-file notes.md --latest=false

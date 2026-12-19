@@ -268,11 +268,11 @@ export function ChatArea({
   );
   useEffect(() => {
     if (temporary) {
-      document.title = "OvertChat";
+      document.title = "FA KI Agent";
       return;
     }
     document.title =
-      chats?.find((chat) => chat.id === chatId)?.title?.trim() || "OvertChat";
+      chats?.find((chat) => chat.id === chatId)?.title?.trim() || "FA KI Agent";
   }, [chatId, chats, temporary]);
 
   const [storedStats, setStoredStats] = useState<StoredMessageStats>(() =>
@@ -287,7 +287,7 @@ export function ChatArea({
   const isNewRef = useRef(isNew ?? false);
   const composerRef = useRef<ComposerHandle>(null);
   const voiceSessionRef = useRef<RealtimeVoiceSessionHandle>(null);
-  // OvertChat Feri: Settings → Services → Live voice.
+  // FA KI Agent: Settings → Services → Live voice.
   const [liveVoiceEnabled] = useLocalStorage<boolean>(LIVE_VOICE_STORAGE_KEY, true);
 
   useEffect(() => {

@@ -31,7 +31,7 @@ function SharedChatPage() {
       </title>
       <header className="border-b px-6 py-4">
         {/* eslint-disable-next-line i18next/no-literal-string -- product name */}
-        <Link to="/" className="font-semibold">OvertChat</Link>
+        <Link to="/" className="font-semibold">FA KI Agent</Link>
       </header>
       <main className="mx-auto max-w-3xl space-y-8 px-4 py-10 sm:px-8">
         {query.isPending ? (

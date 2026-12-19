@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "OvertChat",
-    short_name: "OvertChat",
+    name: "FA KI Agent",
+    short_name: "FA KI Agent",
     description: "Simple self-hosted chat UI for OpenAI-compatible endpoints",
     start_url: "/",
     display: "standalone",

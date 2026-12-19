@@ -44,11 +44,11 @@ export const auth: Translation["auth"] = {
   sso: {
     errors: {
       signupDisabled:
-        "Zu deinem {{provider}}-Konto gibt es auf diesem Server kein OvertChat-Konto. Bitte deinen Administrator, dich hinzuzufügen.",
+        "Zu deinem {{provider}}-Konto gibt es auf diesem Server kein FA-KI-Agent-Konto. Bitte deinen Administrator, dich hinzuzufügen.",
       accountNotLinked:
-        "Dein {{provider}}-Konto konnte deinem OvertChat-Konto nicht zugeordnet werden. Bitte deinen Administrator um Hilfe.",
+        "Dein {{provider}}-Konto konnte deinem FA-KI-Agent-Konto nicht zugeordnet werden. Bitte deinen Administrator um Hilfe.",
       emailMissing:
-        "{{provider}} hat deine E-Mail-Adresse nicht übermittelt, daher weiß OvertChat nicht, wer du bist. Bitte deinen Administrator, die Einrichtung zu prüfen.",
+        "{{provider}} hat deine E-Mail-Adresse nicht übermittelt, daher weiß FA KI Agent nicht, wer du bist. Bitte deinen Administrator, die Einrichtung zu prüfen.",
       banned: "Dein Konto auf diesem Server ist deaktiviert. Bitte deinen Administrator um Hilfe.",
       cancelled: "Die Anmeldung wurde abgebrochen.",
       expired: "Die Anmeldung hat zu lange gedauert. Versuch es erneut.",
@@ -93,7 +93,7 @@ export const auth: Translation["auth"] = {
     approval: {
       title: "Diese Anmeldung bestätigen",
       description:
-        "Öffne OvertChat auf einem Handy oder Computer, auf dem du angemeldet bist, und wähle diese Zahl.",
+        "Öffne FA KI Agent auf einem Handy oder Computer, auf dem du angemeldet bist, und wähle diese Zahl.",
       sendNewRequest: "Neue Anfrage senden",
       sendingLabel: "Anfrage wird gesendet",
       numberLabel: "Zahl {{number}}",
@@ -150,10 +150,10 @@ export const auth: Translation["auth"] = {
   },
   mobile: {
     unexpectedSessionResponse:
-      "Der Server hat nicht wie OvertChat geantwortet. Möglicherweise steht ein Proxy oder eine WLAN-Anmeldeseite dazwischen.",
+      "Der Server hat nicht wie FA KI Agent geantwortet. Möglicherweise steht ein Proxy oder eine WLAN-Anmeldeseite dazwischen.",
     login: {
       approvalDescription:
-        "Öffne OvertChat auf einem Computer oder anderen Gerät, auf dem du angemeldet bist, und wähle diese Zahl.",
+        "Öffne FA KI Agent auf einem Computer oder anderen Gerät, auf dem du angemeldet bist, und wähle diese Zahl.",
       verifyFailed: "Der Code konnte nicht geprüft werden.",
       recoveryAlertMessage:
         "Wende dich an den Administrator deines Servers, um dein Passwort zurückzusetzen. Bist du selbst Admin, kann dir auch ein anderer Administrator helfen.\n\nWenn alle Administratoren ausgesperrt sind, kann der Serverbesitzer auf dem Server overtchat reset-password ausführen, oder overtchat reset-two-factor bei verlorenem Authenticator.",

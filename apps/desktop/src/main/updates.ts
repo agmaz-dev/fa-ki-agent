@@ -12,8 +12,8 @@ import { startUpdateScheduler } from "./update-scheduler";
 
 const preview = !app.isPackaged && process.env.OVERTCHAT_DESKTOP_UPDATE_PREVIEW
   ? createUpdatePreview(app.getVersion(), process.env.OVERTCHAT_DESKTOP_UPDATE_PREVIEW) : null;
-// OvertChat Feri: no automatic updates from upstream (they would replace the German build).
-const FERI_UPDATES_OFF = "Automatische Updates sind in OvertChat Feri ausgeschaltet. Neue Versionen kommen aus dem eigenen Repository.";
+// FA KI Agent: no automatic updates from upstream (they would replace the German build).
+const FERI_UPDATES_OFF = "Automatische Updates sind in FA KI Agent ausgeschaltet. Neue Versionen kommen aus dem eigenen Repository.";
 const unsupported = preview ? null : app.isPackaged ? FERI_UPDATES_OFF : !app.isPackaged
   ? "Automatic updates are available in installed release builds."
   : process.platform === "linux" && !process.env.APPIMAGE && !(autoUpdater instanceof DebUpdater) && !(autoUpdater instanceof RpmUpdater)

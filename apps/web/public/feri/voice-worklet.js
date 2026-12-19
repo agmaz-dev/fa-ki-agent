@@ -1,5 +1,5 @@
 /**
- * Dedicated AudioWorkletProcessor for OvertChat Feri Live Voice.
+ * Dedicated AudioWorkletProcessor for FA KI Agent Live Voice.
  * Runs off the UI main thread so React streaming and 3D avatar rendering
  * never cause microphone dropouts or audio stuttering.
  */

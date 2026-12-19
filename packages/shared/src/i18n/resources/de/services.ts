@@ -19,7 +19,7 @@ export const services: Translation["services"] = {
   capabilities: {
     search: {
       title: "Websuche",
-      description: "Wähle den Anbieter, den OvertChat zuerst versucht.",
+      description: "Wähle den Anbieter, den FA KI Agent zuerst versucht.",
       providerLabel: "Anbieter für die Websuche",
       updatedTitle: "Websuche aktualisiert",
       updateErrorTitle: "Websuche konnte nicht aktualisiert werden",
@@ -66,10 +66,10 @@ export const services: Translation["services"] = {
     keenableKeyConfiguredDescription:
       "Ein Schlüssel ist hinterlegt. Leer lassen, um ihn zu behalten. Nach seiner Standard-Datenrichtlinie protokolliert Keenable Suchanfrage, Ergebnisse, Server-IP und User-Agent – mit oder ohne Schlüssel – ohne feste Aufbewahrungsfrist.",
     keenableKeyOptionalDescription:
-      "Optional. Ohne keen_-Schlüssel nutzt OvertChat den schlüssellosen Endpunkt von Keenable, der begrenzt ist. Nach seiner Standard-Datenrichtlinie protokolliert Keenable Suchanfrage, Ergebnisse, Server-IP und User-Agent – mit oder ohne Schlüssel – ohne feste Aufbewahrungsfrist.",
+      "Optional. Ohne keen_-Schlüssel nutzt FA KI Agent den schlüssellosen Endpunkt von Keenable, der begrenzt ist. Nach seiner Standard-Datenrichtlinie protokolliert Keenable Suchanfrage, Ergebnisse, Server-IP und User-Agent – mit oder ohne Schlüssel – ohne feste Aufbewahrungsfrist.",
     searchOrderTitle: "Suchreihenfolge",
     searchOrderDescription:
-      "Wenn dein Hauptanbieter ausfällt, versucht OvertChat kostenlose Suchanbieter.",
+      "Wenn dein Hauptanbieter ausfällt, versucht FA KI Agent kostenlose Suchanbieter.",
     modelTitle: "Modell",
     defaultVoiceTitle: "Standardstimme",
   },
@@ -123,7 +123,7 @@ export const services: Translation["services"] = {
       apiKeySavedHint: "Ein Schlüssel ist gespeichert. Leer lassen, um ihn zu behalten.",
       apiKeyEmptyHint: "Gib den Schlüssel deines Anbieters ein.",
       searchFallbackNote:
-        "Wenn der Hauptsuchanbieter ausfällt, versucht OvertChat kostenlose Suchanbieter.",
+        "Wenn der Hauptsuchanbieter ausfällt, versucht FA KI Agent kostenlose Suchanbieter.",
       save: "Dienst speichern",
       saved: "Dienst gespeichert",
     },

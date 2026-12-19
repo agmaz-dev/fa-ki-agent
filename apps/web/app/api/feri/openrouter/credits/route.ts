@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth/server";
 import { OPENROUTER_URL, openRouterKey } from "@/lib/feri/openrouter";
 
-/** OvertChat Feri: remaining OpenRouter credit and today's spend, in dollars. */
+/** FA KI Agent: remaining OpenRouter credit and today's spend, in dollars. */
 export async function GET(req: Request) {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) return new Response("Unauthorized", { status: 401 });

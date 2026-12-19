@@ -28,7 +28,7 @@ interface Props {
   reasoningControls?: ModelReasoningControls;
   reasoningLevel: ChatReasoningLevel;
   onSelectReasoningLevel: (level: ChatReasoningLevel) => void;
-  /** OvertChat Feri: in the chat header the menu opens downwards. */
+  /** FA KI Agent: in the chat header the menu opens downwards. */
   placement?: "composer" | "header";
 }
 

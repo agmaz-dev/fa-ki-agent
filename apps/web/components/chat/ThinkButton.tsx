@@ -33,7 +33,7 @@ function stepOf(level: ModelReasoningLevel | null): Step {
   return "high";
 }
 
-/** OvertChat Feri: thinking as Off / Low / Medium / High, next to the + button. */
+/** FA KI Agent: thinking as Off / Low / Medium / High, next to the + button. */
 export function ThinkButton({
   controls,
   level,

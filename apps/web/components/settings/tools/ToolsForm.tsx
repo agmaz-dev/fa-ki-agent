@@ -7,7 +7,7 @@ import { McpServersPanel } from "./McpServersPanel";
 import { AvailableMcpServersPanel } from "./AvailableMcpServersPanel";
 
 /**
- * OvertChat Feri: only connectors and one MCP list. Web search lives under
+ * FA KI Agent: only connectors and one MCP list. Web search lives under
  * Services, interactive answers are always on.
  */
 export function ToolsForm({ isAdmin }: { isAdmin: boolean }) {

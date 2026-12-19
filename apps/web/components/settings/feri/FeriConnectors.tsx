@@ -56,7 +56,7 @@ const ITEMS = [
   { id: "huggingface", name: "Hugging Face", logo: <HuggingFaceLogo />, placeholder: "hf_…" },
 ] as const;
 
-/** OvertChat Feri: GitHub, Cloudflare, Telegram and Hugging Face, built like the Google card. */
+/** FA KI Agent: GitHub, Cloudflare, Telegram and Hugging Face, built like the Google card. */
 export function FeriConnectors() {
   const { t } = useTranslation();
   const client = useQueryClient();

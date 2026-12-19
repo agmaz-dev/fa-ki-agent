@@ -1,5 +1,5 @@
 appId: de.agmaz.overtchatferi
-productName: OvertChat Feri
+productName: FA KI Agent
 directories:
   output: release
 files:
@@ -28,4 +28,4 @@ mac:
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:
-    NSMicrophoneUsageDescription: OvertChat Feri nutzt das Mikrofon zum Diktieren und für Sprachgespräche.
+    NSMicrophoneUsageDescription: FA KI Agent nutzt das Mikrofon zum Diktieren und für Sprachgespräche.

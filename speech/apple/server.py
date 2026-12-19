@@ -204,7 +204,7 @@ class Models:
         if "stt" in enabled:
             resources = os.environ.get("OVERTCHAT_COREML_RESOURCES")
             if not resources:
-                raise RuntimeError("Start the speech service from the OvertChat Feri Mac app")
+                raise RuntimeError("Start the speech service from the FA KI Agent Mac app")
             self.stt_root = Path(resources) / "parakeet"
             self.stt_binary = self.stt_root / "OvertChatParakeet"
             self.stt_model = self.stt_root / "parakeet-tdt-0.6b-v3-coreml"

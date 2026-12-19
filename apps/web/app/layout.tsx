@@ -28,10 +28,10 @@ const sidebarScript = `(function(){try{
 }catch(e){}})();`;
 
 export const metadata: Metadata = {
-  title: "OvertChat",
+  title: "FA KI Agent",
   description: "Simple self-hosted chat UI for OpenAI-compatible endpoints",
   appleWebApp: {
-    title: "OvertChat",
+    title: "FA KI Agent",
     capable: true,
     statusBarStyle: "black-translucent",
   },

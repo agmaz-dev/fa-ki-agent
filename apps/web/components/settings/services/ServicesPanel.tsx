@@ -570,7 +570,7 @@ export function ServicesPanel() {
           {getErrorMessage(error, t("services.page.loadError"))}
         </SettingsNotice>
       )}
-      {/* OvertChat Feri: speech runs on the Mac, so only web search stays configurable. */}
+      {/* FA KI Agent: speech runs on the Mac, so only web search stays configurable. */}
       {capabilities
         .filter((capability) => capability.id !== "tts" && capability.id !== "stt")
         .map((capability) => (

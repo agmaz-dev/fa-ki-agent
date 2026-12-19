@@ -57,7 +57,7 @@ function Row({ icon, title, description, children }: { icon: React.ReactNode; ti
   );
 }
 
-/** OvertChat Feri: this Mac and the coding agents found on it, bundled ones included. */
+/** FA KI Agent: this Mac and the coding agents found on it, bundled ones included. */
 export function AgentsOverview({ onPair }: { onPair: () => void }) {
   const { t } = useTranslation();
   const agents = useFoundAgents();

@@ -15,7 +15,7 @@ function textOf(message: Message): string {
   return typeof message.content === "string" ? message.content.trim() : "";
 }
 
-/** OvertChat Feri: turns chosen chats into question-and-answer examples for fine-tuning. */
+/** FA KI Agent: turns chosen chats into question-and-answer examples for fine-tuning. */
 export async function POST(req: Request) {
   const guard = await requireFeriAdmin(req);
   if ("error" in guard) return guard.error;

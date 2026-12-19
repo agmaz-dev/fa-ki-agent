@@ -1,4 +1,4 @@
-// OvertChat Feri: remote access through the Cloudflare tunnel. The tunnel is a
+// FA KI Agent: remote access through the Cloudflare tunnel. The tunnel is a
 // launchd job (com.cloudflare.cloudflared). The app switches it off at every
 // start; the person turns it on in Settings → Remote access when needed.
 import { execFile } from "node:child_process";

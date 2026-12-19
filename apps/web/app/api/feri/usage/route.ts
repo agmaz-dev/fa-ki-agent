@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth/server";
 import { db } from "@/lib/db/client";
 import { generationUsage } from "@/lib/db/schema";
 
-/** OvertChat Feri: tokens and cost for the usage page, from recorded generations. */
+/** FA KI Agent: tokens and cost for the usage page, from recorded generations. */
 export async function GET(req: Request) {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) return new Response("Unauthorized", { status: 401 });

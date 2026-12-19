@@ -61,7 +61,7 @@ export const common: Translation["common"] = {
     imageNotAvailable: "Bild nicht verfügbar",
     downloadImage: "Bild herunterladen",
     openExternalLink: "Externen Link öffnen?",
-    externalLinkWarning: "Du verlässt gleich OvertChat und öffnest eine externe Website.",
+    externalLinkWarning: "Du verlässt gleich FA KI Agent und öffnest eine externe Website.",
     close: "Schließen",
     copyLink: "Link kopieren",
     copied: "Kopiert",

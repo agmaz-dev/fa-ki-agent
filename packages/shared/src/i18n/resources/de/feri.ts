@@ -112,7 +112,7 @@ export const feri: Translation["feri"] = {
     chooseFiles: "Dateien auswählen",
     examples: "{{count}} Beispiele",
     fromChats: "Aus meinen Chats lernen",
-    fromChatsDescription: "Ausgewählte Chats aus OvertChat als Beispiele verwenden.",
+    fromChatsDescription: "Ausgewählte Chats aus FA KI Agent als Beispiele verwenden.",
     chatsPicked: "{{count}} Chats gewählt",
     settingsTitle: "Einstellungen",
     settingsDescription: "Die Vorgaben passen meistens.",

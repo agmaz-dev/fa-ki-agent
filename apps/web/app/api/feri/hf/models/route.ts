@@ -1,7 +1,7 @@
 import { requireFeriAdmin } from "@/lib/feri/auth";
 import { huggingFaceToken } from "@/lib/feri/huggingface";
 
-/** OvertChat Feri: Hugging Face model search, signed in with the connector token
+/** FA KI Agent: Hugging Face model search, signed in with the connector token
  *  so models that need an account show up too. */
 export async function GET(req: Request) {
   const guard = await requireFeriAdmin(req);

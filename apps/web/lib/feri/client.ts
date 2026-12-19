@@ -6,7 +6,7 @@ import { apiUrl } from "@/lib/api-url";
 import { modelConfigKeys } from "@/lib/queries/keys";
 import type { ReasoningEffort } from "@overtchat/shared";
 
-/** OvertChat Feri: browser side of the local AI service on the Mac. */
+/** FA KI Agent: browser side of the local AI service on the Mac. */
 
 export class LocalAiError extends Error {
   constructor(message: string, readonly offline = false) {
@@ -345,7 +345,7 @@ export interface TeamChat extends TeamChatInfo {
   runs: TeamRun[];
 }
 
-/** OvertChat Feri: earlier team chats on this Mac. */
+/** FA KI Agent: earlier team chats on this Mac. */
 export function useTeamChats() {
   return useQuery({
     queryKey: ["feri", "team-chats"],
@@ -354,7 +354,7 @@ export function useTeamChats() {
   });
 }
 
-/** OvertChat Feri: one team chat; polls while an answer is running. */
+/** FA KI Agent: one team chat; polls while an answer is running. */
 export function useTeamChat(id: string) {
   return useQuery({
     queryKey: ["feri", "team-chat", id],

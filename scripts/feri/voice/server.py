@@ -1,4 +1,4 @@
-"""OvertChat Feri: Live-Gespräch (speech-to-speech) direkt auf dem Mac, ohne Docker.
+"""FA KI Agent: Live-Gespräch (speech-to-speech) direkt auf dem Mac, ohne Docker.
 
 Gleiche Engine und Einstellungen wie voice/entrypoint.py im Docker-Bild, aber:
 - lauscht nur auf 127.0.0.1,

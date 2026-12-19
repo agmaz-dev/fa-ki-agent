@@ -1,4 +1,4 @@
-// OvertChat Feri: MCP tools can return pictures (generated images, screenshots).
+// FA KI Agent: MCP tools can return pictures (generated images, screenshots).
 
 type McpContent = { type?: unknown; data?: unknown; mimeType?: unknown };
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# OvertChat Feri: richtet die mitgelieferten Dienste (lokale KI, Mac-Werkzeuge, Sprache)
+# FA KI Agent: richtet die mitgelieferten Dienste (lokale KI, Mac-Werkzeuge, Sprache)
 # für den angemeldeten Benutzer ein. Die App ruft das bei jedem Start auf:
 #   install.sh <Ordner overtchat-services in den App-Ressourcen>
 # Es werden keine persönlichen Daten mitgeliefert: Schlüssel entstehen hier neu.

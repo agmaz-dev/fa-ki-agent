@@ -6,7 +6,7 @@ export const data: Translation["data"] = {
   import: {
     title: "Import",
     description:
-      "Unterstützt Exporte von ChatGPT, Claude.ai, OpenWebUI und OvertChat.",
+      "Unterstützt Exporte von ChatGPT, Claude.ai, OpenWebUI und FA KI Agent.",
     fileTitle: "Importdatei",
     fileDescription:
       "Wähle eine heruntergeladene JSON- oder ZIP-Datei. Der Import übernimmt sichtbaren Chattext und Denkschritte, aber keine Anhänge, Bilder oder Verzweigungen.",
@@ -25,7 +25,7 @@ export const data: Translation["data"] = {
   },
   export: {
     title: "Export",
-    description: "Alle Chats als eine OvertChat-JSON-Datei herunterladen.",
+    description: "Alle Chats als eine FA-KI-Agent-JSON-Datei herunterladen.",
     fileTitle: "Exportdatei",
     fileDescription: "Für Backups oder einen verlustfreien erneuten Import.",
     download: "Export herunterladen",
@@ -41,14 +41,14 @@ export const data: Translation["data"] = {
   mobile: {
     export: {
       description:
-        "Speichere deine Chats als OvertChat-JSON-Datei für Backups oder einen erneuten Import.",
+        "Speichere deine Chats als FA-KI-Agent-JSON-Datei für Backups oder einen erneuten Import.",
       action: "Chats exportieren",
       failedWithStatus: "Chats konnten nicht exportiert werden ({{status}}).",
       saved: "Export im ausgewählten Ordner gespeichert.",
     },
     import: {
       description:
-        "JSON- oder ZIP-Exporte von ChatGPT, Claude.ai, OpenWebUI und OvertChat, bis 50 MB. Sichtbarer Text und Denkschritte bleiben erhalten; Anhänge, Bilder und Verzweigungen werden nicht importiert.",
+        "JSON- oder ZIP-Exporte von ChatGPT, Claude.ai, OpenWebUI und FA KI Agent, bis 50 MB. Sichtbarer Text und Denkschritte bleiben erhalten; Anhänge, Bilder und Verzweigungen werden nicht importiert.",
       chooseFile: "Importdatei auswählen",
       tooLarge: "Importdateien dürfen höchstens 50 MB groß sein.",
       confirmTitle: "Chats importieren?",

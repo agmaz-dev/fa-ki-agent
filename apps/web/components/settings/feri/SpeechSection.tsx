@@ -12,7 +12,7 @@ import { LIVE_VOICE_STORAGE_KEY } from "@/lib/feri/preferences";
 import { useLocalStorage } from "@/lib/useLocalStorage";
 import { GREEN, GREY, StatusPill } from "./parts";
 
-/** OvertChat Feri: speech on the Mac – Phonon (Anton), Parakeet and live voice. */
+/** FA KI Agent: speech on the Mac – Phonon (Anton), Parakeet and live voice. */
 export function SpeechSection({ ttsReady, sttReady, voice }: { ttsReady: boolean; sttReady: boolean; voice?: VoiceCapability }) {
   const { t } = useTranslation();
   const [live, setLive] = useLocalStorage<boolean>(LIVE_VOICE_STORAGE_KEY, true);

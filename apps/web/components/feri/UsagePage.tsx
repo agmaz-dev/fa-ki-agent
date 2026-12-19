@@ -23,7 +23,7 @@ function modelName(model: string) {
   return model.startsWith("/") ? model.split("/").pop()!.replace(/__/g, "/").split("/").pop()! : model.replace(/^[^/]+\//, "");
 }
 
-/** OvertChat Feri: tokens and cost across chats, replacing the leaderboard. */
+/** FA KI Agent: tokens and cost across chats, replacing the leaderboard. */
 export function UsagePage() {
   const { t } = useTranslation();
   const [range, setRange] = useState<Range>("30");

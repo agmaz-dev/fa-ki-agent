@@ -137,7 +137,7 @@ function secureWebPreferences(preload: boolean): Electron.WebPreferences {
  * else opens in the default browser.
  */
 function guardContents(contents: WebContents, home: string): void {
-  // OvertChat Feri: web links open in the panel beside the chat.
+  // FA KI Agent: web links open in the panel beside the chat.
   const openLink = (url: string) => {
     const win = getMainWindow();
     if (win && contents === win.webContents && /^https?:/i.test(url)) showInSideBrowser(win, url);

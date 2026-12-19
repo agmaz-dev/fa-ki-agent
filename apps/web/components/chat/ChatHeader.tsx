@@ -28,7 +28,7 @@ export function ChatHeader({
   modelSlot,
 }: {
   title: string | null;
-  /** OvertChat Feri: the model picker, right next to the title. */
+  /** FA KI Agent: the model picker, right next to the title. */
   modelSlot?: React.ReactNode;
   /** Shown as a breadcrumb before the title for chats in a project. */
   project?: { id: string; name: string };

@@ -1,4 +1,4 @@
-# OvertChat Feri: Python-Pakete für lokale KI, Mac-Werkzeuge und Sprachdienst.
+# FA KI Agent: Python-Pakete für lokale KI, Mac-Werkzeuge und Sprachdienst.
 # Stand der laufenden Installation vom 15.12.2026 (vereinigt aus local-ai und mac-tools).
 annotated-doc==0.0.7
 annotated-types==0.8.0

@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
-/** OvertChat Feri: small building blocks shared by the Feri settings pages. */
+/** FA KI Agent: small building blocks shared by the Feri settings pages. */
 
 export const GREEN = "#4ade80";
 export const GREY = "rgba(160,160,170,.45)";

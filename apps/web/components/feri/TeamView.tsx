@@ -81,7 +81,7 @@ function Markdown({ children }: { children: string }) {
   );
 }
 
-/** OvertChat Feri: a running chat with the agents on this Mac – with a lead (team) or each one directly. */
+/** FA KI Agent: a running chat with the agents on this Mac – with a lead (team) or each one directly. */
 export function TeamView() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();

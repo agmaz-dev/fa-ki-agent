@@ -30,7 +30,7 @@ export const settings: Translation["settings"] = {
   },
   appearance: {
     title: "Darstellung",
-    description: "Lege fest, wie OvertChat aussieht.",
+    description: "Lege fest, wie FA KI Agent aussieht.",
     display: {
       title: "Anzeige",
       description: "Auf diesem Gerät gespeichert.",
@@ -61,9 +61,9 @@ export const settings: Translation["settings"] = {
   alerts: {
     title: "Hinweise",
     description:
-      "Wenn eine Chat-Antwort im Hintergrund fertig ist. Nur auf diesem Gerät und nur, solange OvertChat geöffnet ist.",
+      "Wenn eine Chat-Antwort im Hintergrund fertig ist. Nur auf diesem Gerät und nur, solange FA KI Agent geöffnet ist.",
     descriptionWithAgents:
-      "Wenn eine Chat-Antwort im Hintergrund fertig ist und wenn ein Agent dich braucht, fertig ist oder fehlschlägt. Nur auf diesem Gerät und nur, solange OvertChat geöffnet ist; sonst wird dein Handy benachrichtigt.",
+      "Wenn eine Chat-Antwort im Hintergrund fertig ist und wenn ein Agent dich braucht, fertig ist oder fehlschlägt. Nur auf diesem Gerät und nur, solange FA KI Agent geöffnet ist; sonst wird dein Handy benachrichtigt.",
     sound: {
       title: "Ton abspielen",
       description: "Ein kurzer Ton, wenn eine Antwort fertig ist.",

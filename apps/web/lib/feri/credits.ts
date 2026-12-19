@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiUrl } from "@/lib/api-url";
 
-/** OvertChat Feri: remaining OpenRouter credit and today's spend. */
+/** FA KI Agent: remaining OpenRouter credit and today's spend. */
 export function useOpenRouterCredits() {
   return useQuery({
     queryKey: ["feri", "openrouter", "credits"],

@@ -122,7 +122,7 @@ export const sidebar: Translation["sidebar"] = {
     removeWorktreeTitle: "Worktree entfernen?",
     removeWorkspaceTitle: "Arbeitsbereich entfernen?",
     removeWorkspaceDescription:
-      "<name>{{name}}</name> und seine Agent-Chats werden aus OvertChat entfernt. Dateien und native Agent-Sitzungen bleiben auf dem Host.",
+      "<name>{{name}}</name> und seine Agent-Chats werden aus FA KI Agent entfernt. Dateien und native Agent-Sitzungen bleiben auf dem Host.",
     collapseWorkspace: "{{name}} einklappen",
     expandWorkspace: "{{name}} ausklappen",
     statusInWorkspace: "{{status}} in {{name}}",

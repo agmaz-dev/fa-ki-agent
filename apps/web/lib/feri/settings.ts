@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 /**
- * Small JSON store for OvertChat Feri additions (local AI service, Telegram,
+ * Small JSON store for FA KI Agent additions (local AI service, Telegram,
  * OpenRouter helpers). Lives next to the database so it survives updates.
  */
 export interface FeriSettings {

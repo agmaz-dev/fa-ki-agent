@@ -1,5 +1,5 @@
 #!/bin/bash
-# OvertChat Feri: baut die eigenständige Mac-App (Apple Silicon) als DMG.
+# FA KI Agent: baut die eigenständige Mac-App (Apple Silicon) als DMG.
 # Läuft auf GitHub (feri-desktop.yml) und lokal gleich. Nichts darf vom Bau-Mac abhängen:
 # - Node ist das offizielle Node (nodejs.org / actions/setup-node), nicht Homebrew.
 # - Python für die Dienste ist ein eigenständiges CPython (uv) mit festen Paketversionen.
@@ -47,7 +47,7 @@ if [[ -n ${OVERTCHAT_ELECTRON_DIST:-} ]]; then
 fi
 npm run package:mac -w apps/desktop -- "${package_args[@]}"
 
-app="$build_dir/desktop/mac-arm64/OvertChat Feri.app"
+app="$build_dir/desktop/mac-arm64/FA KI Agent.app"
 resources="$app/Contents/Resources"
 
 # Sprachdienst mit CoreML-Diktat.
@@ -99,7 +99,7 @@ env -i HOME="$HOME" "$services/python/bin/python3.12" -c "import mlx.core, mlx_l
 # Eingebaute oMLX-Engine (Apache 2.0): Python, omlx und omlx_web unverändert übernehmen.
 # Quelle: OVERTCHAT_OMLX_SOURCE, sonst die installierte OvertChat-App, sonst oMLX.app.
 omlx_source=${OVERTCHAT_OMLX_SOURCE:-}
-for candidate in "/Applications/OvertChat Feri.app/Contents/Resources/overtchat-omlx" /Applications/oMLX.app/Contents/Resources; do
+for candidate in "/Applications/FA KI Agent.app/Contents/Resources/overtchat-omlx" /Applications/oMLX.app/Contents/Resources; do
   [[ -z $omlx_source && -d "$candidate/omlx" ]] && omlx_source=$candidate
 done
 test -d "${omlx_source:?Quelle der oMLX-Engine fehlt (OVERTCHAT_OMLX_SOURCE)}/omlx"
@@ -155,10 +155,10 @@ codesign --verify --deep --strict "$app"
 
 # DMG mit Verknüpfung zum Programme-Ordner.
 staging="$build_dir/dmg"
-rm -rf "$staging" "$build_dir/OvertChat-Feri-Mac.dmg"
+rm -rf "$staging" "$build_dir/FA-KI-Agent-Mac.dmg"
 mkdir -p "$staging"
-ditto "$app" "$staging/OvertChat Feri.app"
+ditto "$app" "$staging/FA KI Agent.app"
 ln -s /Applications "$staging/Programme"
-hdiutil create -volname "OvertChat Feri" -srcfolder "$staging" -fs APFS -format ULMO \
-  "$build_dir/OvertChat-Feri-Mac.dmg"
-echo "Fertig: $build_dir/OvertChat-Feri-Mac.dmg"
+hdiutil create -volname "FA KI Agent" -srcfolder "$staging" -fs APFS -format ULMO \
+  "$build_dir/FA-KI-Agent-Mac.dmg"
+echo "Fertig: $build_dir/FA-KI-Agent-Mac.dmg"

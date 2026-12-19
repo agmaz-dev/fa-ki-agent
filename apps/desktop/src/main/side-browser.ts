@@ -1,4 +1,4 @@
-// OvertChat Feri: a browser panel on the right side of the main window. Links
+// FA KI Agent: a browser panel on the right side of the main window. Links
 // from the chat open here, and the Mac tools MCP server asks for pages by
 // writing their address to `browser-open` in its folder.
 import { htmlPreviewDocument, MAX_PREVIEW_LENGTH } from "@overtchat/shared";

@@ -176,7 +176,7 @@ export const models: Translation["models"] = {
     },
     endpointTitle: "Endpunkt",
     endpointLocalDescription:
-      "Basis-URL der Modell-API. Wenn OvertChat in Docker läuft, verwende host.docker.internal statt localhost.",
+      "Basis-URL der Modell-API. Wenn FA KI Agent in Docker läuft, verwende host.docker.internal statt localhost.",
     endpointDescription: "Basis-URL der Modell-API.",
     apiKeyTitle: "API-Schlüssel",
     apiKeyOptionalDescription:
@@ -406,7 +406,7 @@ export const models: Translation["models"] = {
       availabilityTitle: "Verfügbarkeit",
       imageAvailabilityDescription: "Wenn du dieses Bildmodell aktivierst, wird das andere deaktiviert.",
       connectionDescription: "Eingerichtete Modelle werden von allen auf diesem Server genutzt.",
-      endpointHint: "Adresse, die dein OvertChat-Server erreichen kann.",
+      endpointHint: "Adresse, die dein FA-KI-Agent-Server erreichen kann.",
       discoverModels: "Modelle suchen",
       noModelsDiscovered: "Keine Modelle gefunden. Gib eine Modell-ID von Hand ein.",
       discoveredModels: "Gefundene Modelle",
