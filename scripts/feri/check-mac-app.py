@@ -59,8 +59,9 @@ try:
               if (!res.ok) throw new Error(path + ": " + res.status + " " + await res.text());
               return res;
             }
+            await send("/api/feri/local-ai/settings", { contextLength: 8192 }, "application/json");
             const registration = await send("/api/feri/local-ai/register",
-              { path: model, label: "QA Qwen", contextWindow: 2048 }, "application/json");
+              { path: model, label: "QA Qwen", contextWindow: 8192 }, "application/json");
             const { id } = await registration.json();
             const chat = await send("/api/chat", {
               chatId: crypto.randomUUID(), modelConfigId: id, temporary: true,
