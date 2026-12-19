@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -11,12 +11,46 @@ import { LIVE_VOICE_STORAGE_KEY } from "@/lib/feri/preferences";
 import { useLocalStorage } from "@/lib/useLocalStorage";
 import { GREEN, GREY, StatusPill } from "./parts";
 
-/** FA KI Agent: speech on the Mac – Qwen3-TTS (Sohee), Parakeet and live voice. */
+/** FA KI Agent: speech on the Mac – Qwen3-TTS (Sohee oder eigene Stimme), Parakeet and live voice. */
 export function SpeechSection({ ttsReady, sttReady }: { ttsReady: boolean; sttReady: boolean }) {
   const { t } = useTranslation();
   const [live, setLive] = useLocalStorage<boolean>(LIVE_VOICE_STORAGE_KEY, true);
   const [playing, setPlaying] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [voices, setVoices] = useState<{ id: string; label: string }[]>([]);
+  const [voice, setVoice] = useState("sohee");
+
+  useEffect(() => {
+    if (!ttsReady) return;
+    let cancelled = false;
+    void fetch(apiUrl("/api/feri/voices"))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { voice?: string; voices?: { id: string; label: string }[] } | null) => {
+        if (cancelled || !j) return;
+        setVoices(j.voices ?? []);
+        if (j.voice) setVoice(j.voice);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [ttsReady]);
+
+  const chooseVoice = async (next: string) => {
+    const previous = voice;
+    setVoice(next);
+    try {
+      const r = await fetch(apiUrl("/api/feri/voices"), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ voice: next }),
+      });
+      if (!r.ok) throw new Error(String(r.status));
+    } catch (error) {
+      setVoice(previous);
+      toast.error(t("feri.common.error", { message: (error as Error).message }));
+    }
+  };
 
   const listen = async () => {
     setPlaying(true);
@@ -79,6 +113,27 @@ export function SpeechSection({ ttsReady, sttReady }: { ttsReady: boolean; sttRe
           {pill(ttsReady)}
         </div>
       </SettingsRow>
+      {voices.length > 1 && (
+        <SettingsRow title={t("feri.speech.voice")} description={t("feri.speech.voiceDescription")} controlAlign="end">
+          <div className="inline-flex rounded-md border p-0.5" role="radiogroup" aria-label={t("feri.speech.voice")}>
+            {voices.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                role="radio"
+                aria-checked={voice === entry.id}
+                disabled={playing}
+                onClick={() => voice !== entry.id && void chooseVoice(entry.id)}
+                className={`rounded px-3 py-1 text-xs transition-colors ${
+                  voice === entry.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {entry.label}
+              </button>
+            ))}
+          </div>
+        </SettingsRow>
+      )}
       <SettingsRow title={t("feri.speech.stt")} description={recording ? t("feri.speech.testing") : t("feri.speech.sttDescription")} controlAlign="end">
         <div className="flex items-center justify-end gap-2">
           <Button variant="outline" size="sm" disabled={!sttReady || recording} onClick={() => void test()}>

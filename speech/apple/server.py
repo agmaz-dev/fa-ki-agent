@@ -29,9 +29,13 @@ from pydantic import BaseModel, Field
 TTS_MODEL = "qwen3"
 TTS_MODELS = {"qwen3"}
 TTS_VOICE = "sohee"
-QWEN_TTS_MODEL = "mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit"
-QWEN_TTS_SPEAKER = os.environ.get("OVERTCHAT_QWEN_TTS_SPEAKER", "Sohee")
+# Qwen3-TTS 0.6B Base (Apache 2.0) on MLX speaks every voice from a short recording and its
+# transcript (voice cloning). Voices are <id>.wav plus <id>.json ({"label", "text", optional
+# "temperature"}): Sohee ships with the app (voices/ next to this file); own voices live in
+# <speech cache>/voices on this Mac and never go into the repository.
+QWEN_TTS_MODEL = "mlx-community/Qwen3-TTS-12Hz-0.6B-Base-8bit"
 QWEN_TTS_INTERVAL = 0.4  # seconds of audio per streamed chunk
+QWEN_TTS_SEED = 7  # the same text always sounds the same
 STT_MODEL = "parakeet-tdt-0.6b-v3"
 MAX_UPLOAD = 25 * 1024 * 1024
 MAX_AUDIO_SECONDS = 600
@@ -162,6 +166,32 @@ def qwen_token_limit(text: str) -> int:
     return max(30, int(len(text) * 1.8) + 12)
 
 
+def voice_directories() -> list[Path]:
+    own = Path(os.environ.get("OVERTCHAT_SPEECH_CACHE", Path.home() / ".local/share/overtchat/apple-speech")) / "voices"
+    return [Path(__file__).resolve().parent / "voices", own]
+
+
+def available_voices() -> dict[str, dict]:
+    """Voices that can be spoken: id -> {label, text, audio, temperature}. Own voices win."""
+    voices = {}
+    for directory in voice_directories():
+        if not directory.is_dir():
+            continue
+        for meta in sorted(directory.glob("*.json")):
+            audio = meta.with_suffix(".wav")
+            try:
+                data = json.loads(meta.read_text())
+            except (OSError, ValueError):
+                continue
+            if audio.is_file() and isinstance(data.get("text"), str) and data["text"].strip():
+                temperature = data.get("temperature")
+                voices[meta.stem.lower()] = {
+                    "label": str(data.get("label") or meta.stem), "text": data["text"].strip(), "audio": str(audio),
+                    "temperature": float(temperature) if isinstance(temperature, (int, float)) else None,
+                }
+    return voices
+
+
 def expand_abbreviations(text: str) -> str:
     import re
     for short, full in ABBREVIATIONS:
@@ -175,14 +205,13 @@ class Models:
     def __init__(self, enabled: list[str]):
         self.tts = self.stt = None
         self.pipelines = {}
-        self.voices: dict[str, Path] = {}
         self.qwen = None
         if "tts" in enabled:
-            # Qwen3-TTS 0.6B CustomVoice (Apache 2.0) on MLX, streamed chunk by chunk.
+            if TTS_VOICE not in available_voices():
+                raise RuntimeError("The Sohee voice recording is missing from the app")
             from mlx_audio.tts.utils import load_model
             self.qwen = load_model(os.environ.get("OVERTCHAT_QWEN_TTS_MODEL", QWEN_TTS_MODEL))
             self.tts = "qwen3"
-            self.voices = {TTS_VOICE: Path(QWEN_TTS_MODEL)}
             list(self.speech("Sprache ist bereit.", TTS_VOICE, 1.0))
         self.stt_used = 0.0
         if "stt" in enabled:
@@ -208,14 +237,18 @@ class Models:
     def speech(self, text: str, voice: str, speed: float):
         """Speak sentence by sentence so playback starts before the whole answer is ready."""
         text = expand_abbreviations(text)
-        yield from self.qwen_speech(text)
+        voices = available_voices()
+        yield from self.qwen_speech(text, voices.get((voice or "").lower()) or voices[TTS_VOICE])
 
-    def qwen_speech(self, text: str):
+    def qwen_speech(self, text: str, voice: dict):
         """Qwen3-TTS streaming: yields 24 kHz mono 16-bit PCM as soon as each chunk is decoded."""
+        import mlx.core as mx
         rate = getattr(self.qwen, "sample_rate", 24000)
-        for result in self.qwen.generate(text=text, voice=QWEN_TTS_SPEAKER, lang_code="German",
-                                         stream=True, streaming_interval=QWEN_TTS_INTERVAL,
-                                         max_tokens=qwen_token_limit(text)):
+        mx.random.seed(QWEN_TTS_SEED)
+        options = {"temperature": voice["temperature"]} if voice.get("temperature") is not None else {}
+        for result in self.qwen.generate(text=text, ref_audio=voice["audio"], ref_text=voice["text"],
+                                         lang_code="German", stream=True, streaming_interval=QWEN_TTS_INTERVAL,
+                                         max_tokens=qwen_token_limit(text), **options):
             audio = np.asarray(result.audio, dtype=np.float32).reshape(-1)
             if rate != 24000:
                 audio = np.interp(np.arange(0, len(audio), rate / 24000), np.arange(len(audio)), audio)
@@ -339,6 +372,13 @@ def create_app(config: dict, model_factory=Models) -> FastAPI:
                              "revision": config["revision"], "capabilities": enabled,
                              "backend": "apple"}, status_code=200 if ready else 503)
 
+    @app.get("/v1/voices")
+    async def voices():
+        voices = available_voices()
+        listed = [{"id": key, "label": value["label"]} for key, value in voices.items()]
+        listed.sort(key=lambda voice: voice["id"] != TTS_VOICE)
+        return {"default": TTS_VOICE, "voices": listed}
+
     @app.post("/v1/audio/transcriptions")
     async def transcription(request: Request, file: UploadFile = File(...),
                             model: str = Form(STT_MODEL), response_format: str = Form("json")):
@@ -384,8 +424,8 @@ def create_app(config: dict, model_factory=Models) -> FastAPI:
             raise HTTPException(400, "Unsupported model or response format")
         if not body.input.strip():
             raise HTTPException(400, "Empty text")
-        # Every requested voice is spoken by the configured Qwen speaker.
-        body.voice = TTS_VOICE
+        # Sohee, or one of the recorded voices on this Mac; anything else is spoken by Sohee.
+        body.voice = body.voice.lower() if body.voice.lower() in available_voices() else TTS_VOICE
         worker.reserve()
         stopped = threading.Event()
         chunks = queue.Queue(maxsize=4)

@@ -15,6 +15,7 @@ import server
 
 class FakeModels:
     threads = []
+    spoken_voices = []
 
     def __init__(self, enabled):
         self.threads.append(threading.get_ident())
@@ -26,6 +27,7 @@ class FakeModels:
 
     def speech(self, text, voice, speed):
         self.threads.append(threading.get_ident())
+        self.spoken_voices.append(voice)
         yield b"\x01\x00" * 240
         yield b"\x02\x00" * 240
 
@@ -194,7 +196,8 @@ class QwenTtsTests(unittest.TestCase):
         call = FakeQwen.calls[0]
         self.assertEqual((call["lang_code"], call["stream"], call["text"]), ("German", True, "Hallo Feri."))
         self.assertEqual(call["max_tokens"], server.qwen_token_limit("Hallo Feri."))
-        self.assertIn(call["voice"].lower(), {"ryan", "aiden", "serena", "vivian", "uncle_fu", "eric", "dylan", "ono_anna", "sohee"})
+        self.assertTrue(call["ref_audio"].endswith("sohee.wav"))
+        self.assertIn("Schön, dass du da bist", call["ref_text"])
 
     def test_qwen_model_is_accepted(self):
         self.assertIn("qwen3", server.TTS_MODELS)
@@ -227,3 +230,56 @@ class TokenLimitTests(unittest.TestCase):
         self.assertEqual(server.qwen_token_limit("Ja."), 30)
         long = "Das ist ein ganz normaler deutscher Satz mit etwas mehr Inhalt als üblich."
         self.assertGreater(server.qwen_token_limit(long), len(long) * 1.5)
+
+
+class OwnVoiceTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        voices = Path(self.directory.name) / "voices"
+        voices.mkdir()
+        (voices / "eigene.wav").write_bytes(b"RIFF")
+        (voices / "eigene.json").write_text('{"label": "Eigene Stimme", "text": "Ein gesprochener Satz."}')
+        (voices / "kaputt.json").write_text("{nicht json")
+        env = patch.dict(server.os.environ, {"OVERTCHAT_SPEECH_CACHE": self.directory.name})
+        env.start()
+        self.addCleanup(env.stop)
+        FakeModels.spoken_voices = []
+
+    def client(self):
+        config = {"capabilities": ["tts"], "token": "t", "revision": "test", "cache_directory": self.directory.name}
+        client = TestClient(server.create_app(config, FakeModels))
+        client.headers["Authorization"] = "Bearer t"
+        return client
+
+    def test_recorded_voices_are_listed_beside_sohee(self):
+        with self.client() as client:
+            body = client.get("/v1/voices").json()
+        self.assertEqual(body["default"], "sohee")
+        self.assertEqual(body["voices"], [{"id": "sohee", "label": "Sohee"}, {"id": "eigene", "label": "Eigene Stimme"}])
+
+    def test_own_voice_is_spoken_from_its_recording(self):
+        class Result:
+            def __init__(self, audio):
+                self.audio = audio
+
+        class FakeQwen:
+            calls = []
+
+            def generate(self, **kwargs):
+                self.calls.append(kwargs)
+                yield Result(np.zeros(4, dtype=np.float32))
+
+        models = server.Models.__new__(server.Models)
+        models.qwen = FakeQwen()
+        list(models.speech("Hallo.", "eigene", 1.0))
+        call = FakeQwen.calls[0]
+        self.assertTrue(call["ref_audio"].endswith("eigene.wav"))
+        self.assertEqual(call["ref_text"], "Ein gesprochener Satz.")
+
+    def test_requested_voice_is_used_and_unknown_falls_back_to_sohee(self):
+        with self.client() as client:
+            for voice in ["Eigene", "anton"]:
+                response = client.post("/v1/audio/speech", json={"input": "Hallo", "voice": voice, "response_format": "pcm"})
+                self.assertEqual(response.status_code, 200)
+        self.assertEqual(FakeModels.spoken_voices, ["eigene", "sohee"])
