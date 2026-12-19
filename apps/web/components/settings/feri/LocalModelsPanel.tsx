@@ -115,6 +115,15 @@ export function LocalModelsPanel() {
   const [omlxModel, setOmlxModel] = useState<LocalModel | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const [link, setLink] = useState("");
+  const saveCacheLimit = async (gb: number) => {
+    try {
+      await post("settings", { omlxCacheGb: gb });
+      await system.refetch();
+      toast.success(gb === 0 ? "oMLX-Cache ausgeschaltet." : `oMLX-Cache auf ${gb} GB begrenzt.`);
+    } catch (error) {
+      toast.error((error as Error).message);
+    }
+  };
   const [maxTokensDraft, setMaxTokensDraft] = useState<number | null>(null);
   const [tempDraft, setTempDraft] = useState<number | null>(null);
   const [savingTokens, setSavingTokens] = useState(false);
@@ -411,6 +420,26 @@ export function LocalModelsPanel() {
               className="w-[244px]"
             />
           </div>
+
+          {engine === "omlx" && (
+            <div className="flex items-center justify-between gap-3 px-4 py-4">
+              <div className="min-w-0">
+                <div className="text-sm font-medium text-foreground">oMLX-Cache auf der Festplatte</div>
+                <div className="text-xs text-muted-foreground">
+                  Merkt sich lange Chats, damit Antworten schneller starten. Belegt jetzt{" "}
+                  {(system.data?.omlxCacheUsedGb ?? 0).toLocaleString("de-DE")} GB; alte Einträge fallen automatisch heraus.
+                </div>
+              </div>
+              <SettingsChoiceGroup
+                label="oMLX-Cache"
+                value={String(system.data?.omlxCacheGb ?? 10)}
+                disabled={savingEngine || !system.data}
+                onValueChange={(value) => void saveCacheLimit(Number(value))}
+                options={[0, 10, 20, 30, 40, 50].map((gb) => ({ value: String(gb), label: gb === 0 ? "Aus" : `${gb} GB` }))}
+                className="w-[360px]"
+              />
+            </div>
+          )}
 
           {/* 1. Maximale Antwortlänge (Slider) */}
           <div className="space-y-3 px-4 py-4">

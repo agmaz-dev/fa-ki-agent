@@ -39,6 +39,8 @@ export interface SystemInfo {
   aiMemoryGb: number;
   llamaCpp: boolean;
   engine?: "mlx" | "omlx" | "gguf";
+  omlxCacheGb?: number;
+  omlxCacheUsedGb?: number;
   maxTokens?: number;
   contextLength?: number;
   temperature?: number | null;

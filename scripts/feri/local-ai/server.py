@@ -118,8 +118,43 @@ def clamp_context(value) -> int:
     return 0 if value <= 0 else max(2048, min(MAX_CONTEXT, value))
 
 
+OMLX_CACHE_STEPS = (0, 10, 20, 30, 40, 50)  # GB auf der Festplatte; 0 = aus
+
+
+def omlx_cache_used_gb() -> float:
+    total = 0
+    cache = OMLX_DIR / "cache"
+    if cache.is_dir():
+        for f in cache.rglob("*"):
+            try:
+                if f.is_file():
+                    total += f.stat().st_size
+            except OSError:
+                pass
+    return round(total / 1e9, 1)
+
+
+def omlx_apply_cache_limit() -> None:
+    """Schreibt die gewählte Obergrenze in die oMLX-Einstellungen; ist der Cache größer, wird er geleert.
+    oMLX hält selbst die Grenze ein und wirft die am längsten unbenutzten Blöcke zuerst hinaus."""
+    import shutil
+    limit = load_settings().get("omlxCacheGb", 10)
+    settings = OMLX_DIR / "settings.json"
+    try:
+        data = json.loads(settings.read_text(encoding="utf-8")) if settings.is_file() else {}
+    except Exception:
+        data = {}
+    cache = data.setdefault("cache", {})
+    cache["enabled"] = limit > 0
+    cache["ssd_cache_max_size"] = f"{max(limit, 1)}GB"
+    OMLX_DIR.mkdir(parents=True, exist_ok=True)
+    settings.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    if (OMLX_DIR / "cache").is_dir() and omlx_cache_used_gb() > limit:
+        shutil.rmtree(OMLX_DIR / "cache", ignore_errors=True)
+
+
 def load_settings() -> dict:
-    defaults: dict = {"maxTokens": 8192, "contextLength": 0, "temperature": None}
+    defaults: dict = {"maxTokens": 8192, "contextLength": 0, "temperature": None, "omlxCacheGb": 10}
     try:
         if SETTINGS_FILE.is_file():
             raw = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
@@ -130,6 +165,8 @@ def load_settings() -> dict:
                 cl = int(raw.get("contextLength", defaults["contextLength"]))
                 defaults["maxTokens"] = clamp_max_tokens(mt)
                 defaults["contextLength"] = clamp_context(cl)
+                if raw.get("omlxCacheGb") in OMLX_CACHE_STEPS:
+                    defaults["omlxCacheGb"] = raw["omlxCacheGb"]
                 temp = raw.get("temperature")
                 if temp is not None:
                     defaults["temperature"] = round(max(0.0, min(2.0, float(temp))), 2)
@@ -148,6 +185,12 @@ def save_settings(patch: dict) -> dict:
             with runtime_lock:
                 if "omlx" in runtimes:
                     stop_runtime("omlx")
+    cache_changed = False
+    if "omlxCacheGb" in patch:
+        if patch["omlxCacheGb"] not in OMLX_CACHE_STEPS:
+            raise ValueError("Ungültige Cache-Größe.")
+        cache_changed = patch["omlxCacheGb"] != cur["omlxCacheGb"]
+        cur["omlxCacheGb"] = patch["omlxCacheGb"]
     prev_ctx = cur["contextLength"]
     if "maxTokens" in patch and patch["maxTokens"] is not None:
         cur["maxTokens"] = clamp_max_tokens(patch["maxTokens"])
@@ -165,6 +208,12 @@ def save_settings(patch: dict) -> dict:
             rt = runtimes.get("llama")
             if rt and not active_runtime_requests.get(rt["model"]):
                 stop_runtime("llama")
+    if cache_changed:
+        # oMLX liest die Grenze nur beim Start: anhalten, Grenze schreiben; der nächste Chat startet neu.
+        with runtime_lock:
+            if "omlx" in runtimes:
+                stop_runtime("omlx")
+        omlx_apply_cache_limit()
     return cur
 
 
@@ -797,6 +846,7 @@ def ensure_omlx() -> None:
                 raise RuntimeError(f"Port {OMLX_PORT} ist belegt. Bitte FA KI Agent neu starten.")
             home = omlx_home()
             omlx_take_over_settings()
+            omlx_apply_cache_limit()
             env = {**os.environ, "PYTHONHOME": str(home / "Python/cpython-3.11"), "PYTHONDONTWRITEBYTECODE": "1",
                    "PYTHONPATH": f"{home}:{home / 'Python/framework-mlx-base/lib/python3.11/site-packages'}"}
             cmd = [str(home / "Python/cpython-3.11/bin/python3"), "-m", "omlx.cli", "serve", "--headless",
@@ -2429,7 +2479,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path.startswith("/v1/"):
             return self._proxy("GET")
         if url.path == "/api/system":
-            return self._json(200, system_info() | load_settings())
+            return self._json(200, system_info() | load_settings() | {"omlxCacheUsedGb": omlx_cache_used_gb()})
         if url.path == "/api/settings":
             return self._json(200, load_settings())
         if url.path == "/api/omlx/model-settings":

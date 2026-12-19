@@ -272,3 +272,8 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - Live-Gespräch (`apps/web/lib/feri/speech-text.ts`): kein Satzende mehr nach „19.“, „2.“ usw., wenn Monat, Ordnungs-Nomen, Kleinwort oder Zahl folgt.
 - Tests: Sprachdienst 18, Vitest speech-text 9. Installiert als VERSION `<hash>-fa10`.
 - Eigene Stimme verbessert: Die Aufnahme hallte. Sie wurde einmalig lokal mit Resemble Enhance (MIT, Modell `ResembleAI/resemble-enhance` enhancer_stage2, Denoise + Enhance, nfe 64, lambd 0,9) bereinigt; Feridun wählte diese Fassung. Neue `~/.local/share/overtchat/apple-speech/voices/eigene.wav` (gleicher Ausschnitt und Text). Das Werkzeug wurde danach wieder gelöscht und gehört nicht zur App.
+
+## oMLX-Cache einstellbar (19.12.2026, gebaut und installiert)
+- Ursache der ~31 GB: Beim Einbau von oMLX (18.12.) wurde aus `~/.omlx` der SSD-Cache mit `ssd_cache_max_size = "auto"` (halber freier Platz) übernommen. Er speichert verarbeitete Chat-Blöcke nach Inhalt (nicht pro Chat), daher kein Löschen pro Chat möglich.
+- Neu: Einstellungen → Lokale Modelle (nur Engine oMLX) „oMLX-Cache auf der Festplatte“: Aus / 10 / 20 / 30 / 40 / 50 GB, Standard 10 GB, zeigt die aktuelle Belegung. `local-ai/server.py`: `omlxCacheGb` in settings.json, `omlx_apply_cache_limit()` schreibt `cache.enabled`/`ssd_cache_max_size` in `omlx/settings.json`, stoppt oMLX und leert den Cache, wenn er größer als die Grenze ist; oMLX wirft danach die ältesten Blöcke selbst hinaus.
+- Installiert als VERSION `<hash>-fa11`. Der Cache wird beim nächsten oMLX-Start bzw. bei Wahl im Schalter auf die Grenze gebracht.
