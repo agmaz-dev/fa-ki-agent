@@ -39,7 +39,7 @@ export const services: Translation["services"] = {
       updatedTitle: "Synthèse vocale mise à jour",
       updateErrorTitle: "Impossible de mettre à jour la synthèse vocale",
       providers: {
-        bundled: "Voix intégrée (Phonon)",
+        bundled: "Voix intégrée (Qwen3-TTS)",
         "openai-compatible": "API compatible OpenAI",
         disabled: "Désactivé",
       },

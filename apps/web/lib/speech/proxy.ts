@@ -205,7 +205,7 @@ export async function proxySpeech(
         ),
       },
       body: JSON.stringify({
-        model: capability.model ?? "phonon",
+        model: capability.model ?? "qwen3",
         voice: body?.voice ?? capability.voice ?? "anton",
         input,
         response_format: responseFormat,

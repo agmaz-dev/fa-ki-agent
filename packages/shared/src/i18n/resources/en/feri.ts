@@ -271,7 +271,7 @@ export const feri = {
     title: "Speech",
     sectionDescription: "Read aloud and dictate, right on the Mac.",
     tts: "Speech output",
-    ttsDescription: "Phonon, voice Anton.",
+    ttsDescription: "Qwen3-TTS, voice Sohee.",
     listen: "Play sample",
     sample: "Hello, I am Anton. This is how I sound in chat.",
     stt: "Speech recognition",

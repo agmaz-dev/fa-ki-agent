@@ -3,7 +3,7 @@
 Gleiche Engine und Einstellungen wie voice/entrypoint.py im Docker-Bild, aber:
 - lauscht nur auf 127.0.0.1,
 - spricht mit dem eingebauten Webserver der App,
-- Vorlesen über Anton (phonon) statt Kokoro.
+- Vorlesen über Qwen3-TTS (Stimme Sohee).
 Pfade kommen aus OVERTCHAT_VOICE_HOME (Engine, Modelle) und dem Schlüssel in
 ~/.local/share/overtchat/voice/token.
 """
@@ -42,7 +42,7 @@ def main() -> None:
         "--llm_backend", "chat-completions", "--responses_api_base_url", bridge,
         "--responses_api_api_key", secret, "--model_name", "overtchat",
         "--tts", "openai", "--openai_tts_base_url", bridge,
-        "--openai_tts_model", "phonon", "--openai_tts_voice", "anton",
+        "--openai_tts_model", "qwen3", "--openai_tts_voice", "sohee",
         "--openai_tts_api_key", secret, "--openai_tts_response_format", "pcm",
         "--openai_tts_sample_rate", "24000",
         "--smart_turn_model_path", str(HOME / "models/smart-turn-v3.2-cpu.onnx"),

@@ -82,7 +82,7 @@ function environmentDefault(id: CapabilityId): ServerCapabilityInput {
       bundledInstalled: installed.has("tts"),
       baseUrl: nullable(process.env.TTS_URL),
       apiKey: nullable(process.env.TTS_API_KEY),
-      model: nullable(process.env.TTS_MODEL) ?? "phonon",
+      model: nullable(process.env.TTS_MODEL) ?? "qwen3",
       voice: nullable(process.env.TTS_VOICE) ?? "anton",
     };
   }

@@ -38,7 +38,7 @@ export const services: Translation["services"] = {
       updatedTitle: "Sprachausgabe aktualisiert",
       updateErrorTitle: "Sprachausgabe konnte nicht aktualisiert werden",
       providers: {
-        bundled: "Mitgelieferte Stimme (Phonon)",
+        bundled: "Mitgelieferte Stimme (Qwen3-TTS)",
         "openai-compatible": "OpenAI-kompatible API",
         disabled: "Deaktiviert",
       },

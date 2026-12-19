@@ -26,9 +26,9 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-TTS_MODEL = "phonon"
-TTS_MODELS = {"phonon", "qwen3"}
-TTS_VOICE = "anton"
+TTS_MODEL = "qwen3"
+TTS_MODELS = {"qwen3"}
+TTS_VOICE = "sohee"
 QWEN_TTS_MODEL = "mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit"
 QWEN_TTS_SPEAKER = os.environ.get("OVERTCHAT_QWEN_TTS_SPEAKER", "Sohee")
 QWEN_TTS_INTERVAL = 0.4  # seconds of audio per streamed chunk
@@ -177,28 +177,12 @@ class Models:
         self.pipelines = {}
         self.voices: dict[str, Path] = {}
         self.qwen = None
-        if "tts" in enabled and os.environ.get("OVERTCHAT_TTS_ENGINE", "qwen3") == "qwen3":
-            try:
-                # Qwen3-TTS 0.6B CustomVoice (Apache 2.0) on MLX, streamed chunk by chunk.
-                from mlx_audio.tts.utils import load_model
-                self.qwen = load_model(os.environ.get("OVERTCHAT_QWEN_TTS_MODEL", QWEN_TTS_MODEL))
-                self.tts = "qwen3"
-                self.voices = {TTS_VOICE: Path(QWEN_TTS_MODEL)}
-                list(self.speech("Sprache ist bereit.", TTS_VOICE, 1.0))
-            except Exception:
-                logging.exception("Qwen3-TTS unavailable, falling back to Phonon")
-                self.qwen = None
-        if "tts" in enabled and self.qwen is None:
-            # Phonon (Gradium) via its native ptts program, as in Jan Deutsch: German voice "Anton".
-            self.phonon = Path(os.environ["OVERTCHAT_SPEECH_CACHE"]) / "phonon"
-            self.ptts = self.phonon / "ptts"
-            self.phonon_model = self.phonon / "phonon-40m-multilingual"
-            self.phonon_voice = self.phonon / "anton.safetensors"
-            if not (self.ptts.is_file() and (self.phonon_model / "model.q8.gguf").is_file()
-                    and self.phonon_voice.is_file()):
-                raise RuntimeError(f"Phonon is not installed in {self.phonon}")
-            self.tts = "phonon"
-            self.voices = {TTS_VOICE: self.phonon_voice}
+        if "tts" in enabled:
+            # Qwen3-TTS 0.6B CustomVoice (Apache 2.0) on MLX, streamed chunk by chunk.
+            from mlx_audio.tts.utils import load_model
+            self.qwen = load_model(os.environ.get("OVERTCHAT_QWEN_TTS_MODEL", QWEN_TTS_MODEL))
+            self.tts = "qwen3"
+            self.voices = {TTS_VOICE: Path(QWEN_TTS_MODEL)}
             list(self.speech("Sprache ist bereit.", TTS_VOICE, 1.0))
         self.stt_used = 0.0
         if "stt" in enabled:
@@ -224,31 +208,7 @@ class Models:
     def speech(self, text: str, voice: str, speed: float):
         """Speak sentence by sentence so playback starts before the whole answer is ready."""
         text = expand_abbreviations(text)
-        if self.qwen is not None:
-            yield from self.qwen_speech(text)
-            return
-        import re
-        import wave
-        parts = [p.strip() for p in re.split(r"\n+|(?<=[.!?:;])\s+", text) if p.strip()]
-        threads = str(max(2, min(8, (os.cpu_count() or 4) // 2)))
-        environment = {**os.environ, "HF_HUB_OFFLINE": "1", "NO_COLOR": "1"}
-        environment.pop("HF_TOKEN", None)
-        with tempfile.TemporaryDirectory(prefix="overtchat-phonon-") as directory:
-            for index, part in enumerate(parts):
-                output = Path(directory) / f"{index}.wav"
-                result = subprocess.run(
-                    [str(self.ptts), "--model", str(self.phonon_model), "--lang", "de", "--quant", "q8",
-                     "--voice", str(self.phonon_voice), "--threads", threads,
-                     "-o", str(output), "--", part],
-                    capture_output=True, timeout=125, env=environment, stdin=subprocess.DEVNULL,
-                )
-                if result.returncode or not output.is_file():
-                    message = result.stderr.decode(errors="replace").strip().splitlines()
-                    raise RuntimeError(message[-1] if message else "Phonon failed")
-                with wave.open(str(output), "rb") as audio:
-                    if audio.getframerate() != 24000 or audio.getnchannels() != 1 or audio.getsampwidth() != 2:
-                        raise RuntimeError("Phonon returned an unexpected audio format")
-                    yield audio.readframes(audio.getnframes())
+        yield from self.qwen_speech(text)
 
     def qwen_speech(self, text: str):
         """Qwen3-TTS streaming: yields 24 kHz mono 16-bit PCM as soon as each chunk is decoded."""
@@ -424,7 +384,7 @@ def create_app(config: dict, model_factory=Models) -> FastAPI:
             raise HTTPException(400, "Unsupported model or response format")
         if not body.input.strip():
             raise HTTPException(400, "Empty text")
-        # Every requested voice is spoken by Anton.
+        # Every requested voice is spoken by the configured Qwen speaker.
         body.voice = TTS_VOICE
         worker.reserve()
         stopped = threading.Event()

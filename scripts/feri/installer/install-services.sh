@@ -27,11 +27,6 @@ if [ -d "$R/overtchat-omlx/omlx" ]; then
   printf '%s\n' "$R/overtchat-omlx" > "$D/local-ai/omlx-home"
 fi
 
-# Stimme "Anton" (Phonon), falls mitgeliefert.
-if [ -d "$P/phonon" ] && [ ! -f "$D/apple-speech/phonon/anton.safetensors" ]; then
-  ditto "$P/phonon" "$D/apple-speech/phonon"
-fi
-
 # Eine Startdatei gehört der App, wenn sie deren Python benutzt oder ihr Python fehlt.
 # Startdateien einer älteren, funktionierenden Handinstallation bleiben unverändert.
 replaceable() {
@@ -88,7 +83,7 @@ done
 if [ "$speech_ok" = 0 ] && [ -f "$R/overtchat-speech/server.py" ]; then
   S="$D/apple-speech/feri"
   mkdir -p "$S"
-  if [ -f "$D/apple-speech/phonon/anton.safetensors" ]; then capabilities='["tts", "stt"]'; else capabilities='["stt"]'; fi
+  capabilities='["tts", "stt"]'
   if [ ! -f "$S/service.json" ] || ! grep -q "$capabilities" "$S/service.json"; then
     token=$(openssl rand -hex 32)
     (umask 077 && printf '{"port": 5093, "capabilities": %s, "token": "%s", "revision": "feri", "cache_directory": "%s"}\n' \

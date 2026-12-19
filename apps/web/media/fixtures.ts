@@ -54,7 +54,7 @@ const conversations: { id: string; title: string; kind?: "voice"; project?: stri
       { id: "search-user", role: "user", parts: [{ type: "text", text: "Find the projects behind local search, text-to-speech, and dictation. Link me to the originals." }] },
       { id: "search-assistant", role: "assistant", parts: [
         { type: "tool-web_search", toolCallId: "search-demo", state: "output-available", input: { query: "SearXNG Parakeet official projects", limit: 3 }, output: searchOutput },
-        { type: "text", text: "Three building blocks for your setup:\n\n- **SearXNG** gathers results from multiple search engines through a service you can host yourself. [1](https://docs.searxng.org/)\n- **Phonon** turns written answers into speech with a compact, open-weight model. [2](https://huggingface.co/hexgrad/Phonon-82M)\n- **Parakeet** transcribes your microphone input for dictation and voice conversations. [3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)\n\nOvertChat’s setup wizard can install and connect all three." },
+        { type: "text", text: "Three building blocks for your setup:\n\n- **SearXNG** gathers results from multiple search engines through a service you can host yourself. [1](https://docs.searxng.org/)\n- **Qwen3-TTS** turns written answers into speech with a compact, open-weight model. [2](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit)\n- **Parakeet** transcribes your microphone input for dictation and voice conversations. [3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)\n\nOvertChat’s setup wizard can install and connect all three." },
       ] },
     ],
   },

@@ -36,7 +36,7 @@ export const services = {
       updatedTitle: "Text-to-speech updated",
       updateErrorTitle: "Could not update text-to-speech",
       providers: {
-        bundled: "Bundled voice (Phonon)",
+        bundled: "Bundled voice (Qwen3-TTS)",
         "openai-compatible": "OpenAI-compatible API",
         disabled: "Disabled",
       },

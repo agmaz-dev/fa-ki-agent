@@ -134,7 +134,7 @@ describe("speech connection test", () => {
         await testRequest("tts", {
           ...draft,
           provider: "bundled",
-          model: "phonon",
+          model: "qwen3",
           voice: "anton",
         })
       ).status,

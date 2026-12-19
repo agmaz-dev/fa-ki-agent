@@ -278,7 +278,7 @@ export const feri: Translation["feri"] = {
     title: "Sprache",
     sectionDescription: "Vorlesen und Diktieren, direkt auf dem Mac.",
     tts: "Sprachausgabe",
-    ttsDescription: "Phonon, Stimme Anton.",
+    ttsDescription: "Qwen3-TTS, Stimme Sohee.",
     listen: "Probe hören",
     sample: "Hallo, ich bin Anton. So klinge ich im Chat.",
     stt: "Spracherkennung",

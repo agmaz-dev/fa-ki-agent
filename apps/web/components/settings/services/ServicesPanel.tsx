@@ -249,7 +249,7 @@ function CapabilitySection({
                 return {
                   ...current,
                   provider,
-                  model: "phonon",
+                  model: "qwen3",
                   voice: "anton",
                 };
               }

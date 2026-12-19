@@ -91,9 +91,6 @@ chmod 755 "$services/install.sh"
 cp scripts/feri/local-ai/server.py "$services/local-ai-server.py"
 cp scripts/feri/mac-tools/server.py "$services/mac-tools-server.py"
 git rev-parse --short HEAD > "$services/VERSION" 2>/dev/null || date +%Y%m%d%H%M > "$services/VERSION"
-if [[ -n ${OVERTCHAT_PHONON_DIR:-} ]]; then
-  ditto "$OVERTCHAT_PHONON_DIR" "$services/phonon"
-fi
 env -i HOME="$HOME" "$services/python/bin/python3.12" -c "import mlx.core, mlx_lm, mlx_vlm, huggingface_hub, fastapi, uvicorn, mcp, playwright"
 
 # Eingebaute oMLX-Engine (Apache 2.0): Python, omlx und omlx_web unverändert übernehmen.

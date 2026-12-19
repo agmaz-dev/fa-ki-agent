@@ -53,7 +53,7 @@ test("voice toggles within ordinary and legacy voice chats", async ({
         capabilities: {
           search: { provider: "disabled" },
           stt: { provider: "parakeet" },
-          tts: { provider: "phonon" },
+          tts: { provider: "qwen3" },
           voice: { available: true, installed: true, unavailableReason: null },
         },
       }),

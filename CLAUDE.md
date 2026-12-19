@@ -208,3 +208,11 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - Installiert als `/Applications/FA KI Agent.app`, VERSION `<hash>-fa1`. `local-ai/omlx-home` zeigt auf den neuen Pfad. Sicherung: `~/Applications-Sicherung/OvertChat Feri.vor-umbenennung.app`.
 - Tests: Web 2.633, Mobile 494, Shared 67, Desktop 38, Python local-ai/mac-tools grün, Typprüfung 8/8.
 - Offen: Der lokale Projektordner heißt noch `Overchat Feri`.
+
+## Phonon/Anton komplett entfernt (19.12.2026, gebaut und installiert)
+- Sprachdienst kennt nur noch Qwen3-TTS (`TTS_MODEL = "qwen3"`, Stimme `sohee`), kein Rückfall mehr. Lädt Qwen nicht, startet Vorlesen nicht (Fehler im `speech.log`).
+- Entfernt: Phonon-Zweig in `speech/apple/server.py`, Phonon-Kopie und -Erkennung im Installer (Fähigkeiten jetzt immer `["tts", "stt"]`), `OVERTCHAT_PHONON_DIR` im Bauskript, alle Texte/Tests/Standardwerte `phonon`/`anton` → `qwen3`/`sohee`.
+- Auf dem Mac gelöscht: `~/.local/share/overtchat/apple-speech/phonon` (ptts, Modell, anton.safetensors) sowie `server.vor-qwen3-tts.py`, `pakete.vor-qwen3-tts.txt`. Datenbank: `server_capabilities` tts auf `qwen3`/`sohee` (Sicherung im Arbeitsordner der Sitzung).
+- „phonon“ steht nur noch in den fremden Bibliotheken `mlx_audio`/`transformers` (Modellliste), das gehört zu Qwen3-TTS.
+- Regel: Beim Ersetzen das Alte sofort restlos entfernen.
+- Installiert als VERSION `<hash>-fa2`.
