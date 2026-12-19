@@ -67,7 +67,7 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 ## Umbau nach Vorschau (08.12.2026, Branch feri-vorschau-umbau)
 - Vorgabe: docs/vorschau/Vorschau-Entscheidungen.md (1:1 umgesetzt).
 - Neue Einstellungsseiten (nur Admin): Lokale Modelle, Feintuning, Fernzugriff. Code in apps/web/components/settings/feri/, Hilfen in apps/web/lib/feri/, APIs unter apps/web/app/api/feri/ (local-ai-Proxy, training-chats, openrouter/{key,add,credits}, connectors, telegram, usage).
-- Lokaler KI-Dienst: scripts/feri/local-ai/server.py, läuft als LaunchAgent de.agmaz.overtchatferi.localai auf 127.0.0.1:5095 (Token in ~/.local/share/overtchat/local-ai/token). Docker erreicht ihn über host.docker.internal:5095; Token per FERI_LOCAL_AI_TOKEN oder /app/data/feri-settings.json {"localAi":{"token":…}}. GGUF braucht `brew install llama.cpp`.
+- Lokaler KI-Dienst: scripts/feri/local-ai/server.py, läuft als LaunchAgent de.agmaz.overtchatferi.localai auf 127.0.0.1:5095 (Token in ~/.local/share/overtchat/local-ai/token). Docker erreicht ihn über host.docker.internal:5095; Token per FERI_LOCAL_AI_TOKEN oder /app/data/feri-settings.json {"localAi":{"token":…}}. GGUF läuft über das eingebaute llama.cpp (siehe unten).
 - Fernzugriff: Desktop schaltet den LaunchAgent com.cloudflare.cloudflared (apps/desktop/src/main/tunnel.ts), beim App-Start aus.
 - Chat: Modellwahl im Kopf, Denken-Knopf (Aus/Niedrig/Mittel/Hoch) im Eingabefeld, Nutzungsdetails mit OpenRouter-Guthaben. Seite „Nutzung“ ersetzt die Rangliste. Agenten-Startseite = Team (Leiter/Helfer).
 - Werkzeuge: Konnektoren GitHub/Cloudflare/Hugging Face (als MCP-Server) und Telegram.
@@ -225,3 +225,8 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - Auf dem Mac gelöscht: Docker-Reste in `~/.local/share/overtchat` (compose.yml, searxng, preview), `server.py.kokoro-original`, alte `server.py.vor-*`-Kopien, alte Bauordner.
 - Tests: Web 2.576, Mobile 461, Shared 67, Desktop 38, Typprüfung 7/7. Installiert als VERSION `<hash>-fa3`.
 - Offen: Host-Connector/Upstream-Agentensystem (`apps/connector`), Server-Update- und Handy-Kopplungs-Texte; GGUF mit llama.cpp fest einbauen.
+
+## GGUF fest eingebaut (19.12.2026, lokal, Bau folgt)
+- llama.cpp **b13492** (offizielles Release ggml-org, MIT, sha256 `e62d9049…78b2e`) liegt in der App unter `Contents/Resources/overtchat-llama` (nur `llama-server` + Bibliotheken, ~34 MB). Kein `brew install llama.cpp` mehr nötig, auch nicht bei Freunden.
+- Bauskript lädt genau diese Version und prüft die Prüfsumme. `install.sh` schreibt den Pfad nach `~/.local/share/overtchat/local-ai/llama-home`; `llama_server_path()` in `server.py` nimmt diesen, sonst einen `llama-server` im PATH.
+- Geprüft mit `Qwen3-0.6B-Q4_0.gguf`: direkt ~280 Token/s (Metal) und über den lokalen KI-Dienst. Testmodell danach gelöscht. Python-Tests local-ai grün.

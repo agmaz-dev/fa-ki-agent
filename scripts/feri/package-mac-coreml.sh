@@ -108,6 +108,22 @@ printf 'oMLX inference engine (omlx, omlx_web) with bundled CPython 3.11 and MLX
 env -i HOME="$HOME" PYTHONHOME="$omlx/Python/cpython-3.11" PYTHONPATH="$omlx:$omlx/Python/framework-mlx-base/lib/python3.11/site-packages" \
   "$omlx/Python/cpython-3.11/bin/python3" -c "import omlx.cli, mlx.core"
 
+# llama.cpp für GGUF-Modelle: offizielles Release, Prüfsumme fest, nur llama-server + Bibliotheken.
+llama_version=b13492
+llama_sha256=e62d9049b071db63939ec24db75417f8165da8f932fcc8b97d5eeeb88ca78b2e
+llama_download="$build_dir/llama-$llama_version"
+rm -rf "$llama_download" && mkdir -p "$llama_download"
+curl -fsSL -o "$llama_download/llama.tar.gz" \
+  "https://github.com/ggml-org/llama.cpp/releases/download/$llama_version/llama-$llama_version-bin-macos-arm64.tar.gz"
+echo "$llama_sha256  $llama_download/llama.tar.gz" | shasum -a 256 -c -
+tar -xzf "$llama_download/llama.tar.gz" -C "$llama_download"
+llama="$resources/overtchat-llama"
+mkdir -p "$llama"
+cp -P "$llama_download/llama-$llama_version/llama-server" "$llama_download/llama-$llama_version/LICENSE" \
+  "$llama_download/llama-$llama_version/"*.dylib "$llama/"
+printf 'llama.cpp %s (ggml-org/llama.cpp), MIT License. Only llama-server and its libraries.\n' "$llama_version" > "$llama/NOTICE.txt"
+"$llama/llama-server" --version
+
 codesign --force -s "$sign_identity" "$speech/parakeet/OvertChatParakeet"
 codesign --force --deep -s "$sign_identity" "$app"
 codesign --verify --deep --strict "$app"

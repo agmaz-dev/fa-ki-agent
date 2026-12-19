@@ -35,7 +35,7 @@ export const feri: Translation["feri"] = {
     format: "Format",
     formatDescription:
       "MLX läuft nur auf Apple-Chips und ist dort schneller. GGUF läuft überall, auch unter Windows. Empfohlen: MLX.",
-    ggufMissing: "Für GGUF fehlt llama.cpp auf diesem Mac. MLX funktioniert sofort.",
+    ggufMissing: "Für GGUF fehlt llama.cpp in der App. Bitte FA KI Agent neu installieren.",
     recommendedTitle: "Empfohlen für diesen Rechner",
     recommendedDescription: "Modelle, die in den verfügbaren Speicher passen, stehen zuerst.",
     loadedTitle: "Geladen",

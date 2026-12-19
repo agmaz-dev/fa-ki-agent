@@ -22,6 +22,11 @@ done
 # Dienstprogramme aus der App aktualisieren.
 cp "$P/local-ai-server.py" "$D/local-ai/server.py" || exit 1
 cp "$P/mac-tools-server.py" "$D/mac-tools/server.py" || exit 1
+# Eingebautes llama.cpp (GGUF): Pfad in der installierten App merken.
+if [ -x "$R/overtchat-llama/llama-server" ]; then
+  printf '%s\n' "$R/overtchat-llama" > "$D/local-ai/llama-home"
+fi
+
 # Eingebaute oMLX-Engine: Pfad in der installierten App merken (wird nicht kopiert).
 if [ -d "$R/overtchat-omlx/omlx" ]; then
   printf '%s\n' "$R/overtchat-omlx" > "$D/local-ai/omlx-home"

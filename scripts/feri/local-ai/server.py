@@ -53,6 +53,7 @@ OMLX_PORT = 5099
 OMLX_DIR = STATE_DIR.parent / "omlx"
 OMLX_KEY_FILE = OMLX_DIR / "api-key"
 OMLX_HOME_FILE = STATE_DIR / "omlx-home"
+LLAMA_HOME_FILE = STATE_DIR / "llama-home"
 OMLX_DEFAULT_HOME = Path("/Applications/FA KI Agent.app/Contents/Resources/overtchat-omlx")
 MLX_PORT = 5096
 LLAMA_PORT = 5097
@@ -98,7 +99,7 @@ def system_info() -> dict:
         "device": f"{name} · {chip}" if chip else name,
         "memoryGb": gb,
         "aiMemoryGb": round(gb * 0.75),
-        "llamaCpp": bool(shutil.which("llama-server")),
+        "llamaCpp": bool(llama_server_path()),
     }
     return _system_cache
 
@@ -678,6 +679,17 @@ def is_vision_model(model: str) -> bool:
     return "vision_config" in config
 
 
+def llama_server_path() -> str | None:
+    """The llama-server bundled with the app (path in llama-home), else one on PATH."""
+    try:
+        bundled = Path(LLAMA_HOME_FILE.read_text().strip()) / "llama-server"
+        if os.access(bundled, os.X_OK):
+            return str(bundled)
+    except OSError:
+        pass
+    return shutil.which("llama-server")
+
+
 def named_llama_server(executable: str) -> str:
     """Keep the Homebrew runtime layout and give its process an OvertChat name."""
     source = Path(executable).resolve()
@@ -955,9 +967,9 @@ def ensure_runtime(model: str) -> tuple[int, str]:
                 raise RuntimeError("Das vorherige Modell antwortet noch. Bitte versuche es danach erneut.")
             stop_runtime(kind)
         if kind == "llama":
-            exe = shutil.which("llama-server")
+            exe = llama_server_path()
             if not exe:
-                raise RuntimeError("Für GGUF-Modelle fehlt llama.cpp (brew install llama.cpp).")
+                raise RuntimeError("Für GGUF-Modelle fehlt llama.cpp in der App. Bitte FA KI Agent neu installieren.")
             ram_gb = system_info().get("memoryGb", 16)
             ctx = str(effective_context(model))
             if ram_gb <= 24:
