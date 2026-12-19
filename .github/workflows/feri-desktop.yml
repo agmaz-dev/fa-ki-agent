@@ -46,6 +46,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck -w apps/desktop --
       - run: npm run test -w apps/desktop --
+      - run: npm run test -w packages/shared --
       - run: npm run test -w apps/web -- lib/speech lib/db lib/auth lib/feri app/api/server-capabilities
       - name: Sprachdienst testen
         run: |
