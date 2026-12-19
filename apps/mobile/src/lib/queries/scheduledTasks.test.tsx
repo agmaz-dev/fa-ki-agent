@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { parseHTML } from "linkedom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { ScheduledTaskActivityRun } from "@overtchat/shared";
+import type { ScheduledTaskActivityRun } from "@fa-ki-agent/shared";
 import {
   useReadScheduledResults,
   useScheduledRunRefresh,

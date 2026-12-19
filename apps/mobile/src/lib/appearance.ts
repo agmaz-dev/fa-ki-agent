@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import * as SecureStore from "expo-secure-store";
 
-const KEY = "overtchat.themePref";
+const KEY = "fa-ki-agent.themePref";
 
 export type ThemePref = "system" | "light" | "dark";
 

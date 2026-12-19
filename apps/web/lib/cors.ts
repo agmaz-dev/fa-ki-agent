@@ -6,7 +6,7 @@ const extraOrigins = new Set(
 );
 
 /**
- * Returns the request origin when it belongs to an OvertChat client served
+ * Returns the request origin when it belongs to an FA KI Agent client served
  * from elsewhere: the desktop app (`overtchat://app`), the Expo client, or an
  * operator-configured origin. Same-origin browser requests need no CORS.
  */
@@ -22,12 +22,12 @@ export function corsHeaders(origin: string): Headers {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Credentials": "true",
     "Access-Control-Allow-Headers":
-      "Content-Type, Authorization, Cookie, X-OvertChat-Client, X-OvertChat-Voice-Ticket, X-OvertChat-Two-Factor",
+      "Content-Type, Authorization, Cookie, X-FA-KI-Agent-Client, X-FA-KI-Agent-Voice-Ticket, X-FA-KI-Agent-Two-Factor",
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     // Response headers clients read: the bearer session token on sign-in and
     // stream identity on chat generations.
     "Access-Control-Expose-Headers":
-      "set-auth-token, X-OvertChat-Stream-Id, X-OvertChat-Generation",
+      "set-auth-token, X-FA-KI-Agent-Stream-Id, X-FA-KI-Agent-Generation",
     "Access-Control-Max-Age": "600",
     Vary: "Origin",
   });

@@ -4,7 +4,7 @@ export const data = {
   import: {
     title: "Import",
     description:
-      "Supports ChatGPT, Claude.ai, OpenWebUI, and OvertChat exports.",
+      "Supports ChatGPT, Claude.ai, OpenWebUI, and FA KI Agent exports.",
     fileTitle: "Import file",
     fileDescription:
       "Choose a downloaded JSON or ZIP file. Imports preserve visible chat text and reasoning, but not attachments, images, or branches.",
@@ -23,7 +23,7 @@ export const data = {
   },
   export: {
     title: "Export",
-    description: "Download every chat as a single OvertChat JSON file.",
+    description: "Download every chat as a single FA KI Agent JSON file.",
     fileTitle: "Export file",
     fileDescription: "Use this file for backup or a lossless re-import.",
     download: "Download export",
@@ -39,14 +39,14 @@ export const data = {
   mobile: {
     export: {
       description:
-        "Save your chats as an OvertChat JSON file for backup or re-import.",
+        "Save your chats as an FA KI Agent JSON file for backup or re-import.",
       action: "Export chats",
       failedWithStatus: "Couldn’t export chats ({{status}}).",
       saved: "Export saved to the selected folder.",
     },
     import: {
       description:
-        "ChatGPT, Claude.ai, OpenWebUI, and OvertChat JSON or ZIP exports, up to 50 MB. Visible text and reasoning are preserved; attachments, images, and branches are not imported.",
+        "ChatGPT, Claude.ai, OpenWebUI, and FA KI Agent JSON or ZIP exports, up to 50 MB. Visible text and reasoning are preserved; attachments, images, and branches are not imported.",
       chooseFile: "Choose import file",
       tooLarge: "Import files must be 50 MB or smaller.",
       confirmTitle: "Import chats?",

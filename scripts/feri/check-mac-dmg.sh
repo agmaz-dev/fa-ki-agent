@@ -18,7 +18,7 @@ app="$HOME/Applications/FA KI Agent.app"
 ditto "$mount/FA KI Agent.app" "$app"
 hdiutil detach "$mount"
 resources="$app/Contents/Resources"
-services="$resources/overtchat-services"
+services="$resources/fa-ki-agent-services"
 python="$services/python/bin/python3.12"
 export PYTHONDONTWRITEBYTECODE=1
 codesign --verify --deep --strict "$app"
@@ -37,9 +37,9 @@ import sys
 from playwright.sync_api import sync_playwright
 
 resources = Path(sys.argv[1])
-payload = resources / "overtchat-services"
+payload = resources / "fa-ki-agent-services"
 home = Path.home()
-data = home / ".local/share/overtchat"
+data = home / ".local/share/fa-ki-agent"
 config = data / "apple-speech/feri/service.json"
 secrets = [data / "local-ai/token", data / "mac-tools/token", config]
 before = [p.read_bytes() for p in secrets]
@@ -48,8 +48,8 @@ subprocess.run([payload / "install.sh", payload], check=True)
 assert [p.read_bytes() for p in secrets] == before
 assert json.loads(config.read_text())["cache_directory"] == str(data / "apple-speech")
 
-for name in ("de.agmaz.overtchatferi.localai", "de.agmaz.overtchatferi.mactools",
-             "com.overtchat.speech.fe71"):
+for name in ("de.agmaz.fakiagent.localai", "de.agmaz.fakiagent.mactools",
+             "com.fa-ki-agent.speech.fe71"):
     agent = plistlib.loads((home / "Library/LaunchAgents" / f"{name}.plist").read_bytes())
     executable, script, *_ = agent["ProgramArguments"]
     assert Path(executable) == Path(sys.executable)
@@ -66,7 +66,7 @@ with sync_playwright() as playwright:
         browser.close()
 PYTHON
 "$python" -c 'import av, imageio_ffmpeg; from mlx_audio.tts.utils import load_model; print("Sprachabhängigkeiten verfügbar")'
-"$resources/overtchat-llama/llama-server" --version
+"$resources/fa-ki-agent-llama/llama-server" --version
 
 gguf="$HOME/KI-Modelle/Modelle/CI-Qwen3/Qwen3-0.6B-Q4_0.gguf"
 mkdir -p "$(dirname "$gguf")"
@@ -74,3 +74,5 @@ curl -fsSL --retry 3 -o "$gguf" \
   "https://huggingface.co/ggml-org/Qwen3-0.6B-GGUF/resolve/a41486f/Qwen3-0.6B-Q4_0.gguf"
 echo "da2572f16c06133561ce56accaa822216f2391ef4d37fba427801cd6736417d4  $gguf" | shasum -a 256 -c -
 "$python" "$(dirname "$0")/check-mac-services.py" "$resources"
+
+"$python" "$(dirname "$0")/check-mac-app.py" "$app" "$gguf"

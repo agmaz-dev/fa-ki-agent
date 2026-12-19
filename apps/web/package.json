@@ -1,5 +1,5 @@
 {
-  "name": "@overtchat/web",
+  "name": "@fa-ki-agent/web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -45,8 +45,8 @@
     "@openuidev/react-headless": "0.18.1",
     "@openuidev/react-lang": "1.0.1",
     "@openuidev/react-ui": "0.18.1",
-    "@overtchat/agent-bridge": "*",
-    "@overtchat/shared": "*",
+    "@fa-ki-agent/agent-bridge": "*",
+    "@fa-ki-agent/shared": "*",
     "@streamdown/cjk": "^1.0.3",
     "@streamdown/code": "^1.1.1",
     "@streamdown/math": "^1.0.2",

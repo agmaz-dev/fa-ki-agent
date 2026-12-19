@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { UIMessage } from "ai";
-import { canContinueMessage, groupMessageParts, joinContinuationTextParts } from "@overtchat/shared";
+import { canContinueMessage, groupMessageParts, joinContinuationTextParts } from "@fa-ki-agent/shared";
 import { convertToModelMessages } from "ai";
 
 describe("assistant continuation", () => {

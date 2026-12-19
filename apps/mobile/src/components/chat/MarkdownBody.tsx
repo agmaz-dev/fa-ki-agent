@@ -6,7 +6,7 @@ import {
   type MarkdownRenderers,
   type MarkdownStyle,
 } from "react-native-enriched-markdown";
-import { codeFileLinkName, type CodeExecutionFile } from "@overtchat/shared";
+import { codeFileLinkName, type CodeExecutionFile } from "@fa-ki-agent/shared";
 import { useTheme } from "@/lib/theme";
 import {
   applyCitationsToMarkdown,

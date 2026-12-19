@@ -2,7 +2,7 @@ import { act, useLayoutEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { useDictation, type Dictation } from "./useDictation";
 import { dictationErrorMessage } from "./chat/message";
 

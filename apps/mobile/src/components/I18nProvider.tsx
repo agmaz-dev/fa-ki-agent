@@ -5,7 +5,7 @@ import {
   i18n,
   resolveFormatLocale,
   type SupportedLocale,
-} from "@overtchat/shared/i18n";
+} from "@fa-ki-agent/shared/i18n";
 import { applyLanguage, useLanguagePref } from "@/lib/languagePref";
 
 /**

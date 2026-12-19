@@ -1,7 +1,7 @@
 import {
   SCHEDULED_TASK_ACTIVE_LIMIT,
   type ScheduledTaskListResponse,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { auth } from "@/lib/auth/server";
 import { createScheduledTask, listScheduledTasks } from "@/lib/db/scheduledTasks";
 import { readTaskBody, taskErrorResponse } from "@/lib/scheduled-tasks/http";

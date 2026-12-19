@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import type { PanelFile } from "@overtchat/shared";
+import type { PanelFile } from "@fa-ki-agent/shared";
 
 export interface FilePanelControls {
   /** File the panel shows, if it is open. */

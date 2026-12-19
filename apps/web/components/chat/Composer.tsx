@@ -16,8 +16,8 @@ import type {
   ImageGenerationOptions,
   ChatReasoningLevel,
   ModelReasoningControls,
-} from "@overtchat/shared";
-import { formatQuotedMessage } from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
+import { formatQuotedMessage } from "@fa-ki-agent/shared";
 import {
   AlertCircle,
   ArrowUp,

@@ -10,8 +10,8 @@ import {
   replacedGmailEmailIds,
   subscribeGmailEmailResults,
   type GmailToolPart,
-} from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+} from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { z } from "zod";
 import { INTEGRATIONS } from "@/lib/integrations/schema";
 import { createIntegrationTestDatabase } from "@/lib/integrations/test-database";

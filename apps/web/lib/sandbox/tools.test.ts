@@ -50,7 +50,7 @@ vi.mock("@/lib/db/uploads", () => ({
 }));
 vi.mock("./client", () => ({ runInSandbox: mocks.run }));
 
-import type { CodeExecutionOutput } from "@overtchat/shared";
+import type { CodeExecutionOutput } from "@fa-ki-agent/shared";
 import { createUpload } from "@/lib/db/uploads";
 import type { ChatFile } from "@/lib/chat/chat-files";
 import type { SandboxInfo } from "./client";

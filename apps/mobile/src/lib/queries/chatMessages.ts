@@ -1,8 +1,8 @@
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 import type { UIMessage } from "ai";
-import type { ChatKind } from "@overtchat/shared";
+import type { ChatKind } from "@fa-ki-agent/shared";
 import { authFetch, getApiBase } from "@/lib/api";
 import { queryKeys } from "@/lib/queries/keys";
 

@@ -6,7 +6,7 @@ import {
   type SignInMethods,
   type SignInRequest,
   type TwoFactorStatus,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { useCallback } from "react";
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";

@@ -1,4 +1,4 @@
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { authFetch, getApiBase, uploadFile } from "@/lib/api";
 import type { AttachmentCategory } from "@/lib/chat/attachments";

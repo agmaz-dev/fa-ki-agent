@@ -1,5 +1,5 @@
 import "server-only";
-import type { ImageCapability } from "@overtchat/shared";
+import type { ImageCapability } from "@fa-ki-agent/shared";
 import { getImageModelConfig } from "@/lib/db/modelConfigs";
 import { customImageOptions } from "@/lib/model-config/image-options";
 

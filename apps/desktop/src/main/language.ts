@@ -4,7 +4,7 @@ import {
   resolveSupportedLocale,
   setLocale,
   type SupportedLocale,
-} from "@overtchat/shared/i18n";
+} from "@fa-ki-agent/shared/i18n";
 import { getLanguage, setLanguage } from "./settings";
 
 function isSupported(value: unknown): value is SupportedLocale {

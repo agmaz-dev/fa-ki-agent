@@ -3,13 +3,13 @@ import { parseHTML } from "linkedom";
 import { Streamdown, defaultRemarkPlugins } from "streamdown";
 import { describe, expect, it } from "vitest";
 import { I18nextProvider } from "react-i18next";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import {
   codeExecutionFileIndex,
   codeFileLinkName,
   type CodeExecutionFile,
   type CodeExecutionPart,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { CodeFileLink, CodeFilesProvider } from "@/components/chat/CodeExecutionFiles";
 import { CODE_FILE_ALLOWED_TAGS, CODE_FILE_TAG, codeFileLinks } from "./code-file-links";
 

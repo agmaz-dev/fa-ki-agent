@@ -1,6 +1,6 @@
 import type { UIMessage } from "ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DocumentOutput } from "@overtchat/shared";
+import type { DocumentOutput } from "@fa-ki-agent/shared";
 
 const mocks = vi.hoisted(() => ({
   uploads: new Map<string, { extractedText: string | null; truncated: boolean }>(),

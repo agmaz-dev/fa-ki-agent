@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { apiError, getErrorMessage } from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+import { apiError, getErrorMessage } from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 
 describe("public error messages", () => {
   it("displays messages explicitly normalized at the API boundary", () => {

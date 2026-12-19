@@ -1,5 +1,5 @@
 import "server-only";
-import type { CodeExecutionCapability } from "@overtchat/shared";
+import type { CodeExecutionCapability } from "@fa-ki-agent/shared";
 
 /** What the sandbox reports about itself at /healthz. */
 export interface SandboxInfo {

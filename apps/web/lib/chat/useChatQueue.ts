@@ -11,7 +11,7 @@ import {
   getChatQueueStore,
   type ChatGenerationCoordinator,
   type QueuedChatMessage,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { getApiOrigin } from "@/lib/api-url";
 
 export function useChatQueue({

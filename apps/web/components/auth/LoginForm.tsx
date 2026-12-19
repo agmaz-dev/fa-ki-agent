@@ -6,7 +6,7 @@ import {
   signInCancelled,
   ssoErrorMessage,
   type SignInMethods,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -271,8 +271,8 @@ export function LoginForm({
                 <Trans
                   i18nKey="auth.login.recoveryCli"
                   values={{
-                    resetPassword: "overtchat reset-password",
-                    resetTwoFactor: "overtchat reset-two-factor",
+                    resetPassword: "fa-ki-agent reset-password",
+                    resetTwoFactor: "fa-ki-agent reset-two-factor",
                   }}
                   components={{
                     resetPassword: <code />,

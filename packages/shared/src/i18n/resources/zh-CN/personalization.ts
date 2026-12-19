@@ -2,7 +2,7 @@ import type { Translation } from "../../catalog";
 
 export const personalization: Translation["personalization"] = {
   title: "个性化",
-  description: "向 OvertChat 介绍你自己，并管理它在对话之间记住的内容。",
+  description: "向 FA KI Agent 介绍你自己，并管理它在对话之间记住的内容。",
   loading: "正在加载个性化设置…",
   loadError: "无法加载个性化设置。",
   profile: {
@@ -14,7 +14,7 @@ export const personalization: Translation["personalization"] = {
     },
     preferredName: {
       title: "常用称呼",
-      description: "希望 OvertChat 怎么称呼你？",
+      description: "希望 FA KI Agent 怎么称呼你？",
     },
     occupation: {
       title: "职业",
@@ -36,14 +36,14 @@ export const personalization: Translation["personalization"] = {
     add: "添加记忆",
     searchPlaceholder: "搜索记忆",
     emptyTitle: "还没有保存的记忆",
-    emptyDescription: "可以让 OvertChat 记住某些信息，或者手动添加。",
+    emptyDescription: "可以让 FA KI Agent 记住某些信息，或者手动添加。",
     noMatches: "没有与 <query>{{query}}</query> 匹配的记忆。",
     updated: "更新于 {{date}}",
     editAriaLabel: "编辑 {{key}}",
     editTitle: "编辑记忆",
     dialog: {
       description: "开启个性化后，已保存的记忆会包含在后续对话中。",
-      valueLabel: "希望 OvertChat 记住什么？",
+      valueLabel: "希望 FA KI Agent 记住什么？",
       valueAriaLabel: "记忆内容",
       valuePlaceholder: "偏好简洁的回答。",
       keyLabel: "标签",
@@ -58,7 +58,7 @@ export const personalization: Translation["personalization"] = {
       ariaLabel: "删除 {{key}}",
       buttonTitle: "删除记忆",
       title: "删除这条记忆？",
-      description: "OvertChat 将不再在后续对话中包含这条记忆。",
+      description: "FA KI Agent 将不再在后续对话中包含这条记忆。",
       deletedToast: "记忆已删除",
       error: "删除记忆失败。",
     },

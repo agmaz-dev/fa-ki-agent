@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
     "/*": ["./data/**/*"],
   },
-  transpilePackages: ["@overtchat/shared"],
+  transpilePackages: ["@fa-ki-agent/shared"],
   // Hosts allowed to load `next dev` assets cross-origin. Only used in dev
   // (Next.js ignores this at build time). Phone-on-LAN testing needs the
   // host's LAN IP listed here.

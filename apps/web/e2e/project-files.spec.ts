@@ -117,7 +117,7 @@ test.beforeEach(async ({ page }) => {
   chatRequests.length = 0;
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Project Admin");
-  await page.locator("#email").fill("project-files@overtchat-test.local");
+  await page.locator("#email").fill("project-files@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");

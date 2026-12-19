@@ -1,1 +1,1 @@
-export * from "@overtchat/shared/provider-catalog";
+export * from "@fa-ki-agent/shared/provider-catalog";

@@ -4,7 +4,7 @@ import {
   isCodeExecutionPart,
   isGeneratedImage,
   isImageToolPart,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 const UPLOAD_URL = /^\/api\/uploads\/([a-zA-Z0-9_-]+)$/;
 const MAX_NAME_LENGTH = 180;

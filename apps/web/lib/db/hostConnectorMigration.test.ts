@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 const databasePath = path.join(
   os.tmpdir(),
-  `overtchat-connector-migration-${process.pid}-${Date.now()}.db`,
+  `fa-ki-agent-connector-migration-${process.pid}-${Date.now()}.db`,
 );
 
 afterAll(() => {
@@ -193,7 +193,7 @@ describe("many connectors migration", () => {
   it("lets an administrator own several connectors and names their machines", () => {
     const file = path.join(
       os.tmpdir(),
-      `overtchat-many-connectors-${process.pid}-${Date.now()}.db`,
+      `fa-ki-agent-many-connectors-${process.pid}-${Date.now()}.db`,
     );
     const database = new Database(file);
     try {

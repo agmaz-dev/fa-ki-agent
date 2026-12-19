@@ -32,5 +32,5 @@ test("regular entry opens setup with manual code instructions", async ({ page })
   await page.goto("/");
   await expect(page).toHaveURL(/\/signup$/);
   await expect(page.getByLabel("Setup code")).toHaveValue("");
-  await expect(page.getByText(/run overtchat status on the server/)).toBeVisible();
+  await expect(page.getByText(/run fa-ki-agent status on the server/)).toBeVisible();
 });

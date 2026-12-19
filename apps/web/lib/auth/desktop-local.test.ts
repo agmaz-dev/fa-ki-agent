@@ -9,8 +9,8 @@ const bootstrap = "synthetic-bootstrap-for-local-test";
 vi.stubEnv("DATABASE_URL", ":memory:");
 vi.stubEnv("BETTER_AUTH_URL", origin);
 vi.stubEnv("BETTER_AUTH_SECRET", "synthetic-auth-secret-for-local-test");
-vi.stubEnv("OVERTCHAT_DESKTOP_LOCAL", "1");
-vi.stubEnv("OVERTCHAT_DESKTOP_BOOTSTRAP", bootstrap);
+vi.stubEnv("FA_KI_AGENT_DESKTOP_LOCAL", "1");
+vi.stubEnv("FA_KI_AGENT_DESKTOP_BOOTSTRAP", bootstrap);
 
 let auth: (typeof import("./server"))["auth"];
 let db: (typeof import("@/lib/db/client"))["db"];
@@ -27,7 +27,7 @@ afterAll(() => {
 function sessionRequest(key?: string) {
   return auth.handler(new Request(`${origin}/api/auth/desktop-local-session`, {
     method: "POST",
-    headers: key ? { "x-overtchat-desktop-bootstrap": key } : {},
+    headers: key ? { "x-fa-ki-agent-desktop-bootstrap": key } : {},
   }));
 }
 
@@ -40,7 +40,7 @@ it("creates one local owner on an empty database and reuses it on later starts",
     expect(response.headers.get("set-auth-token")).toBeTruthy();
   }
   expect(db.$client.prepare("SELECT role, email FROM user").all())
-    .toEqual([{ role: "admin", email: "feri@overtchat.local" }]);
+    .toEqual([{ role: "admin", email: "feri@fa-ki-agent.local" }]);
   db.$client.exec("DELETE FROM user");
 });
 
@@ -63,7 +63,7 @@ it("signs in the existing desktop owner only with the bootstrap credential", asy
 });
 
 it("registers and updates the local Mac MCP server when its token file is present", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "overtchat-mactools-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fa-ki-agent-mactools-"));
   const tokenFile = path.join(dir, "token");
   writeFileSync(tokenFile, "mac-tools-token-1\n");
   vi.stubEnv("FERI_MAC_TOOLS_TOKEN_FILE", tokenFile);

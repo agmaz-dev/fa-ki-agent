@@ -1,6 +1,6 @@
 import "server-only";
 import { generateText, type UIMessage } from "ai";
-import { CHAT_TITLE_TIMEOUT_MS } from "@overtchat/shared";
+import { CHAT_TITLE_TIMEOUT_MS } from "@fa-ki-agent/shared";
 import { stripCitationMarkers } from "@/lib/citations";
 import { getChat, getChatTitleContext, setTitleIfNull } from "@/lib/db/chats";
 import { tryRecordGenerationUsage } from "@/lib/db/generationUsage";

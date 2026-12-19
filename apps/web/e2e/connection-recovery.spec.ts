@@ -13,7 +13,7 @@ for (const failure of [
     await page.route("**/api/setup", (route) => failure.endpoint.endsWith("setup") && unavailable
       ? route.abort("failed") : route.fulfill({ json: { required: failure.path === "/signup" } }));
     await page.goto(failure.path);
-    await expect(page.getByRole("heading", { name: "Couldn't load OvertChat" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("heading", { name: "Couldn't load FA KI Agent" })).toBeVisible({ timeout: 20_000 });
     // Browser users can retry without being offered a desktop-only operation.
     await expect(page.getByRole("button", { name: "Change server", exact: true })).toHaveCount(0);
     unavailable = false;
@@ -27,7 +27,7 @@ for (const failure of [
 test("desktop recovery remains available if changing servers fails", async ({ page }) => {
   await page.addInitScript(() => {
     Object.assign(window, {
-      overtchatDesktop: {
+      faKiAgentDesktop: {
         async changeServer() { throw new Error("IPC unavailable"); },
       },
     });
@@ -37,7 +37,7 @@ test("desktop recovery remains available if changing servers fails", async ({ pa
   const change = page.getByRole("button", { name: "Change server", exact: true });
   await expect(change).toBeVisible({ timeout: 20_000 });
   await change.click();
-  await expect(page.getByRole("region", { name: "Couldn't load OvertChat" }).getByRole("alert"))
+  await expect(page.getByRole("region", { name: "Couldn't load FA KI Agent" }).getByRole("alert"))
     .toHaveText("Couldn't change servers. Try again or restart the app.");
   await expect(change).toBeEnabled();
   await expect(page.getByRole("button", { name: "Try again", exact: true })).toBeEnabled();

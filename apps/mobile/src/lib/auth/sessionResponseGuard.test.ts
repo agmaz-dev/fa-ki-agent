@@ -1,6 +1,6 @@
 import { createAuthClient } from "better-auth/client";
 import { describe, expect, it, vi } from "vitest";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import {
   isSessionPayload,
   sessionResponseGuard,

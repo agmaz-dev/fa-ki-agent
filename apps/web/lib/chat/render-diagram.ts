@@ -1,5 +1,5 @@
 import { generateId } from "ai";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import type { Size } from "./diagram-viewport";
 
 export type RenderedDiagram = Size & { svg: string };

@@ -4,7 +4,7 @@ import {
   type ModelCapabilities,
   type ModelReasoningControls,
   type ReasoningEffort,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { applyHeaders } from "@/lib/providers/server/request-headers";
 import type { DiscoveredModel } from "@/lib/providers/server/types";
 

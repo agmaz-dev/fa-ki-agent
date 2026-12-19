@@ -14,7 +14,7 @@ import {
   isOpenUIToolPart,
   normalizeOpenUILang,
   type FetchUrlPart,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import type { UIMessage } from "ai";
 
 const markdown = remark();

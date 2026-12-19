@@ -8,9 +8,9 @@ import "server-only";
 // apart from its routes: a generation the scheduler starts must be one the
 // Stop and resume routes can find.
 const globalForCancel = globalThis as typeof globalThis & {
-  overtchatStreamControllers?: Map<string, AbortController>;
+  faKiAgentStreamControllers?: Map<string, AbortController>;
 };
-const controllers = (globalForCancel.overtchatStreamControllers ??= new Map<
+const controllers = (globalForCancel.faKiAgentStreamControllers ??= new Map<
   string,
   AbortController
 >());

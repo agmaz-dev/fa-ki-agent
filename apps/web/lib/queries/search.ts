@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { SearchHit } from "@overtchat/shared";
+import type { SearchHit } from "@fa-ki-agent/shared";
 import { searchKeys } from "@/lib/queries/keys";
 import { apiUrl } from "@/lib/api-url";
 

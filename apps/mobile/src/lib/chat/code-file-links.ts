@@ -1,4 +1,4 @@
-import { codeFileLinkName } from "@overtchat/shared";
+import { codeFileLinkName } from "@fa-ki-agent/shared";
 
 // A link or image whose target may hold one level of parentheses, as in `b (2).csv`.
 const LINK = /!?\[[^\]\n]*\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g;

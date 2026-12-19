@@ -10,7 +10,7 @@ test.beforeEach(resetE2eDatabase);
 test("save a private profile and manage memory", async ({ page }) => {
   await page.goto(await setupUrl());
   await page.getByLabel("Name").fill("Memory Tester");
-  await page.getByLabel("Email").fill("memory@overtchat-test.local");
+  await page.getByLabel("Email").fill("memory@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -66,7 +66,7 @@ test("save a private profile and manage memory", async ({ page }) => {
              JOIN user u ON u.id = up.user_id
             WHERE u.email = ?`,
         )
-        .get("memory@overtchat-test.local"),
+        .get("memory@fa-ki-agent-test.local"),
     ).toEqual({
       enabled: 0,
       preferredName: "Boomer",
@@ -81,7 +81,7 @@ test("save a private profile and manage memory", async ({ page }) => {
              JOIN user u ON u.id = m.user_id
             WHERE u.email = ?`,
         )
-        .get("memory@overtchat-test.local"),
+        .get("memory@fa-ki-agent-test.local"),
     ).toEqual({
       key: "response_style",
       value: "Prefer concise and direct answers.",

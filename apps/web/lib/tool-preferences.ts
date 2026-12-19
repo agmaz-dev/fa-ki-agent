@@ -3,4 +3,4 @@ export {
   WEB_SEARCH_ENABLED_STORAGE_KEY,
   DEFAULT_OPENUI_ENABLED,
   OPENUI_ENABLED_STORAGE_KEY,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";

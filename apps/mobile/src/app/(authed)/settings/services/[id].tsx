@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useLocalSearchParams } from "expo-router";
-import type { AdminServerCapability } from "@overtchat/shared/admin-settings";
+import type { AdminServerCapability } from "@fa-ki-agent/shared/admin-settings";
 import { AdminGate } from "@/components/settings/AdminGate";
 import {
   SettingsPage,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { markdownToPlainText } from "@overtchat/shared";
+import { markdownToPlainText } from "@fa-ki-agent/shared";
 import { chatReplyPreview } from "./preview";
 
 describe("a chat reply's notification text", () => {

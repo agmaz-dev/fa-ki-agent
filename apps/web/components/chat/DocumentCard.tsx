@@ -5,7 +5,7 @@ import {
   isDocumentOutput,
   type DocumentToolPart,
   type DocumentType,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { useTranslation } from "react-i18next";
 import {
   ChevronRight,

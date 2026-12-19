@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import type { ChatMessageQueue, QueuedChatMessage } from "@overtchat/shared";
+import type { ChatMessageQueue, QueuedChatMessage } from "@fa-ki-agent/shared";
 import { useTheme } from "@/lib/theme";
 
 export interface MessageQueueProps

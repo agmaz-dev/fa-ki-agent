@@ -15,7 +15,7 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "NSPhotoLibraryAddUsageDescription": "Allow OvertChat to save images from chats to your photos."
+        "NSPhotoLibraryAddUsageDescription": "Allow FA KI Agent to save images from chats to your photos."
       }
     },
     "android": {
@@ -50,14 +50,14 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Erlaube OvertChat den Zugriff auf deine Fotos, damit du sie an Chats anhängen kannst.",
-          "cameraPermission": "Erlaube OvertChat die Kamera, um Server-QR-Codes zu scannen und Fotos an Chats anzuhängen."
+          "photosPermission": "Erlaube FA KI Agent den Zugriff auf deine Fotos, damit du sie an Chats anhängen kannst.",
+          "cameraPermission": "Erlaube FA KI Agent die Kamera, um Server-QR-Codes zu scannen und Fotos an Chats anzuhängen."
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Erlaube OvertChat die Kamera, um Server-QR-Codes zu scannen und Fotos an Chats anzuhängen.",
+          "cameraPermission": "Erlaube FA KI Agent die Kamera, um Server-QR-Codes zu scannen und Fotos an Chats anzuhängen.",
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
         }
@@ -66,7 +66,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Erlaube OvertChat das Mikrofon für Diktat und Live-Sprachgespräche."
+          "microphonePermission": "Erlaube FA KI Agent das Mikrofon für Diktat und Live-Sprachgespräche."
         }
       ],
       [

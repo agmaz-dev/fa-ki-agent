@@ -6,7 +6,7 @@ import {
   IMAGE_SIZES, IMAGE_QUALITIES, type ImageGenerationOptions,
   type ChatReasoningLevel,
   type ChatRequestAction,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 

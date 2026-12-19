@@ -1,5 +1,5 @@
 import "server-only";
-import type { ChatShare } from "@overtchat/shared";
+import type { ChatShare } from "@fa-ki-agent/shared";
 
 /** Managed setup owns BETTER_AUTH_URL, including the public Cloud hostname. */
 export function withShareUrl<T extends ChatShare | null>(share: T): T {

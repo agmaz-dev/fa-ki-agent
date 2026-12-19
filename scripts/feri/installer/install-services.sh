@@ -1,13 +1,13 @@
 #!/bin/sh
 # FA KI Agent: richtet die mitgelieferten Dienste (lokale KI, Mac-Werkzeuge, Sprache)
 # für den angemeldeten Benutzer ein. Die App ruft das bei jedem Start auf:
-#   install.sh <Ordner overtchat-services in den App-Ressourcen>
+#   install.sh <Ordner fa-ki-agent-services in den App-Ressourcen>
 # Es werden keine persönlichen Daten mitgeliefert: Schlüssel entstehen hier neu.
 set -eu
 
 P="$1"
 R=$(dirname "$P")
-D="$HOME/.local/share/overtchat"
+D="$HOME/.local/share/fa-ki-agent"
 A="$HOME/Library/LaunchAgents"
 PY="$P/python/bin/python3.12"
 [ -x "$PY" ] || exit 1
@@ -25,13 +25,13 @@ done
 cp "$P/local-ai-server.py" "$D/local-ai/server.py" || exit 1
 cp "$P/mac-tools-server.py" "$D/mac-tools/server.py" || exit 1
 # Eingebautes llama.cpp (GGUF): Pfad in der installierten App merken.
-if [ -x "$R/overtchat-llama/llama-server" ]; then
-  printf '%s\n' "$R/overtchat-llama" > "$D/local-ai/llama-home"
+if [ -x "$R/fa-ki-agent-llama/llama-server" ]; then
+  printf '%s\n' "$R/fa-ki-agent-llama" > "$D/local-ai/llama-home"
 fi
 
 # Eingebaute oMLX-Engine: Pfad in der installierten App merken (wird nicht kopiert).
-if [ -d "$R/overtchat-omlx/omlx" ]; then
-  printf '%s\n' "$R/overtchat-omlx" > "$D/local-ai/omlx-home"
+if [ -d "$R/fa-ki-agent-omlx/omlx" ]; then
+  printf '%s\n' "$R/fa-ki-agent-omlx" > "$D/local-ai/omlx-home"
 fi
 
 # Eine Startdatei gehört der App, wenn sie deren Python benutzt oder ihr Python fehlt.
@@ -39,7 +39,7 @@ fi
 replaceable() {
   [ -f "$1" ] || return 0
   first=$(plutil -extract ProgramArguments.0 raw -o - "$1" 2>/dev/null)
-  case "$first" in */overtchat-services/python/*) return 0 ;; esac
+  case "$first" in */fa-ki-agent-services/python/*) return 0 ;; esac
   [ -x "$first" ] && return 1
   return 0
 }
@@ -68,52 +68,46 @@ write_agent() { # Datei Label Log Umgebung(XML) Argumente...
 }
 
 env_pair() { printf '<key>%s</key><string>%s</string>' "$1" "$(xml "$2")"; }
-BASE_ENV="$(env_pair PYTHONDONTWRITEBYTECODE 1)$(env_pair PYTHONUNBUFFERED 1)$(env_pair PATH /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin)"
+BASE_ENV="$(env_pair PYTHONDONTWRITEBYTECODE 1)$(env_pair PYTHONUNBUFFERED 1)$(env_pair PATH "$R/fa-ki-agent-local/runtime/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin")"
 
-agent="$A/de.agmaz.overtchatferi.localai.plist"
+agent="$A/de.agmaz.fakiagent.localai.plist"
 if replaceable "$agent"; then
-  write_agent "$agent" de.agmaz.overtchatferi.localai "$D/local-ai/local-ai.log" \
-    "$BASE_ENV$(env_pair LOCAL_AI_TOKEN_FILE "$D/local-ai/token")" "$PY" "$D/local-ai/server.py"
+  write_agent "$agent" de.agmaz.fakiagent.localai "$D/local-ai/local-ai.log" \
+    "$BASE_ENV$(env_pair LOCAL_AI_TOKEN_FILE "$D/local-ai/token")$(env_pair FA_KI_AGENT_PREPARE_DEFAULT_MODEL 1)" "$PY" "$D/local-ai/server.py"
 fi
 
-agent="$A/de.agmaz.overtchatferi.mactools.plist"
+agent="$A/de.agmaz.fakiagent.mactools.plist"
 if replaceable "$agent"; then
-  write_agent "$agent" de.agmaz.overtchatferi.mactools "$D/mac-tools/mac-tools.log" \
+  write_agent "$agent" de.agmaz.fakiagent.mactools "$D/mac-tools/mac-tools.log" \
     "$BASE_ENV$(env_pair PLAYWRIGHT_BROWSERS_PATH "$P/browser")$(env_pair MAC_TOOLS_TOKEN_FILE "$D/mac-tools/token")" "$PY" "$D/mac-tools/server.py"
 fi
 
-# Sprachdienst: nur einrichten, wenn es noch keinen funktionierenden gibt.
-speech_ok=0
-for agent in "$A"/com.overtchat.speech.*.plist; do
-  [ -f "$agent" ] && ! replaceable "$agent" && speech_ok=1
-done
-if [ "$speech_ok" = 0 ] && [ -f "$R/overtchat-speech/server.py" ]; then
-  S="$D/apple-speech/feri"
-  mkdir -p "$S"
-  capabilities='["tts", "stt"]'
-  if [ ! -f "$S/service.json" ] || ! grep -q "$capabilities" "$S/service.json"; then
-    (umask 077 && "$PY" - "$S/service.json" "$D/apple-speech" <<'PYTHON'
+# Aktualisiere auch die Pfade aus alten Benutzerprofilen und behalte gültige Schlüssel.
+S="$D/apple-speech/feri"
+mkdir -p "$S"
+(umask 077 && "$PY" - "$S/service.json" "$D/apple-speech" <<'PYTHON'
 import json
 from pathlib import Path
 import secrets
 import sys
 
 config = Path(sys.argv[1])
-pending = config.with_suffix(".tmp")
-pending.write_text(json.dumps({
-    "port": 5093, "capabilities": ["tts", "stt"], "token": secrets.token_hex(32),
+try:
+    previous = json.loads(config.read_text())
+except (OSError, ValueError):
+    previous = {}
+token = previous.get("token") if isinstance(previous, dict) else None
+settings = {
+    "port": 5093, "capabilities": ["tts", "stt"],
+    "token": token if isinstance(token, str) and token else secrets.token_hex(32),
     "revision": "feri", "cache_directory": sys.argv[2],
-}) + "\n")
-pending.replace(config)
+}
+if settings != previous:
+    pending = config.with_suffix(".tmp")
+    pending.write_text(json.dumps(settings) + "\n")
+    pending.replace(config)
 PYTHON
-    )
-  fi
-  chmod 600 "$S/service.json"
-  for old in "$A"/com.overtchat.speech.*.plist; do
-    if [ -f "$old" ] && [ "$old" != "$A/com.overtchat.speech.fe71.plist" ]; then
-      rm -f "$old"
-    fi
-  done
-  write_agent "$A/com.overtchat.speech.fe71.plist" com.overtchat.speech.fe71 "$D/apple-speech/speech.log" \
-    "$BASE_ENV" "$PY" "$R/overtchat-speech/server.py" --config "$S/service.json"
-fi
+)
+chmod 600 "$S/service.json"
+write_agent "$A/com.fa-ki-agent.speech.fe71.plist" com.fa-ki-agent.speech.fe71 "$D/apple-speech/speech.log" \
+  "$BASE_ENV" "$PY" "$R/fa-ki-agent-speech/server.py" --config "$S/service.json"

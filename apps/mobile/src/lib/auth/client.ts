@@ -14,8 +14,8 @@ function createClient() {
     plugins: [
       adminClient(),
       expoClient({
-        scheme: "overtchat",
-        storagePrefix: "overtchat",
+        scheme: "fa-ki-agent",
+        storagePrefix: "fa-ki-agent",
         storage: SecureStore,
       }),
       // The pending sign-in cookie is stored with the session cookie.

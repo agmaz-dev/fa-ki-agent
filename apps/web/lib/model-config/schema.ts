@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ModelHeadersSchema } from "./headers";
 import { CustomImageOptionsSchema, customImageOptions } from "./image-options";
-import { REASONING_EFFORTS } from "@overtchat/shared";
+import { REASONING_EFFORTS } from "@fa-ki-agent/shared";
 import { ReasoningOverrideSchema } from "./reasoning-override";
 import {
   API_FORMAT_IDS,
@@ -11,15 +11,15 @@ import {
   type ProviderId,
 } from "@/lib/providers/catalog";
 
-export type { PublicModelConfig } from "@overtchat/shared";
+export type { PublicModelConfig } from "@fa-ki-agent/shared";
 
-import { MODEL_CREDENTIAL_SCOPES } from "@overtchat/shared/admin-settings";
+import { MODEL_CREDENTIAL_SCOPES } from "@fa-ki-agent/shared/admin-settings";
 export type {
   AdminModelConfig,
   ModelPricing,
   CatalogModelPricing,
   ModelCredentialScope,
-} from "@overtchat/shared/admin-settings";
+} from "@fa-ki-agent/shared/admin-settings";
 export { MODEL_CREDENTIAL_SCOPES };
 
 /**

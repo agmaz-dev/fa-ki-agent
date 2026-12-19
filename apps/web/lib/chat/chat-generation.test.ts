@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ChatGenerationCoordinator,
   type ChatGenerationState,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 const state = (
   active = false,

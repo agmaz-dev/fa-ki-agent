@@ -7,7 +7,7 @@ import {
   formatCalendarEventTime,
   type CalendarEventRow,
   type CalendarToolPart,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { useFormatLocale } from "@/components/I18nProvider";
 import { cn } from "@/lib/utils";
 

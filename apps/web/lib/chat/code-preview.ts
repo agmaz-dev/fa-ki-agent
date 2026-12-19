@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-export { htmlPreviewDocument, MAX_PREVIEW_LENGTH } from "@overtchat/shared";
+export { htmlPreviewDocument, MAX_PREVIEW_LENGTH } from "@fa-ki-agent/shared";
 
 export function svgPreviewSource(
   source: string,

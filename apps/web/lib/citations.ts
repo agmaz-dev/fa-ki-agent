@@ -10,4 +10,4 @@ export {
   type Citation,
   type ResolvedWebCitation,
   type WebCitationIndex,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";

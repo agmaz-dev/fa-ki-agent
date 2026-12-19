@@ -8,7 +8,7 @@ import {
   normalizeOpenUILang,
   OPENUI_TOOL_PART_TYPE,
   groupMessageParts,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { parseChatRequest } from "@/lib/chat/request";
 import { countTextTokens } from "@/lib/chat/context-budget";
 import {

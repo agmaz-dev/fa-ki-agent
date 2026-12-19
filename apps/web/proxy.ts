@@ -6,7 +6,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 /**
  * Whether a browser sent this write from another site. SameSite cookies don't
  * cover sibling subdomains (other servers under a shared domain count as the
- * same site), so writes must come from this origin or an OvertChat client.
+ * same site), so writes must come from this origin or an FA KI Agent client.
  * Requests without browser markers, like native apps and the CLI, pass.
  */
 function crossSiteWrite(request: NextRequest, corsOrigin: string | null): boolean {

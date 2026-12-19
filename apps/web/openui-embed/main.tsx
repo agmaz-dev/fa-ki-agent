@@ -1,8 +1,8 @@
 import "../lib/random-uuid-fallback";
 import { createRoot } from "react-dom/client";
 import OpenUIRenderer from "../components/chat/OpenUIRenderer";
-import type { ColorTokens, OpenUIFormState } from "@overtchat/shared";
-import "@overtchat/shared/theme.css";
+import type { ColorTokens, OpenUIFormState } from "@fa-ki-agent/shared";
+import "@fa-ki-agent/shared/theme.css";
 import "@openuidev/react-ui/styles/index.css";
 import "./style.css";
 
@@ -21,13 +21,13 @@ type Payload = {
 declare global {
   interface Window {
     ReactNativeWebView?: { postMessage(value: string): void };
-    overtchatOpenUI?: { render(payload: Payload): void };
+    faKiAgentOpenUI?: { render(payload: Payload): void };
   }
 }
 const root = createRoot(document.getElementById("root")!);
 const post = (data: unknown) =>
   window.ReactNativeWebView?.postMessage(JSON.stringify(data));
-window.overtchatOpenUI = {
+window.faKiAgentOpenUI = {
   render(payload) {
     document.documentElement.classList.toggle("dark", payload.mode === "dark");
     for (const [name, color] of Object.entries(payload.colors ?? {})) {

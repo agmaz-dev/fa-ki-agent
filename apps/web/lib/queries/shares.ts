@@ -5,8 +5,8 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { apiUrl, getApiOrigin } from "@/lib/api-url";
-import type { SharedConversationPage } from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+import type { SharedConversationPage } from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import type { ChatShare, SharedConversation } from "@/lib/sharing";
 import { shareKeys } from "./keys";
 

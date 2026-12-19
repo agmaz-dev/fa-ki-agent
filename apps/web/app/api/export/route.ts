@@ -10,7 +10,7 @@ export async function GET(req: Request) {
   return new Response(JSON.stringify(payload, null, 2), {
     headers: {
       "content-type": "application/json",
-      "content-disposition": `attachment; filename="overtchat-export-${stamp}.json"`,
+      "content-disposition": `attachment; filename="fa-ki-agent-export-${stamp}.json"`,
     },
   });
 }

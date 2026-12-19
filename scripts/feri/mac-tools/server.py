@@ -2,7 +2,7 @@
 
 Läuft nur auf 127.0.0.1 und nur mit Bearer-Token. Die App erreicht ihn
 über http://127.0.0.1:5094/mcp. Gestartet und beendet
-wird er von der Desktop-App (launchd-Job de.agmaz.overtchatferi.mactools).
+wird er von der Desktop-App (launchd-Job de.agmaz.fakiagent.mactools).
 """
 
 from __future__ import annotations
@@ -252,7 +252,7 @@ def mail_entwurf(an: list[str], betreff: str, text: str, konto: str = "") -> str
 # A headless Chromium the model can look at and operate; pages it builds are
 # also opened in the user's own browser so they see them.
 
-PAGES = HOME / "OvertChat-Seiten"
+PAGES = HOME / "FA-KI-Agent-Seiten"
 _browser = {"pw": None, "browser": None, "page": None}
 
 

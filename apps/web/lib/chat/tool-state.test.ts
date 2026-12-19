@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isToolSettled } from "@overtchat/shared";
+import { isToolSettled } from "@fa-ki-agent/shared";
 
 describe("AI SDK tool state", () => {
   it("recognizes successful and failed terminal states", () => {

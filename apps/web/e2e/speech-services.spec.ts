@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
   resetE2eDatabase();
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Speech Tester");
-  await page.locator("#email").fill("speech@overtchat-test.local");
+  await page.locator("#email").fill("speech@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/", { timeout: 15_000 });

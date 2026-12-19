@@ -10,7 +10,7 @@ import {
   type OpenUIToolPart,
   type OpenUIAction,
   type OpenUIFormState,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 // Set before the lazy import; in development the upstream overlay loads remote
 // assets. Production builds strip it. OpenUICard.test.ts tracks the flag.

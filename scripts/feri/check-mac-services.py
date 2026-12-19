@@ -13,7 +13,7 @@ import httpx
 
 HOME = Path.home()
 AGENTS = HOME / "Library/LaunchAgents"
-DATA = HOME / ".local/share/overtchat"
+DATA = HOME / ".local/share/fa-ki-agent"
 RESOURCES = Path(sys.argv[1])
 
 
@@ -54,11 +54,11 @@ def service(label, port, path, status=200, token_path=None, token=None, environm
                 child.wait()
 
 
-speech = RESOURCES / "overtchat-speech"
+speech = RESOURCES / "fa-ki-agent-speech"
 config = json.loads((DATA / "apple-speech/feri/service.json").read_text())
 assert not (DATA / "apple-speech/models").exists()
-with service("com.overtchat.speech.fe71", config["port"], "/healthz", token=config["token"],
-             environment={"OVERTCHAT_COREML_RESOURCES": str(speech), "HF_HUB_DISABLE_IMPLICIT_TOKEN": "1"}) as client:
+with service("com.fa-ki-agent.speech.fe71", config["port"], "/healthz", token=config["token"],
+             environment={"FA_KI_AGENT_COREML_RESOURCES": str(speech), "HF_HUB_DISABLE_IMPLICIT_TOKEN": "1"}) as client:
     voices = client.get("/v1/voices")
     voices.raise_for_status()
     assert {voice["id"] for voice in voices.json()["voices"]} == {"sohee", "eigene"}
@@ -76,7 +76,7 @@ with service("com.overtchat.speech.fe71", config["port"], "/healthz", token=conf
 print("Qwen-Erstdownload, beide Stimmen und Parakeet-Diktat erfolgreich", flush=True)
 
 token_path = DATA / "local-ai/token"
-with service("de.agmaz.overtchatferi.localai", 5095, "/health", token_path=token_path) as client:
+with service("de.agmaz.fakiagent.localai", 5095, "/health", token_path=token_path) as client:
     response = client.get("/v1/models")
     response.raise_for_status()
     (model,) = response.json()["data"]
@@ -91,7 +91,7 @@ with service("de.agmaz.overtchatferi.localai", 5095, "/health", token_path=token
 print("Lokales GGUF-Modell erzeugte eine Antwort über den gebündelten Dienst", flush=True)
 
 token_path = DATA / "mac-tools/token"
-with service("de.agmaz.overtchatferi.mactools", 5094, "/mcp", status=401) as client:
+with service("de.agmaz.fakiagent.mactools", 5094, "/mcp", status=401) as client:
     client.headers["Authorization"] = "Bearer " + token_path.read_text().strip()
     client.headers["Accept"] = "application/json, text/event-stream"
     protocol = "2025-11-25"

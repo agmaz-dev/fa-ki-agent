@@ -1,5 +1,5 @@
 /**
- * Origin of the OvertChat server the UI talks to. Empty when that server also
+ * Origin of the FA KI Agent server the UI talks to. Empty when that server also
  * serves the UI, so API paths stay same-origin.
  */
 let apiOrigin = "";

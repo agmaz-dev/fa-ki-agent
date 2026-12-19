@@ -503,7 +503,7 @@ export const chat = {
     errors: {
       permission: "Microphone access denied. Allow it in your browser settings to dictate.",
       insecureContext:
-        "Microphone access requires HTTPS on this address. Open OvertChat over HTTPS, or use localhost on the computer running the server.",
+        "Microphone access requires HTTPS on this address. Open FA KI Agent over HTTPS, or use localhost on the computer running the server.",
       unsupported: "Your browser doesn't support audio recording.",
       empty: "No speech detected. Try again.",
       disabled: "Dictation is turned off on this server.",

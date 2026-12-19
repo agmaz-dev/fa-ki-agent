@@ -1,6 +1,6 @@
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { SearchHit } from "@overtchat/shared";
+import type { SearchHit } from "@fa-ki-agent/shared";
 import { authFetch, getApiBase } from "@/lib/api";
 import { queryKeys } from "@/lib/queries/keys";
 

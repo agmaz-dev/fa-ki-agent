@@ -7,7 +7,7 @@ import {
   describeGmailToolPart,
   type GmailToolPart,
   type GmailToolRow,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { cn } from "@/lib/utils";
 
 function shortDate(iso: string | undefined, locale: string): string {

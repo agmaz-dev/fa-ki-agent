@@ -136,7 +136,7 @@ test("long chats page history while keeping the mounted DOM bounded", async ({
   await page.locator("#name").fill("Long Chat Admin");
   await page
     .locator("#email")
-    .fill("long-chat-admin@overtchat-test.local");
+    .fill("long-chat-admin@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -184,7 +184,7 @@ test("sending returns to latest while manual scrolling stops stream following", 
   await page.locator("#name").fill("Long Chat Admin");
   await page
     .locator("#email")
-    .fill("long-chat-admin@overtchat-test.local");
+    .fill("long-chat-admin@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");

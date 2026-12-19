@@ -1,5 +1,5 @@
-import { isPreviewableImage, type CodeExecutionFile } from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+import { isPreviewableImage, type CodeExecutionFile } from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { useTranslation } from "react-i18next";
 import { Directory } from "expo-file-system";
 import { useState, type ReactNode } from "react";

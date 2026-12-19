@@ -3,7 +3,7 @@ import {
   ChatMessageQueue,
   getChatQueueStore,
   type QueuedChatMessage,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 const message = (id: string): QueuedChatMessage => ({
   id,

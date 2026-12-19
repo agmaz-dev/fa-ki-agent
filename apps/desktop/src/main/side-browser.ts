@@ -1,7 +1,7 @@
 // FA KI Agent: a browser panel on the right side of the main window. Links
 // from the chat open here, and the Mac tools MCP server asks for pages by
 // writing their address to `browser-open` in its folder.
-import { htmlPreviewDocument, MAX_PREVIEW_LENGTH } from "@overtchat/shared";
+import { htmlPreviewDocument, MAX_PREVIEW_LENGTH } from "@fa-ki-agent/shared";
 import { app, shell, WebContentsView, type BrowserWindow } from "electron";
 import { existsSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -12,7 +12,7 @@ import { getBrowserHome } from "./settings";
 
 const BAR_HEIGHT = 48;
 const HANDLE_WIDTH = 8;
-const TOOLS_DIR = path.join(os.homedir(), ".local", "share", "overtchat", "mac-tools");
+const TOOLS_DIR = path.join(os.homedir(), ".local", "share", "fa-ki-agent", "mac-tools");
 const REQUEST = path.join(TOOLS_DIR, "browser-open");
 /** Tells the MCP server that this app shows pages itself. */
 const MARKER = path.join(TOOLS_DIR, "browser-panel");
@@ -121,7 +121,7 @@ function create(win: BrowserWindow, preview = false): Panel {
   const bar = new WebContentsView({ webPreferences: { ...secure, partition: "feri-bar" } });
   const handle = new WebContentsView({ webPreferences: { ...secure, partition: "feri-handle" } });
   handle.setBackgroundColor("#00000000");
-  // Its own session: pages never see the sign-in for the OvertChat server.
+  // Its own session: pages never see the sign-in for the FA KI Agent server.
   const page = new WebContentsView({
     webPreferences: { ...secure, partition: preview ? "feri-html-preview" : "persist:feri-browser" },
   });

@@ -14,7 +14,7 @@ vi.mock("@/lib/db/uploads", () => ({
   }),
 }));
 
-import type { ReadFileOutput, SearchFilesOutput } from "@overtchat/shared";
+import type { ReadFileOutput, SearchFilesOutput } from "@fa-ki-agent/shared";
 import { countTextTokens } from "./context-budget";
 import type { ChatFile } from "./chat-files";
 import { createFileTools, FILE_TOOL_ORDER } from "./file-tools";

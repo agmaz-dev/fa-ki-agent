@@ -12,8 +12,8 @@ import {
   groupMessageParts,
   isDocumentOutput,
   type DocumentToolPart,
-} from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+} from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 
 const plan = { id: "plan", title: "Plan", type: "markdown" as const, content: "one" };
 

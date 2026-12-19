@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 import * as SecureStore from "expo-secure-store";
-import { resolveAccentId, type AccentId } from "@overtchat/shared";
+import { resolveAccentId, type AccentId } from "@fa-ki-agent/shared";
 
-const KEY = "overtchat.accentPref";
+const KEY = "fa-ki-agent.accentPref";
 const listeners = new Set<() => void>();
 let cached = resolveAccentId(SecureStore.getItem(KEY));
 

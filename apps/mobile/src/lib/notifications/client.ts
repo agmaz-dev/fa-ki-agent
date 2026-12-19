@@ -1,4 +1,4 @@
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import * as Crypto from "expo-crypto";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
@@ -27,13 +27,13 @@ let active: { scope: NotificationScope; viewing: string | null } | undefined;
 let operations = Promise.resolve();
 const paused = new Set<string>();
 const errors = new Map<string, string>();
-const INTRO_KEY = "overtchat.pushIntroShown";
+const INTRO_KEY = "fa-ki-agent.pushIntroShown";
 
 function key(scope: NotificationScope) {
   // Encode every UTF-16 code unit, avoiding URL/user delimiter collisions and
   // SecureStore's restricted key alphabet. Each identity gets its own record.
   return (
-    "overtchat.push." +
+    "fa-ki-agent.push." +
     JSON.stringify([scope.server, scope.userId])
       .split("")
       .map((char) => char.charCodeAt(0).toString(16).padStart(4, "0"))

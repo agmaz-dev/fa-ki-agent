@@ -33,7 +33,7 @@ export const settings: Translation["settings"] = {
   },
   appearance: {
     title: "Apparence",
-    description: "Choisissez l’apparence et la lisibilité d’OvertChat.",
+    description: "Choisissez l’apparence et la lisibilité d’FA KI Agent.",
     display: {
       title: "Affichage",
       description: "Enregistré sur cet appareil.",
@@ -65,9 +65,9 @@ export const settings: Translation["settings"] = {
   alerts: {
     title: "Alertes",
     description:
-      "Lorsqu’une réponse est prête en arrière-plan. Uniquement sur cet appareil, et uniquement tant qu’OvertChat est ouvert.",
+      "Lorsqu’une réponse est prête en arrière-plan. Uniquement sur cet appareil, et uniquement tant qu’FA KI Agent est ouvert.",
     descriptionWithAgents:
-      "Lorsqu’une réponse est prête en arrière-plan, et lorsqu’un agent a besoin de vous, se termine ou échoue. Uniquement sur cet appareil, et uniquement tant qu’OvertChat est ouvert ; sinon, votre téléphone est prévenu.",
+      "Lorsqu’une réponse est prête en arrière-plan, et lorsqu’un agent a besoin de vous, se termine ou échoue. Uniquement sur cet appareil, et uniquement tant qu’FA KI Agent est ouvert ; sinon, votre téléphone est prévenu.",
     sound: {
       title: "Jouer un son",
       description: "Un bref carillon lorsqu’une réponse est terminée.",

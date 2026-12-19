@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Plus } from "lucide-react";
-import type { ChatKind } from "@overtchat/shared";
+import type { ChatKind } from "@fa-ki-agent/shared";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

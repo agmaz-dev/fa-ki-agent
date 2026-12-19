@@ -1,4 +1,4 @@
-"""OvertChat's host-native Apple speech service. Inference stays in upstream libraries."""
+"""FA KI Agent's host-native Apple speech service. Inference stays in upstream libraries."""
 from __future__ import annotations
 
 import asyncio
@@ -43,7 +43,7 @@ MAX_UPLOAD = 25 * 1024 * 1024
 MAX_AUDIO_SECONDS = 600
 FORMATS = {"pcm": "audio/pcm", "wav": "audio/wav", "mp3": "audio/mpeg",
            "flac": "audio/flac", "opus": "audio/ogg", "aac": "audio/aac"}
-log = logging.getLogger("overtchat.speech")
+log = logging.getLogger("fa-ki-agent.speech")
 
 
 def ffmpeg() -> str:
@@ -55,7 +55,7 @@ def decode(blob: bytes) -> np.ndarray:
     """Decode the content, never infer codecs from an uploaded filename."""
     try:
         # M4A containers often keep their index at the end and require seeking.
-        with tempfile.TemporaryDirectory(prefix="overtchat-decode-") as directory:
+        with tempfile.TemporaryDirectory(prefix="fa-ki-agent-decode-") as directory:
             source = Path(directory) / "upload"
             source.write_bytes(blob)
             result = subprocess.run(
@@ -147,7 +147,7 @@ def qwen_token_limit(text: str) -> int:
 
 
 def voice_directories() -> list[Path]:
-    own = Path(os.environ.get("OVERTCHAT_SPEECH_CACHE", Path.home() / ".local/share/overtchat/apple-speech")) / "voices"
+    own = Path(os.environ.get("FA_KI_AGENT_SPEECH_CACHE", Path.home() / ".local/share/fa-ki-agent/apple-speech")) / "voices"
     return [Path(__file__).resolve().parent / "voices", own]
 
 
@@ -182,16 +182,16 @@ class Models:
             if TTS_VOICE not in available_voices():
                 raise RuntimeError("The Sohee voice recording is missing from the app")
             from mlx_audio.tts.utils import load_model
-            self.qwen = load_model(os.environ.get("OVERTCHAT_QWEN_TTS_MODEL", QWEN_TTS_MODEL))
+            self.qwen = load_model(os.environ.get("FA_KI_AGENT_QWEN_TTS_MODEL", QWEN_TTS_MODEL))
             self.tts = "qwen3"
             list(self.speech("Sprache ist bereit.", TTS_VOICE, 1.0))
         self.stt_used = 0.0
         if "stt" in enabled:
-            resources = os.environ.get("OVERTCHAT_COREML_RESOURCES")
+            resources = os.environ.get("FA_KI_AGENT_COREML_RESOURCES")
             if not resources:
                 raise RuntimeError("Start the speech service from the FA KI Agent Mac app")
             self.stt_root = Path(resources) / "parakeet"
-            self.stt_binary = self.stt_root / "OvertChatParakeet"
+            self.stt_binary = self.stt_root / "FaKiAgentParakeet"
             self.stt_model = self.stt_root / "parakeet-tdt-0.6b-v3-coreml"
             if not os.access(self.stt_binary, os.X_OK) or not self.stt_model.is_dir():
                 raise RuntimeError("The bundled Parakeet executable or model is missing")
@@ -229,7 +229,7 @@ class Models:
     def transcribe(self, waveform: np.ndarray, stopped: threading.Event | None = None) -> str:
         # Feed the model a WAV with known encoding. No lossy intermediate re-encode.
         import wave
-        with tempfile.TemporaryDirectory(prefix="overtchat-stt-") as directory:
+        with tempfile.TemporaryDirectory(prefix="fa-ki-agent-stt-") as directory:
             path = Path(directory) / "audio.wav"
             with wave.open(str(path), "wb") as output:
                 output.setnchannels(1)
@@ -323,7 +323,7 @@ def create_app(config: dict, model_factory=Models) -> FastAPI:
             if hasattr(worker.models, "close"):
                 worker.models.close()
 
-    app = FastAPI(title="OvertChat Apple Speech", lifespan=lifespan, docs_url=None, redoc_url=None)
+    app = FastAPI(title="FA KI Agent Apple Speech", lifespan=lifespan, docs_url=None, redoc_url=None)
 
     @app.middleware("http")
     async def authorize(request: Request, call_next):
@@ -340,7 +340,7 @@ def create_app(config: dict, model_factory=Models) -> FastAPI:
     @app.get("/health")
     @app.get("/healthz")
     async def health():
-        return JSONResponse({"name": "overtchat-speech", "ready": ready,
+        return JSONResponse({"name": "fa-ki-agent-speech", "ready": ready,
                              "revision": config["revision"], "capabilities": enabled,
                              "backend": "apple"}, status_code=200 if ready else 503)
 
@@ -470,6 +470,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     config = json.loads(Path(args.config).read_text())
     os.environ["HF_HOME"] = str(Path(config["cache_directory"]) / "models")
-    os.environ["OVERTCHAT_SPEECH_CACHE"] = config["cache_directory"]
+    os.environ["FA_KI_AGENT_SPEECH_CACHE"] = config["cache_directory"]
     logging.basicConfig(level=logging.INFO)
     uvicorn.run(create_app(config), host="127.0.0.1", port=config["port"], access_log=False)

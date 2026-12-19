@@ -4,7 +4,7 @@ import {
   OCCUPATION_MAX_LENGTH,
   PREFERRED_NAME_MAX_LENGTH,
   type Personalization,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { useState } from "react";
 import {
   ActivityIndicator,

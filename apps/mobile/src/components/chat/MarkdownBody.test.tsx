@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { EnrichedMarkdownTextProps } from "react-native-enriched-markdown";
-import type { CodeExecutionFile } from "@overtchat/shared";
+import type { CodeExecutionFile } from "@fa-ki-agent/shared";
 
 const mocks = vi.hoisted(() => ({
   props: undefined as unknown,

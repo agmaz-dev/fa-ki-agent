@@ -1,4 +1,4 @@
-import type { TwoFactorStatus } from "@overtchat/shared";
+import type { TwoFactorStatus } from "@fa-ki-agent/shared";
 import { auth } from "@/lib/auth/server";
 import { passwordLoginEnabled } from "@/lib/auth/oidc";
 import { twoFactorRequiredFor } from "@/lib/auth/two-factor";

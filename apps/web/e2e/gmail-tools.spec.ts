@@ -350,7 +350,7 @@ test.beforeEach(async ({ page }) => {
   draftInGmail = true;
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Mail Admin");
-  await page.locator("#email").fill("mail@overtchat-test.local");
+  await page.locator("#email").fill("mail@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -821,7 +821,7 @@ test("a grant Google has ended fails the step and asks for a new sign-in", async
 
   const timeline = await expand(page, "Gmail request failed");
   await expect(timeline).toContainText(
-    "The Gmail sign-in has ended. Reconnect Gmail in the OvertChat web app under Settings → Tools → Connectors.",
+    "The Gmail sign-in has ended. Reconnect Gmail in the FA KI Agent web app under Settings → Tools → Connectors.",
   );
 
   await page.goto("/settings/tools");
@@ -837,6 +837,6 @@ test("a grant Google has ended fails the step and asks for a new sign-in", async
   const system = text(chatRequests[0].messages[0]);
   expect(system).toContain("Google has ended that sign-in");
   expect(system).toContain(
-    "Reconnect Gmail in the OvertChat web app under Settings → Tools → Connectors.",
+    "Reconnect Gmail in the FA KI Agent web app under Settings → Tools → Connectors.",
   );
 });

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiError } from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+import { apiError } from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import type { SettingsModelConfig } from "@/lib/settings-model";
 import { getAuthClient } from "@/lib/auth/client";
 import { authFetch, getApiBase } from "@/lib/api";

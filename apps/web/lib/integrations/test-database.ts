@@ -10,7 +10,7 @@ import path from "node:path";
 export function createIntegrationTestDatabase(name: string) {
   const databasePath = path.join(
     os.tmpdir(),
-    `overtchat-${name}-${process.pid}-${Date.now()}.db`,
+    `fa-ki-agent-${name}-${process.pid}-${Date.now()}.db`,
   );
   process.env.DATABASE_URL = databasePath;
   const raw = new Database(databasePath);

@@ -10,8 +10,8 @@ import {
   SANDBOX_UPLOADS_DIR,
   type CodeExecutionFile,
   type CodeExecutionOutput,
-} from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+} from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { formatSize } from "@/lib/chat/attachments";
 import { numberedName, safeFilename, type ChatFile } from "@/lib/chat/chat-files";
 import { createUpload, getUpload, readFetchedImage, uploadPath } from "@/lib/db/uploads";

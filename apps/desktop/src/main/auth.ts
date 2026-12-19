@@ -2,7 +2,7 @@ import {
   CLIENT_HEADER,
   NATIVE_SIGN_IN_EXCHANGE_PATH,
   type NativeSignInExchange,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { app, net, session } from "electron";
 import { getServerOrigin, getSessionToken, setSessionToken } from "./settings";
 import { needsTwoFactorCookie, pendingTwoFactorCookie } from "./two-factor-cookie";

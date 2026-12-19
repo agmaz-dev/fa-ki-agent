@@ -8,7 +8,7 @@ vi.mock("server-only", () => ({}));
 
 const databasePath = path.join(
   os.tmpdir(),
-  `overtchat-export-import-${process.pid}-${Date.now()}.db`,
+  `fa-ki-agent-export-import-${process.pid}-${Date.now()}.db`,
 );
 process.env.DATABASE_URL = databasePath;
 
@@ -149,7 +149,7 @@ function seedExportSource() {
 describe("native export/import compatibility", () => {
   it("remaps submitted OpenUI state to imported message identities", async () => {
     const source = {
-      format: "overtchat",
+      format: "fa-ki-agent",
       chats: [
         {
           title: "Form replay",
@@ -394,7 +394,7 @@ describe("native export/import compatibility", () => {
 
   it("rolls back chats and personalization when any native import write fails", async () => {
     const payload = {
-      format: "overtchat",
+      format: "fa-ki-agent",
       version: 2,
       exportedAt: new Date().toISOString(),
       chats: [

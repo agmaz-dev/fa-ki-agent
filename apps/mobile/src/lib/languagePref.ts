@@ -10,9 +10,9 @@ import {
   setLocale,
   type AppLanguage,
   type SupportedLocale,
-} from "@overtchat/shared/i18n";
+} from "@fa-ki-agent/shared/i18n";
 
-const KEY = "overtchat.languagePref";
+const KEY = "fa-ki-agent.languagePref";
 
 /** Switches the interface to a saved choice; "system" follows the device's language list. */
 export function applyLanguage(language: AppLanguage) {

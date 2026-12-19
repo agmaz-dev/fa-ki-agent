@@ -62,7 +62,7 @@ test("submits a saved form through the chat API, delivers context and restores i
     resetE2eDatabase();
     await page.goto(await setupUrl());
     await page.locator("#name").fill("Form Tester");
-    await page.locator("#email").fill("forms@overtchat-test.local");
+    await page.locator("#email").fill("forms@fa-ki-agent-test.local");
     await page.locator("#password").fill("test-password-123");
     await page.getByRole("button", { name: "Create account" }).click();
     await page.waitForURL("**/");
@@ -161,7 +161,7 @@ test("mobile bundle renders forms, sends structured actions and restores submitt
     canAct: true,
   };
   await page.evaluate(
-    (payload) => window.overtchatOpenUI!.render(payload),
+    (payload) => window.faKiAgentOpenUI!.render(payload),
     payload,
   );
   await expect(page.getByPlaceholder("City")).toBeVisible();
@@ -187,12 +187,12 @@ test("mobile bundle renders forms, sends structured actions and restores submitt
   });
   expect(JSON.stringify(actions[0].action.formState)).toContain("Kyoto");
   await page.reload();
-  await page.evaluate((payload) => window.overtchatOpenUI!.render(payload), {
+  await page.evaluate((payload) => window.faKiAgentOpenUI!.render(payload), {
     ...payload,
     initialState: actions[0].action.formState,
   });
   await expect(page.getByPlaceholder("City")).toHaveValue("Kyoto");
-  await page.evaluate((payload) => window.overtchatOpenUI!.render(payload), {
+  await page.evaluate((payload) => window.faKiAgentOpenUI!.render(payload), {
     ...payload,
     canAct: false,
   });
@@ -205,7 +205,7 @@ test("mobile bundle exposes readable fallback when there is no renderable root",
 }) => {
   await page.goto("/openui/index.html");
   await page.evaluate(() =>
-    window.overtchatOpenUI!.render({
+    window.faKiAgentOpenUI!.render({
       messageId: "a",
       toolCallId: "t",
       code: 'root = ImaginaryWidget("broken")',
@@ -226,7 +226,7 @@ test("saved chat renders cards, tolerates malformed input and serves readable hi
   resetE2eDatabase();
   await page.goto(await setupUrl());
   await page.locator("#name").fill("UI Tester");
-  await page.locator("#email").fill("openui@overtchat-test.local");
+  await page.locator("#email").fill("openui@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -290,7 +290,7 @@ test("web and mobile render source citations on plain-HTTP LAN origins", async (
   resetE2eDatabase();
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Citation Tester");
-  await page.locator("#email").fill("citations@overtchat-test.local");
+  await page.locator("#email").fill("citations@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -330,7 +330,7 @@ test("web and mobile render source citations on plain-HTTP LAN origins", async (
   await page.goto("/openui/index.html");
   await page.evaluate(
     (code) =>
-      window.overtchatOpenUI!.render({
+      window.faKiAgentOpenUI!.render({
         messageId: "a",
         toolCallId: "t",
         code,

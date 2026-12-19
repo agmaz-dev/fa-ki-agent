@@ -6,19 +6,19 @@ import {
   getSessionFromCtx,
   sensitiveSessionMiddleware,
 } from "better-auth/api";
-import { TWO_FACTOR_CLIENT_HEADER } from "@overtchat/shared";
+import { TWO_FACTOR_CLIENT_HEADER } from "@fa-ki-agent/shared";
 import { z } from "zod";
 import { findPasswordAccount } from "@/lib/db/passwords";
 import { resetUserTwoFactor } from "@/lib/db/twoFactor";
 
 /**
- * Set by the management CLI when the server is reachable through OvertChat
+ * Set by the management CLI when the server is reachable through FA KI Agent
  * Cloud. Administrators then have to set up two-factor before using the app;
  * everyone else may choose to.
  */
 export function adminTwoFactorRequired(): boolean {
   return /^(1|true|yes)$/iu.test(
-    process.env.OVERTCHAT_REQUIRE_ADMIN_TWO_FACTOR?.trim() ?? "",
+    process.env.FA_KI_AGENT_REQUIRE_ADMIN_TWO_FACTOR?.trim() ?? "",
   );
 }
 
@@ -29,7 +29,7 @@ export function twoFactorRequiredFor(user: Record<string, unknown>): boolean {
 /** Administrator recovery for lost authenticators, and the admin requirement. */
 export function twoFactorRecovery() {
   return {
-    id: "overtchat-two-factor-recovery",
+    id: "fa-ki-agent-two-factor-recovery",
     hooks: {
       after: [
         {
@@ -48,7 +48,7 @@ export function twoFactorRecovery() {
               throw new APIError("BAD_REQUEST", {
                 code: "TWO_FACTOR_CLIENT_UPDATE_REQUIRED",
                 message:
-                  "This account uses two-factor authentication. Update OvertChat to sign in.",
+                  "This account uses two-factor authentication. Update FA KI Agent to sign in.",
               });
             }
           }),

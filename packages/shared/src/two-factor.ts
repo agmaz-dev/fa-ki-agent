@@ -7,7 +7,7 @@ import { i18n } from "./i18n/i18n";
  * server refuses a two-factor sign-in without it, so older apps that would
  * otherwise do nothing tell the user to update instead.
  */
-export const TWO_FACTOR_CLIENT_HEADER = "X-OvertChat-Two-Factor";
+export const TWO_FACTOR_CLIENT_HEADER = "X-FA-KI-Agent-Two-Factor";
 
 /** Authenticator apps show six-digit codes; backup codes look like `aB3dE-fG4hI`. */
 export const TOTP_CODE_LENGTH = 6;

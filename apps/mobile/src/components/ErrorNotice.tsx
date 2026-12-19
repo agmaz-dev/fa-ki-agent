@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, Text, View } from "react-native";
-import { getErrorMessage } from "@overtchat/shared";
+import { getErrorMessage } from "@fa-ki-agent/shared";
 import { useTheme } from "@/lib/theme";
 
 export function ErrorNotice({

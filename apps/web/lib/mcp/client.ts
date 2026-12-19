@@ -151,7 +151,7 @@ export async function createConfiguredMcpClient(
       lifecycle,
     );
     return createMCPClient({
-      clientName: "overtchat",
+      clientName: "fa-ki-agent",
       transport,
       initializationOptions: initializationOptions(lifecycle),
       ...(lifecycle.onDisconnect
@@ -161,7 +161,7 @@ export async function createConfiguredMcpClient(
   }
 
   return createMCPClient({
-    clientName: "overtchat",
+    clientName: "fa-ki-agent",
     initializationOptions: initializationOptions(lifecycle),
     ...(lifecycle.onDisconnect
       ? { onUncaughtError: lifecycle.onDisconnect }

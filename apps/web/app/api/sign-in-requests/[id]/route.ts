@@ -1,4 +1,4 @@
-import type { SignInDecisionResult } from "@overtchat/shared";
+import type { SignInDecisionResult } from "@fa-ki-agent/shared";
 import { z } from "zod";
 import { auth } from "@/lib/auth/server";
 import { decideSignInRequest } from "@/lib/db/signInApprovals";

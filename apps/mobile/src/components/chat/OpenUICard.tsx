@@ -16,7 +16,7 @@ import {
   type OpenUIAction,
   type OpenUIFormState,
   type OpenUIToolPart,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { useServerUrl } from "@/lib/server-url";
 import { useTheme } from "@/lib/theme";
 import { MarkdownBody } from "./MarkdownBody";
@@ -73,7 +73,7 @@ export function OpenUICard({
   useEffect(() => {
     if (ready)
       ref.current?.injectJavaScript(
-        `window.overtchatOpenUI?.render(${payload}); true;`,
+        `window.faKiAgentOpenUI?.render(${payload}); true;`,
       );
   }, [ready, payload]);
 

@@ -1,7 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 
-const KEY = "overtchat.serverUrl";
+const KEY = "fa-ki-agent.serverUrl";
 let currentServerUrl = SecureStore.getItem(KEY);
 const listeners = new Set<() => void>();
 

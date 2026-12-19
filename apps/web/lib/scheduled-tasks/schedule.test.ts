@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { TaskSchedule } from "@overtchat/shared";
+import type { TaskSchedule } from "@fa-ki-agent/shared";
 import {
   formatInTimeZone,
   isTimeZone,

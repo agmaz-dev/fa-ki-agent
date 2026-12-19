@@ -3,8 +3,8 @@ import {
   speechErrorMessage,
   type SpeechErrorCode,
   type SpeechService,
-} from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+} from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { getServerCapability } from "@/lib/db/serverCapabilities";
 
 type SpeechConfig = Pick<
@@ -91,7 +91,7 @@ export async function proxyTranscription(
   }
   const baseUrl =
     capability.provider === "bundled"
-      ? process.env.OVERTCHAT_BUNDLED_STT_URL || "http://127.0.0.1:5093"
+      ? process.env.FA_KI_AGENT_BUNDLED_STT_URL || "http://127.0.0.1:5093"
       : capability.baseUrl || process.env.STT_URL;
   if (capability.provider === "disabled")
     return speechFailure("stt", "speech_disabled", 503);
@@ -124,7 +124,7 @@ export async function proxyTranscription(
       body: outgoing,
       headers: providerHeaders(
         capability.provider === "bundled"
-          ? process.env.OVERTCHAT_BUNDLED_SPEECH_TOKEN || null
+          ? process.env.FA_KI_AGENT_BUNDLED_SPEECH_TOKEN || null
           : capability.apiKey,
       ),
     },
@@ -180,7 +180,7 @@ export async function proxySpeech(
   }
   const baseUrl =
     capability.provider === "bundled"
-      ? process.env.OVERTCHAT_BUNDLED_TTS_URL || "http://127.0.0.1:5093"
+      ? process.env.FA_KI_AGENT_BUNDLED_TTS_URL || "http://127.0.0.1:5093"
       : capability.baseUrl || process.env.TTS_URL;
   if (capability.provider === "disabled")
     return speechFailure("tts", "speech_disabled", 503);
@@ -200,7 +200,7 @@ export async function proxySpeech(
         "Content-Type": "application/json",
         ...providerHeaders(
           capability.provider === "bundled"
-            ? process.env.OVERTCHAT_BUNDLED_SPEECH_TOKEN || null
+            ? process.env.FA_KI_AGENT_BUNDLED_SPEECH_TOKEN || null
             : capability.apiKey,
         ),
       },

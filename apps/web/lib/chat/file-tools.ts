@@ -7,7 +7,7 @@ import {
   type ReadFileOutput,
   type SearchFilesMatch,
   type SearchFilesOutput,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { getUpload } from "@/lib/db/uploads";
 import {
   findChatFile,

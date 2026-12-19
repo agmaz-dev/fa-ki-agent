@@ -1,5 +1,5 @@
-import { CLIENT_HEADER } from "@overtchat/shared";
-import type { AdminModelConfig } from "@overtchat/shared/admin-settings";
+import { CLIENT_HEADER } from "@fa-ki-agent/shared";
+import type { AdminModelConfig } from "@fa-ki-agent/shared/admin-settings";
 import type { ProviderId } from "@/lib/providers/catalog";
 import type { ModelConfigInput } from "./schema";
 

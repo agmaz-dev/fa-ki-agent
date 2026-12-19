@@ -76,7 +76,7 @@ test("compacts large MCP results between real tool-loop steps without limiting r
   prompts = []; summaryCalls = 0; toolCalls = 0; outputLimits = [];
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Compaction Tester");
-  await page.locator("#email").fill("compaction@overtchat-test.local");
+  await page.locator("#email").fill("compaction@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -99,7 +99,7 @@ test("compacts large MCP results between real tool-loop steps without limiting r
     const title = "Tool compaction verification";
     const imported = await api.post("/api/import", { multipart: { file: {
       name: "fixture.json", mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify({ format: "overtchat", chats: [{ title, messages: [
+      buffer: Buffer.from(JSON.stringify({ format: "fa-ki-agent", chats: [{ title, messages: [
         { role: "user", parts: [{ type: "text", text: "We are investigating Cedar." }] },
         { role: "assistant", parts: [{ type: "text", text: "Ready." }] },
       ] }] })),

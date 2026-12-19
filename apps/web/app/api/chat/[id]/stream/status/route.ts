@@ -1,4 +1,4 @@
-import type { ChatGenerationState } from "@overtchat/shared";
+import type { ChatGenerationState } from "@fa-ki-agent/shared";
 import { auth } from "@/lib/auth/server";
 import { getChat } from "@/lib/db/chats";
 import {

@@ -23,7 +23,7 @@ import {
   ssoErrorMessage,
   twoFactorErrorMessage,
   twoFactorSignInExpired,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { SignInApprovalStep } from "@/components/SignInApprovalStep";
 import { getAuthClient } from "@/lib/auth/client";
 import { signInWithProvider } from "@/lib/auth/providerSignIn";
@@ -36,7 +36,7 @@ import { useTheme } from "@/lib/theme";
 type CodeStep = "approval" | "totp" | "backup";
 
 /** How this app last finished two-factor, so returning users start there. */
-const METHOD_KEY = "overtchat.twoFactorMethod";
+const METHOD_KEY = "fa-ki-agent.twoFactorMethod";
 
 function lastMethod(): CodeStep | null {
   try {
@@ -187,7 +187,7 @@ export default function LoginScreen() {
         <View style={styles.content}>
           <View style={styles.brand}>
             {/* eslint-disable-next-line i18next/no-literal-string -- product name */}
-            <Text style={[styles.wordmark, { color: colors.foreground, fontFamily: fonts.serifSemiBold }]}>overtchat</Text>
+            <Text style={[styles.wordmark, { color: colors.foreground, fontFamily: fonts.serifSemiBold }]}>fa-ki-agent</Text>
           </View>
 
           <View

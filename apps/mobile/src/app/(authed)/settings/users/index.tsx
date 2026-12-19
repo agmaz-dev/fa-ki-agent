@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { useState } from "react";
 import { router } from "expo-router";
-import type { SettingsUser } from "@overtchat/shared/admin-settings";
+import type { SettingsUser } from "@fa-ki-agent/shared/admin-settings";
 import { AdminGate } from "@/components/settings/AdminGate";
 import {
   SettingsPage,

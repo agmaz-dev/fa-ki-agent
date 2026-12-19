@@ -5,4 +5,4 @@ export {
   CONTEXT_METER_CRITICAL_PERCENT,
   getContextMeterValues,
   type ContextMeterValues,
-} from "@overtchat/shared/context-meter";
+} from "@fa-ki-agent/shared/context-meter";

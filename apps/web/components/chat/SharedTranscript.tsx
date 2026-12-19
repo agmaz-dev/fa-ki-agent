@@ -6,7 +6,7 @@ import {
   collectOpenUIStates,
   type OpenUIFormState,
   type PanelFile,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { DocumentPanel } from "./DocumentPanel";
 import { DocumentPanelProvider } from "./DocumentPanelContext";
 import { FilePanel } from "./FilePanel";

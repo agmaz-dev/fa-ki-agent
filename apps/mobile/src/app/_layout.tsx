@@ -33,7 +33,7 @@ import {
   Roboto_500Medium,
   Roboto_600SemiBold,
 } from "@expo-google-fonts/roboto";
-import { getChatQueueStore } from "@overtchat/shared";
+import { getChatQueueStore } from "@fa-ki-agent/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { isRunningInExpoGo } from "expo";
 import { setAudioModeAsync } from "expo-audio";

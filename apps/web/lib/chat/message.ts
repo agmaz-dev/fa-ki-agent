@@ -1,4 +1,4 @@
-import { ApiError, readableMessageText } from "@overtchat/shared";
+import { ApiError, readableMessageText } from "@fa-ki-agent/shared";
 import type { TFunction } from "i18next";
 import { remark } from "remark";
 import strip from "strip-markdown";

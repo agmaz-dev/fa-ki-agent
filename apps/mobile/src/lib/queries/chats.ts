@@ -1,10 +1,10 @@
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   chatTitleRefetchInterval,
   getChatQueueStore,
   type ChatKind,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { authFetch, getApiBase } from "@/lib/api";
 import { queryKeys } from "@/lib/queries/keys";
 

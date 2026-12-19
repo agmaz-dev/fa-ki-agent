@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { Pressable } from "react-native";
-import { combinePricedUsage, formatNanoUsd } from "@overtchat/shared/usage";
+import { combinePricedUsage, formatNanoUsd } from "@fa-ki-agent/shared/usage";
 import { ContextRing } from "@/components/ui/ContextRing";
 import type { ChatUsageSummary } from "@/lib/chat/useChatUsageSummary";
 import { useTheme } from "@/lib/theme";

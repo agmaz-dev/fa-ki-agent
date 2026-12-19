@@ -116,7 +116,7 @@ describe("persistent chat pins", () => {
 });
 
 it("upgrades existing chats to unpinned without changing their contents or timestamps", () => {
-  const previousFolder = mkdtempSync(path.join(os.tmpdir(), "overtchat-before-pins-"));
+  const previousFolder = mkdtempSync(path.join(os.tmpdir(), "fa-ki-agent-before-pins-"));
   const previousDb = new Database(":memory:");
   try {
     const journal = JSON.parse(readFileSync(path.join(migrationsFolder, "meta/_journal.json"), "utf8"));

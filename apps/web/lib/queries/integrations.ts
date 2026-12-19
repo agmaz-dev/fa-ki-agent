@@ -5,8 +5,8 @@ import {
   rememberGmailEmailResult,
   type GmailEmailContent,
   type GmailEmailDisplay,
-} from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+} from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import {
   queryOptions,
   useMutation,

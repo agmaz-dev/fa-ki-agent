@@ -107,7 +107,7 @@ test("the newest reply keeps its actions on screen and hovering shows when a mes
   await page.locator("#name").fill("Message Actions Admin");
   await page
     .locator("#email")
-    .fill("message-actions-admin@overtchat-test.local");
+    .fill("message-actions-admin@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");

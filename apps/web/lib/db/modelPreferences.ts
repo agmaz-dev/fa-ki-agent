@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { modelConfigs, userModelPreferences } from "@/lib/db/schema";
-import type { ModelPreferences } from "@overtchat/shared";
+import type { ModelPreferences } from "@fa-ki-agent/shared";
 
 type Db = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 

@@ -3,7 +3,7 @@ import {
   scheduledActivitySignature as activitySignature,
   unreadRunChatIds,
   type ScheduledTaskActivityRun,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { chatIdOfPath, endedRunIds, runsEndedSince } from "./activity";
 
 const run = (

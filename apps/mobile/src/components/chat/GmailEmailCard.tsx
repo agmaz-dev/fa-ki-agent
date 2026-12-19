@@ -6,7 +6,7 @@ import {
   gmailEmailResult,
   subscribeGmailEmailResults,
   type GmailToolPart,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { useLayoutState } from "@shopify/flash-list";
 import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";

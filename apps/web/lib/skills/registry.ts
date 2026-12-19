@@ -8,8 +8,8 @@ import {
   GMAIL_COMMAND_PATTERN,
   OPENUI_PRESENT_TOOL_NAME,
   type ChatSkillId,
-} from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+} from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import {
   CALENDAR_TOOL_PROMPT,
   calendarAccess,

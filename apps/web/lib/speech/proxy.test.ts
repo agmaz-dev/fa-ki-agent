@@ -22,10 +22,10 @@ describe("bundled speech transport", () => {
         apiKey: "stale-external-key",
       });
       vi.stubEnv(
-        "OVERTCHAT_BUNDLED_TTS_URL",
+        "FA_KI_AGENT_BUNDLED_TTS_URL",
         "http://127.0.0.1:5093",
       );
-      vi.stubEnv("OVERTCHAT_BUNDLED_SPEECH_TOKEN", "internal-token");
+      vi.stubEnv("FA_KI_AGENT_BUNDLED_SPEECH_TOKEN", "internal-token");
       vi.stubEnv("TTS_URL", "https://external.example/v1");
       const upstream = vi
         .fn()
@@ -57,8 +57,8 @@ describe("bundled speech transport", () => {
 
   it("preserves mobile multipart audio and the default JSON response", async () => {
     capability.mockReturnValue({ provider: "bundled", apiKey: null });
-    vi.stubEnv("OVERTCHAT_BUNDLED_STT_URL", "http://127.0.0.1:5093");
-    vi.stubEnv("OVERTCHAT_BUNDLED_SPEECH_TOKEN", "internal-token");
+    vi.stubEnv("FA_KI_AGENT_BUNDLED_STT_URL", "http://127.0.0.1:5093");
+    vi.stubEnv("FA_KI_AGENT_BUNDLED_SPEECH_TOKEN", "internal-token");
     const upstream = vi
       .fn()
       .mockResolvedValue(Response.json({ text: "Hello" }));
@@ -109,8 +109,8 @@ describe("bundled speech transport", () => {
       baseUrl: "https://external.example/v1",
       apiKey: "provider-key",
     });
-    vi.stubEnv("OVERTCHAT_BUNDLED_TTS_URL", "http://127.0.0.1:5093");
-    vi.stubEnv("OVERTCHAT_BUNDLED_SPEECH_TOKEN", "internal-token");
+    vi.stubEnv("FA_KI_AGENT_BUNDLED_TTS_URL", "http://127.0.0.1:5093");
+    vi.stubEnv("FA_KI_AGENT_BUNDLED_SPEECH_TOKEN", "internal-token");
     const upstream = vi.fn().mockResolvedValue(new Response("audio"));
     vi.stubGlobal("fetch", upstream);
     await proxySpeech(
@@ -130,8 +130,8 @@ describe("bundled speech transport", () => {
 
   it("falls back to the local speech service when none is configured", async () => {
     capability.mockReturnValue({ provider: "bundled", apiKey: null });
-    vi.stubEnv("OVERTCHAT_BUNDLED_TTS_URL", "");
-    vi.stubEnv("OVERTCHAT_BUNDLED_SPEECH_TOKEN", "");
+    vi.stubEnv("FA_KI_AGENT_BUNDLED_TTS_URL", "");
+    vi.stubEnv("FA_KI_AGENT_BUNDLED_SPEECH_TOKEN", "");
     vi.stubEnv("TTS_URL", "https://previous-external.example");
     const upstream = vi.fn().mockResolvedValue(new Response("audio"));
     vi.stubGlobal("fetch", upstream);

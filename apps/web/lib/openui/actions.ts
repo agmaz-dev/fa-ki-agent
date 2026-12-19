@@ -4,7 +4,7 @@ import {
   openUIActionOf,
   openUIFallbackText,
   type OpenUIAction,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { ChatRequestError } from "@/lib/chat/request";
 
 /** Called only for a user turn that will be committed, against owned history. */

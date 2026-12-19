@@ -143,7 +143,7 @@ function seedModel() {
 test("new chats submit without crypto.randomUUID on HTTP origins", async ({ page }) => {
   await page.goto(await setupUrl());
   await page.locator("#name").fill("HTTP Chat Tester");
-  await page.locator("#email").fill("http-chat@overtchat-test.local");
+  await page.locator("#email").fill("http-chat@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -184,7 +184,7 @@ test("a new chat keeps streaming when its URL moves to the saved chat", async ({
 }) => {
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Draft Handoff Tester");
-  await page.locator("#email").fill("draft-handoff@overtchat-test.local");
+  await page.locator("#email").fill("draft-handoff@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -227,7 +227,7 @@ test("sidebar tracks generation after leaving the active chat", async ({
 }) => {
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Sidebar Generation Tester");
-  await page.locator("#email").fill("sidebar-generation@overtchat-test.local");
+  await page.locator("#email").fill("sidebar-generation@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/", { timeout: 15_000 });
@@ -273,7 +273,7 @@ test("reload resumes an active chat stream", async ({ page }) => {
   await page.locator("#name").fill("Resumption Tester");
   await page
     .locator("#email")
-    .fill("resumption-admin@overtchat-test.local");
+    .fill("resumption-admin@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/", { timeout: 15_000 });
@@ -309,7 +309,7 @@ test("network restoration reconciles the same generation without restarting it",
 }) => {
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Foreground Tester");
-  await page.locator("#email").fill("foreground@overtchat-test.local");
+  await page.locator("#email").fill("foreground@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/", { timeout: 15_000 });
@@ -353,7 +353,7 @@ test("a send answered with a receipt is read from any event number, during the r
 }) => {
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Receipt Tester");
-  await page.locator("#email").fill("receipt@overtchat-test.local");
+  await page.locator("#email").fill("receipt@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/", { timeout: 15_000 });

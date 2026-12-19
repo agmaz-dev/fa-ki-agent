@@ -404,7 +404,7 @@ export const models = {
       availabilityTitle: "Availability",
       imageAvailabilityDescription: "Enabling this image model disables the other image model.",
       connectionDescription: "Configured models are shared by everyone on this server.",
-      endpointHint: "Address reachable from your OvertChat server.",
+      endpointHint: "Address reachable from your FA KI Agent server.",
       discoverModels: "Discover models",
       noModelsDiscovered: "No models found. Enter a model ID manually.",
       discoveredModels: "Discovered models",

@@ -159,7 +159,7 @@ describe("configured web search provider", () => {
     expect(init.headers).toMatchObject({
       Accept: "application/json",
       "Content-Type": "application/json",
-      "X-Keenable-Title": "OvertChat",
+      "X-Keenable-Title": "FA KI Agent",
     });
     expect(init.headers).not.toHaveProperty("X-API-Key");
     expect(JSON.parse(String(init.body))).toEqual({
@@ -421,7 +421,7 @@ describe("published Web Basics fetch integration", () => {
     vi.unstubAllGlobals();
   });
 
-  it("preserves OvertChat's native fetched-page contract for HTML", async () => {
+  it("preserves FA KI Agent's native fetched-page contract for HTML", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
@@ -436,10 +436,10 @@ describe("published Web Basics fetch integration", () => {
     );
 
     await expect(
-      fetchReadable("https://1.1.1.1/overtchat-html-contract"),
+      fetchReadable("https://1.1.1.1/fa-ki-agent-html-contract"),
     ).resolves.toMatchObject({
       kind: "text",
-      url: "https://1.1.1.1/overtchat-html-contract",
+      url: "https://1.1.1.1/fa-ki-agent-html-contract",
       title: "Test article",
       content: "Hello from the article body with enough useful words.",
       wordCount: 9,
@@ -463,7 +463,7 @@ describe("published Web Basics fetch integration", () => {
     );
 
     await expect(
-      fetchReadable("https://1.1.1.1/overtchat-text-pagination", {
+      fetchReadable("https://1.1.1.1/fa-ki-agent-text-pagination", {
         startIndex: 8_000,
       }),
     ).resolves.toMatchObject({
@@ -490,10 +490,10 @@ describe("published Web Basics fetch integration", () => {
     );
 
     await expect(
-      fetchReadable("https://1.1.1.1/overtchat-image-contract"),
+      fetchReadable("https://1.1.1.1/fa-ki-agent-image-contract"),
     ).resolves.toEqual({
       kind: "image",
-      url: "https://1.1.1.1/overtchat-image-contract",
+      url: "https://1.1.1.1/fa-ki-agent-image-contract",
       data: pngBytes,
       byteLength: pngBytes.byteLength,
       contentType: "image/png",
@@ -555,7 +555,7 @@ describe("fetch failures shown to users and models", () => {
     );
 
     await expect(
-      fetchReadable("https://1.1.1.1/overtchat-throttled"),
+      fetchReadable("https://1.1.1.1/fa-ki-agent-throttled"),
     ).rejects.toThrow("HTTP status 429");
   });
 });

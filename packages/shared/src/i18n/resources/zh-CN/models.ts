@@ -367,7 +367,7 @@ export const models: Translation["models"] = {
       availabilityTitle: "可用性",
       imageAvailabilityDescription: "启用此图像模型会禁用另一个图像模型。",
       connectionDescription: "已配置的模型供此服务器上的所有人共享。",
-      endpointHint: "你的 OvertChat 服务器可访问的地址。",
+      endpointHint: "你的 FA KI Agent 服务器可访问的地址。",
       discoverModels: "发现模型",
       noModelsDiscovered: "未找到模型。请手动输入模型 ID。",
       discoveredModels: "已发现的模型",

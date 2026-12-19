@@ -6,7 +6,7 @@ import { IntegrationError } from "@/lib/integrations/errors";
  * Google sends the browser here after approval. The client is a "Desktop app"
  * client, whose loopback redirect needs no registration and no public address,
  * so the flow works however this server is reached. Nothing listens on the
- * port: the user copies the address the browser ends on back into OvertChat.
+ * port: the user copies the address the browser ends on back into FA KI Agent.
  */
 export const GOOGLE_REDIRECT_URI = "http://localhost:1";
 
@@ -22,7 +22,7 @@ const REQUEST_TIMEOUT_MS = 15_000;
 
 /** End-to-end tests answer for Google from a local stand-in. */
 export function googleUrl(url: string): string {
-  const override = process.env.OVERTCHAT_E2E_GOOGLE_ORIGIN;
+  const override = process.env.FA_KI_AGENT_E2E_GOOGLE_ORIGIN;
   if (!override) return url;
   const { pathname, search } = new URL(url);
   return `${override}${pathname}${search}`;

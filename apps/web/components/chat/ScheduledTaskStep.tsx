@@ -7,7 +7,7 @@ import {
   type ScheduledTaskToolOutput,
   type ScheduledTaskToolPart,
   type ScheduledTaskToolTask,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 function TaskLine({ task }: { task: ScheduledTaskToolTask }) {
   const { t } = useTranslation();

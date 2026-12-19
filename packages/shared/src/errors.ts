@@ -129,7 +129,7 @@ export function apiError(
       i18n.t,
       status === 504 ? "speech_timeout" : undefined,
     );
-  // OvertChat's API error field is public display copy. Do not unwrap nested
+  // FA KI Agent's API error field is public display copy. Do not unwrap nested
   // provider payloads, interpret message text, or display unknown coded errors.
   else if (
     !code &&

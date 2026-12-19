@@ -1,7 +1,7 @@
 import type { UIMessage } from "ai";
 import { mapUploadReferences } from "./sharing-uploads";
 import { describe, expect, it } from "vitest";
-import { isGeneratedImage } from "@overtchat/shared";
+import { isGeneratedImage } from "@fa-ki-agent/shared";
 import { isSharedGeneratedImage, sharedMessages } from "./sharing";
 
 describe("shared content projection", () => {

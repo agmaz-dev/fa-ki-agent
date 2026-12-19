@@ -83,7 +83,7 @@ test.beforeEach(() => {
 async function signUpAdmin(page: Page) {
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Connector Admin");
-  await page.locator("#email").fill("connector-admin@overtchat-test.local");
+  await page.locator("#email").fill("connector-admin@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/", { timeout: 15_000 });
@@ -130,7 +130,7 @@ test("an administrator sets up Google access, then each person connects their ow
   const created = await page.request.post("/api/auth/admin/create-user", {
     headers: { Origin: String(testInfo.project.use.baseURL) },
     data: {
-      email: "connector-member@overtchat-test.local",
+      email: "connector-member@fa-ki-agent-test.local",
       name: "Connector Member",
       password: "test-password-123",
       role: "user",
@@ -144,7 +144,7 @@ test("an administrator sets up Google access, then each person connects their ow
   try {
     const member = await memberContext.newPage();
     await member.goto("/login");
-    await member.locator("#email").fill("connector-member@overtchat-test.local");
+    await member.locator("#email").fill("connector-member@fa-ki-agent-test.local");
     await member.locator("#password").fill("test-password-123");
     await member.getByRole("button", { name: "Sign in", exact: true }).click();
     await member.waitForURL("**/");
@@ -288,7 +288,7 @@ test("a sign-in that Google does not fully grant leaves nothing connected", asyn
     );
   await first.dialog.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(first.dialog).toContainText(
-    "Google did not grant the access OvertChat asked for. Start again and keep the checkboxes on Google's page ticked.",
+    "Google did not grant the access FA KI Agent asked for. Start again and keep the checkboxes on Google's page ticked.",
   );
   expect(revoked).toEqual(["refresh-1"]);
 

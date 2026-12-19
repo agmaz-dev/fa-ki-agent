@@ -128,7 +128,7 @@ class CodecTests(unittest.TestCase):
     def test_coreml_helper_is_reused_and_unloaded(self):
         models = server.Models.__new__(server.Models)
         models.stt = None
-        models.stt_binary = Path("OvertChatParakeet")
+        models.stt_binary = Path("FaKiAgentParakeet")
         models.stt_model = Path("parakeet")
         helper = """
 import json
@@ -241,7 +241,7 @@ class OwnVoiceTests(unittest.TestCase):
         (voices / "eigene.wav").write_bytes(b"RIFF")
         (voices / "eigene.json").write_text('{"label": "Eigene Stimme", "text": "Ein gesprochener Satz."}')
         (voices / "kaputt.json").write_text("{nicht json")
-        env = patch.dict(server.os.environ, {"OVERTCHAT_SPEECH_CACHE": self.directory.name})
+        env = patch.dict(server.os.environ, {"FA_KI_AGENT_SPEECH_CACHE": self.directory.name})
         env.start()
         self.addCleanup(env.stop)
         FakeModels.spoken_voices = []

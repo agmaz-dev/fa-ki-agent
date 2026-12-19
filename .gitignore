@@ -56,7 +56,7 @@ yarn-error.log*
 .env*.local
 
 # Google service account JSON keys (any *.json at repo root looking like a key)
-/overtchat-*.json
+/fa-ki-agent-*.json
 /*-service-account*.json
 
 # local-only compose overrides (per-developer)
@@ -100,11 +100,11 @@ apps/desktop/release-baseline/
 /apps/web/public/openui/
 
 # Feri: lokale Sicherungen, App-Kopien und Bildschirmfotos (bleiben auf dem Mac)
-/OvertChat-Lokal/
+/FA-KI-Agent-Lokal/
 /Sicherung-*.app/
 /Zurueckgenommene-Version.*/
 /Lokale-Version-Sicherung.*/
-/.install-overtchat-*/
+/.install-fa-ki-agent-*/
 /*.patch
 /*.jpg
 /Vorschau-Entscheidungen.md

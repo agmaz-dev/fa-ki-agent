@@ -10,7 +10,7 @@ Ein kleiner Dienst auf dem Mac (nur 127.0.0.1) für:
 
 Die Web-App der Mac-App erreicht ihn über 127.0.0.1.
 Steuer-Endpunkte (/api/...) brauchen das Bearer-Token aus LOCAL_AI_TOKEN_FILE;
-der Chat-Endpunkt (/v1/...) ebenfalls, damit nur OvertChat ihn nutzt.
+der Chat-Endpunkt (/v1/...) ebenfalls, damit nur FA KI Agent ihn nutzt.
 """
 
 from __future__ import annotations
@@ -44,17 +44,17 @@ HOME = Path.home()
 BASE = Path(os.environ.get("LOCAL_AI_MODELS_DIR", str(HOME / "KI-Modelle")))
 MODELS_DIR = BASE / "Modelle"
 TUNED_DIR = BASE / "Angepasst"
-STATE_DIR = HOME / ".local/share/overtchat/local-ai"
+STATE_DIR = HOME / ".local/share/fa-ki-agent/local-ai"
 JOBS_DIR = STATE_DIR / "training"
 SETTINGS_FILE = STATE_DIR / "settings.json"
 PY = sys.executable
 OMLX_PORT = 5099
-# Eingebaute oMLX-Engine: liegt in der App (Resources/overtchat-omlx), Daten hier.
+# Eingebaute oMLX-Engine: liegt in der App (Resources/fa-ki-agent-omlx), Daten hier.
 OMLX_DIR = STATE_DIR.parent / "omlx"
 OMLX_KEY_FILE = OMLX_DIR / "api-key"
 OMLX_HOME_FILE = STATE_DIR / "omlx-home"
 LLAMA_HOME_FILE = STATE_DIR / "llama-home"
-OMLX_DEFAULT_HOME = Path("/Applications/FA KI Agent.app/Contents/Resources/overtchat-omlx")
+OMLX_DEFAULT_HOME = Path("/Applications/FA KI Agent.app/Contents/Resources/fa-ki-agent-omlx")
 MLX_PORT = 5096
 LLAMA_PORT = 5097
 VLM_PORT = 5098
@@ -471,7 +471,7 @@ def download_worker():
     from huggingface_hub import HfApi, snapshot_download
 
     request = json.loads(sys.stdin.readline())
-    # If OvertChat stops the service, also stop downloading and keep the partial files.
+    # If FA KI Agent stops the service, also stop downloading and keep the partial files.
     def stop_on_disconnect():
         while os.read(sys.stdin.fileno(), 4096):
             pass
@@ -740,7 +740,7 @@ def llama_server_path() -> str | None:
 
 
 def named_llama_server(executable: str) -> str:
-    """Keep the Homebrew runtime layout and give its process an OvertChat name."""
+    """Keep the Homebrew runtime layout and give its process an FA KI Agent name."""
     source = Path(executable).resolve()
     libraries = source.parent.parent / "lib"
     if sys.platform != "darwin" or not libraries.is_dir():
@@ -801,7 +801,7 @@ def omlx_take_over_settings() -> None:
         try:
             data = json.loads(settings.read_text(encoding="utf-8"))
             changed = False
-            # Die OvertChat-Engine ist nur lokal erreichbar und meldet sich selbst nicht an.
+            # Die FA-KI-Agent-Engine ist nur lokal erreichbar und meldet sich selbst nicht an.
             for section, key, value in (("server", "host", HOST), ("server", "port", OMLX_PORT),
                                         ("server", "auto_start_on_launch", False),
                                         ("model", "model_dirs", [str(MODELS_DIR)]), ("model", "model_dir", str(MODELS_DIR))):
@@ -906,7 +906,7 @@ def omlx_model(model: str) -> str:
     raise RuntimeError(f"oMLX führt {folder.name} nicht in /v1/models. Bitte Modellordner prüfen.")
 
 
-# Pro-Modell-Einstellungen der eingebauten oMLX-Engine, die OvertChat anbietet.
+# Pro-Modell-Einstellungen der eingebauten oMLX-Engine, die FA KI Agent anbietet.
 OMLX_MODEL_DEFAULTS = {
     "moe_expert_offload_enabled": False,
     "moe_expert_offload_resident_fraction": 0.25,
@@ -1488,13 +1488,14 @@ training = Training()
 
 def _agent_paths() -> list[tuple[str, str, list[str]]]:
     home = Path.home()
+    managed = STATE_DIR.parent / "agents"
     claude = sorted(glob.glob(str(home / "Library/Application Support/Claude/claude-code/*/*/claude.app/Contents/MacOS/claude")))
     return [
-        ("cc", "Claude Code", claude[-1:] + [str(home / ".local/bin/claude"), "/opt/homebrew/bin/claude"]),
-        ("cx", "Codex", ["/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex", "/opt/homebrew/bin/codex"]),
-        ("ag", "Gemini / Antigravity", [str(home / ".local/bin/agy"), "/opt/homebrew/bin/agy"]),
-        ("he", "Hermes", [str(home / ".local/bin/hermes")]),
-        ("oc", "OpenCode", [str(home / ".opencode/bin/opencode"), "/opt/homebrew/bin/opencode", str(home / ".local/bin/opencode")]),
+        ("cc", "Claude Code", claude[-1:] + [str(managed / "claude/node_modules/.bin/claude"), str(home / ".local/bin/claude"), "/opt/homebrew/bin/claude"]),
+        ("cx", "Codex", [str(managed / "codex/node_modules/.bin/codex"), str(home / ".local/bin/codex"), "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex", "/opt/homebrew/bin/codex"]),
+        ("ag", "Gemini / Antigravity", [str(managed / "bin/agy"), str(home / ".local/bin/agy"), "/opt/homebrew/bin/agy"]),
+        ("he", "Hermes", [str(home / ".local/bin/hermes"), str(home / ".hermes/hermes-agent/venv/bin/hermes")]),
+        ("oc", "OpenCode", [str(managed / "opencode/node_modules/.bin/opencode"), str(home / ".opencode/bin/opencode"), "/opt/homebrew/bin/opencode", str(home / ".local/bin/opencode")]),
     ]
 
 
@@ -1584,7 +1585,7 @@ def list_agents(force: bool = False) -> list[dict]:
 
 # --------------------------------------------------------------------------- Team (Agenten)
 
-TEAM_DIR = HOME / "Desktop" / "Claude" / "OvertChat-Team"
+TEAM_DIR = HOME / "Desktop" / "Claude" / "FA-KI-Agent-Team"
 TEAM_NAMES = {"cc": "Claude Code", "cx": "Codex", "ag": "Gemini / Antigravity", "he": "Hermes",
               "lo": "Lokales Modell", "or": "OpenRouter"}
 TEAM_TIMEOUT = 60 * 60
@@ -1877,7 +1878,7 @@ def _exec_folder_tool(folder: str, name: str, args: dict, member: dict | None) -
                 url = target.as_uri()
             if member is not None:
                 member["output"] = f"Öffnet Vorschau: {raw_target} …"
-            browser_req = HOME / ".local/share/overtchat/mac-tools/browser-open"
+            browser_req = HOME / ".local/share/fa-ki-agent/mac-tools/browser-open"
             browser_req.parent.mkdir(parents=True, exist_ok=True)
             browser_req.write_text(url + "\n", encoding="utf-8")
             return f"Im rechten Browser-Panel geöffnet: {url}"
@@ -2014,7 +2015,7 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
         prompt += (
             "\n\nHinweis (FA KI Agent): Rechts neben dem Chat gibt es ein integriertes Webbrowser-Panel. "
             "HTML-Vorschauen in einem ```html-Codeblock können dort direkt angezeigt werden; alternativ öffnet eine "
-            "URL oder file://-Zeile in ~/.local/share/overtchat/mac-tools/browser-open die Seite sofort im rechten Browser."
+            "URL oder file://-Zeile in ~/.local/share/fa-ki-agent/mac-tools/browser-open die Seite sofort im rechten Browser."
         )
     if run.get("history"):
         prompt = (f"Bisheriger Verlauf dieses Chats (zum Zusammenhang):\n{run['history']}\n\n"
@@ -2600,11 +2601,31 @@ class Handler(BaseHTTPRequestHandler):
         self._json(404, {"error": "not found"})
 
 
+def prepare_default_model():
+    marker = STATE_DIR / "standard-model-configured"
+    if marker.exists():
+        return
+    if list_models():
+        marker.touch()
+        return
+    target = MODELS_DIR / safe_name("ggml-org/Qwen3-0.6B-GGUF")
+    try:
+        job = start_download("ggml-org/Qwen3-0.6B-GGUF", "gguf", "Qwen3 0.6B", "", "Q4_0")
+        while downloads.get(job["id"], {}).get("status") in ACTIVE_DOWNLOADS:
+            time.sleep(1)
+        if target.is_dir() and not read_meta(target).get("downloading") and any(target.glob("*.gguf")):
+            marker.touch()
+    except (OSError, ValueError) as error:
+        log("Standardmodell konnte nicht eingerichtet werden:", error)
+
+
 def main():
     if not Path(TOKEN_FILE).exists():
         Path(TOKEN_FILE).write_text(uuid.uuid4().hex + uuid.uuid4().hex)
         os.chmod(TOKEN_FILE, 0o600)
     _load_team_chats()
+    if os.environ.get("FA_KI_AGENT_PREPARE_DEFAULT_MODEL") == "1":
+        threading.Thread(target=prepare_default_model, daemon=True).start()
     log(f"Lokale KI läuft auf {HOST}:{PORT}, Modelle in {BASE}")
     def stop_service(_signum, _frame):
         raise SystemExit(0)

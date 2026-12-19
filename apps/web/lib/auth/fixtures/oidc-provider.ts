@@ -43,7 +43,7 @@ export async function startOidcProvider(): Promise<OidcTestProvider> {
 
   const provider: OidcTestProvider = {
     issuer: "",
-    clientId: "overtchat-test",
+    clientId: "fa-ki-agent-test",
     clientSecret: "test-client-secret",
     user: null,
     redirectUris: [],

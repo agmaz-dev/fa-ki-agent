@@ -12,10 +12,10 @@ cd "$root"
 build_dir=${1:?Temporären Ausgabeordner außerhalb des Schreibtischs angeben}
 mkdir -p "$build_dir"
 build_dir=$(cd "$build_dir" && pwd)
-node_bin=${OVERTCHAT_NODE:-$(command -v node)}
-sign_identity=${OVERTCHAT_SIGN_IDENTITY:--}
+node_bin=${FA_KI_AGENT_NODE:-$(command -v node)}
+sign_identity=${FA_KI_AGENT_SIGN_IDENTITY:--}
 python_version=3.12.12
-model_dir=${OVERTCHAT_PARAKEET_MODEL_DIR:-"$build_dir/parakeet-tdt-0.6b-v3-coreml"}
+model_dir=${FA_KI_AGENT_PARAKEET_MODEL_DIR:-"$build_dir/parakeet-tdt-0.6b-v3-coreml"}
 
 case "$(file -b "$node_bin")" in *arm64*) ;; *) echo "Node muss arm64 sein: $node_bin" >&2; exit 1 ;; esac
 if otool -L "$node_bin" | grep -q /opt/homebrew; then
@@ -42,8 +42,8 @@ swift_args=(--package-path speech/apple/coreml --scratch-path "$build_dir/swift"
 swift build --build-system native "${swift_args[@]}" || swift build "${swift_args[@]}"
 
 package_args=(--arm64 --config.directories.output="$build_dir/desktop" --config.mac.minimumSystemVersion=15.0)
-if [[ -n ${OVERTCHAT_ELECTRON_DIST:-} ]]; then
-  package_args+=(--config.electronDist="$OVERTCHAT_ELECTRON_DIST")
+if [[ -n ${FA_KI_AGENT_ELECTRON_DIST:-} ]]; then
+  package_args+=(--config.electronDist="$FA_KI_AGENT_ELECTRON_DIST")
 fi
 npm run package:mac -w apps/desktop -- "${package_args[@]}"
 
@@ -51,24 +51,27 @@ app="$build_dir/desktop/mac-arm64/FA KI Agent.app"
 resources="$app/Contents/Resources"
 
 # Sprachdienst mit CoreML-Diktat.
-speech="$resources/overtchat-speech"
+speech="$resources/fa-ki-agent-speech"
 mkdir -p "$speech/parakeet"
 cp speech/apple/server.py speech/apple/german_speech.py "$speech/"
 ditto speech/apple/voices "$speech/voices"
-cp "$build_dir/swift/release/OvertChatParakeet" "$speech/parakeet/"
+cp "$build_dir/swift/release/FaKiAgentParakeet" "$speech/parakeet/"
 cp "$build_dir/swift/checkouts/FluidAudio/LICENSE" "$speech/parakeet/FluidAudio-LICENSE.txt"
 ditto "$model_dir" "$speech/parakeet/parakeet-tdt-0.6b-v3-coreml"
 rm -rf "$speech/parakeet/parakeet-tdt-0.6b-v3-coreml/.cache"
 
 # Eingebauter Webserver mit eigenem Node.
 standalone="apps/web/.next/standalone"
-backend="$resources/overtchat-local"
+backend="$resources/fa-ki-agent-local"
 test -f "$standalone/apps/web/server.js"
 ditto "$standalone" "$backend"
 ditto apps/web/.next/static "$backend/apps/web/.next/static"
 ditto apps/web/public "$backend/apps/web/public"
 test -f "$backend/apps/web/drizzle/meta/_journal.json"
 python3 scripts/feri/bundle-local-node.py "$node_bin" "$backend/runtime"
+npm_root=$(python3 -c 'from pathlib import Path; import shutil; print(Path(shutil.which("npm")).resolve().parent.parent)')
+test -f "$npm_root/bin/npm-cli.js"
+ditto "$npm_root" "$backend/runtime/npm"
 env -i HOME="$HOME" PATH=/usr/bin:/bin "$backend/runtime/bin/node" -e '
   const root = require("node:path").resolve(process.argv[1]);
   const Database = require(require.resolve("better-sqlite3", { paths: [root] }));
@@ -78,7 +81,7 @@ env -i HOME="$HOME" PATH=/usr/bin:/bin "$backend/runtime/bin/node" -e '
 ' "$backend/apps/web"
 
 # Dienste: lokale KI, Mac-Werkzeuge, Python für den Sprachdienst.
-services="$resources/overtchat-services"
+services="$resources/fa-ki-agent-services"
 mkdir -p "$services"
 uv python install "$python_version"
 python_bin=$(uv python find --managed-python "$python_version")
@@ -88,6 +91,7 @@ uv pip install --python "$services/python/bin/python3.12" --break-system-package
   -r scripts/feri/services/requirements.txt
 find "$services/python" -name __pycache__ -type d -prune -exec rm -rf {} +
 cp scripts/feri/installer/install-services.sh "$services/install.sh"
+cp scripts/feri/installer/install-agents.sh "$services/install-agents.sh"
 chmod 755 "$services/install.sh"
 cp scripts/feri/local-ai/server.py "$services/local-ai-server.py"
 cp scripts/feri/mac-tools/server.py "$services/mac-tools-server.py"
@@ -103,7 +107,7 @@ PLAYWRIGHT_BROWSERS_PATH="$services/browser" "$service_python" -m playwright ins
 
 # Use the official oMLX Sequoia release for the portable engine and Python layers.
 omlx_version=0.8.5
-omlx_source=${OVERTCHAT_OMLX_SOURCE:-}
+omlx_source=${FA_KI_AGENT_OMLX_SOURCE:-}
 if [[ -z $omlx_source ]]; then
   omlx_sha256=ff087eba871e4394dab2427b296c080e93c139c83cb438e8c7d861193b339e5b
   omlx_dmg="$build_dir/oMLX-$omlx_version-macos15-sequoia.dmg"
@@ -115,7 +119,7 @@ if [[ -z $omlx_source ]]; then
   trap 'hdiutil detach "$omlx_mount"' EXIT
   omlx_source="$omlx_mount/oMLX.app/Contents/Resources"
 fi
-omlx="$resources/overtchat-omlx"
+omlx="$resources/fa-ki-agent-omlx"
 mkdir -p "$omlx"
 for part in Python omlx omlx_web; do ditto "$omlx_source/$part" "$omlx/$part"; done
 if [[ -n ${omlx_mount:-} ]]; then
@@ -139,14 +143,14 @@ curl -fsSL -o "$llama_download/llama.tar.gz" \
   "https://github.com/ggml-org/llama.cpp/releases/download/$llama_version/llama-$llama_version-bin-macos-arm64.tar.gz"
 echo "$llama_sha256  $llama_download/llama.tar.gz" | shasum -a 256 -c -
 tar -xzf "$llama_download/llama.tar.gz" -C "$llama_download"
-llama="$resources/overtchat-llama"
+llama="$resources/fa-ki-agent-llama"
 mkdir -p "$llama"
 cp -P "$llama_download/llama-$llama_version/llama-server" "$llama_download/llama-$llama_version/LICENSE" \
   "$llama_download/llama-$llama_version/"*.dylib "$llama/"
 printf 'llama.cpp %s (ggml-org/llama.cpp), MIT License. Only llama-server and its libraries.\n' "$llama_version" > "$llama/NOTICE.txt"
 "$llama/llama-server" --version
 
-codesign --force -s "$sign_identity" "$speech/parakeet/OvertChatParakeet"
+codesign --force -s "$sign_identity" "$speech/parakeet/FaKiAgentParakeet"
 codesign --force --deep -s "$sign_identity" "$app"
 codesign --verify --deep --strict "$app"
 

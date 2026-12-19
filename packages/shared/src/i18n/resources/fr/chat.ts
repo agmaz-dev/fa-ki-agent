@@ -538,7 +538,7 @@ export const chat: Translation["chat"] = {
       permission:
         "Accès au microphone refusé. Autorisez-le dans les paramètres de votre navigateur pour dicter.",
       insecureContext:
-        "L’accès au microphone nécessite HTTPS sur cette adresse. Ouvrez OvertChat en HTTPS ou utilisez localhost sur l’ordinateur qui exécute le serveur.",
+        "L’accès au microphone nécessite HTTPS sur cette adresse. Ouvrez FA KI Agent en HTTPS ou utilisez localhost sur l’ordinateur qui exécute le serveur.",
       unsupported:
         "Votre navigateur ne prend pas en charge l’enregistrement audio.",
       empty: "Aucune parole détectée. Réessayez.",

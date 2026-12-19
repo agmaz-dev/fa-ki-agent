@@ -3,9 +3,9 @@ import type { UIMessage } from "ai";
 import {
   getContextMeterValues,
   type ContextMeterValues,
-} from "@overtchat/shared/context-meter";
-import { readMessageStats } from "@overtchat/shared/message-stats";
-import type { UsageTotals } from "@overtchat/shared/usage";
+} from "@fa-ki-agent/shared/context-meter";
+import { readMessageStats } from "@fa-ki-agent/shared/message-stats";
+import type { UsageTotals } from "@fa-ki-agent/shared/usage";
 import { useChatPreferences } from "@/lib/chatPreferences";
 import { useChatUsageTotals } from "@/lib/queries/chatUsage";
 

@@ -3,7 +3,7 @@ import {
   formatQuotedMessage,
   normalizeQuoteText,
   splitQuotedMessage,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 describe("normalizeQuoteText", () => {
   it("trims the selection and keeps it verbatim", () => {

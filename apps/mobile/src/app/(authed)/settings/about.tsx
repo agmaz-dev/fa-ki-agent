@@ -15,7 +15,7 @@ export default function About() {
   return (
     <SettingsPage title={t("settings.mobile.index.about")}>
       {/* eslint-disable-next-line i18next/no-literal-string -- product name */}
-      <Section title="OvertChat">
+      <Section title="FA KI Agent">
         <Row
           title={t("settings.mobile.about.appVersion")}
           value={Constants.expoConfig?.version ?? t("settings.mobile.about.unknown")}

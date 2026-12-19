@@ -1,4 +1,4 @@
-import type { ReplyLifecycle } from "@overtchat/shared";
+import type { ReplyLifecycle } from "@fa-ki-agent/shared";
 
 /**
  * What a browser tells the reply reader. A page keeps its connections while

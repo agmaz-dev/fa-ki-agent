@@ -47,9 +47,9 @@ function unloadLegacyJob(label: string): void {
 export function startSpeechService(): void {
   if (process.platform !== "darwin" || !existsSync(agents)) return;
   for (const name of readdirSync(agents)) {
-    if (!/^com\.overtchat\.speech\.[a-f0-9]+\.plist$/.test(name) &&
-        name !== "de.agmaz.overtchatferi.mactools.plist" &&
-        name !== "de.agmaz.overtchatferi.localai.plist") continue;
+    if (!/^com\.fa-ki-agent\.speech\.[a-f0-9]+\.plist$/.test(name) &&
+        name !== "de.agmaz.fakiagent.mactools.plist" &&
+        name !== "de.agmaz.fakiagent.localai.plist") continue;
 
     const label = name.slice(0, -".plist".length);
     if (services.has(label)) continue;
@@ -57,10 +57,10 @@ export function startSpeechService(): void {
       const config = JSON.parse(execFileSync("/usr/bin/plutil", [
         "-convert", "json", "-o", "-", path.join(agents, name),
       ], { encoding: "utf8", timeout: 5000 })) as ServiceConfig;
-      const resources = path.join(process.resourcesPath, "overtchat-speech");
+      const resources = path.join(process.resourcesPath, "fa-ki-agent-speech");
       const bundledServer = path.join(resources, "server.py");
       const args = [...config.ProgramArguments];
-      const useBundledSpeech = name.startsWith("com.overtchat.speech.") && existsSync(bundledServer);
+      const useBundledSpeech = name.startsWith("com.fa-ki-agent.speech.") && existsSync(bundledServer);
       if (useBundledSpeech) {
         const serverIndex = args.findIndex((argument) => path.basename(argument) === "server.py");
         if (serverIndex < 1) throw new Error("Missing speech server in LaunchAgent");
@@ -75,7 +75,7 @@ export function startSpeechService(): void {
           env: {
             ...process.env,
             ...config.EnvironmentVariables,
-            ...(useBundledSpeech ? { OVERTCHAT_COREML_RESOURCES: resources } : {}),
+            ...(useBundledSpeech ? { FA_KI_AGENT_COREML_RESOURCES: resources } : {}),
           },
           stdio: ["pipe", log, log],
         });

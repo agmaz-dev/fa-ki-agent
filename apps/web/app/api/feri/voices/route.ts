@@ -13,12 +13,12 @@ function speechBase(): { url: string; token: string | null } | null {
   if (tts.provider === "disabled") return null;
   const base =
     tts.provider === "bundled"
-      ? process.env.OVERTCHAT_BUNDLED_TTS_URL || "http://127.0.0.1:5093"
+      ? process.env.FA_KI_AGENT_BUNDLED_TTS_URL || "http://127.0.0.1:5093"
       : tts.baseUrl || process.env.TTS_URL;
   if (!base) return null;
   const token =
     tts.provider === "bundled"
-      ? process.env.OVERTCHAT_BUNDLED_SPEECH_TOKEN || null
+      ? process.env.FA_KI_AGENT_BUNDLED_SPEECH_TOKEN || null
       : tts.apiKey;
   return { url: base.replace(/\/$/u, "").replace(/\/v1$/u, ""), token };
 }

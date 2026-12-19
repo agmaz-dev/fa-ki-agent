@@ -12,7 +12,7 @@ import {
   chatTitleRefetchInterval,
   getChatQueueStore,
   type ChatKind,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { CHAT_MESSAGE_PAGE_SIZE } from "@/lib/chat/history";
 import { chatKeys, libraryKeys } from "@/lib/queries/keys";
 import type { ChatUsageResponse } from "@/lib/usage/types";

@@ -7,7 +7,7 @@ import {
   BottomSheetScrollView,
 } from "@gorhom/bottom-sheet";
 import { SheetBackdrop, SheetHandle } from "@/components/ui/SheetChrome";
-import type { PublicModelConfig } from "@overtchat/shared";
+import type { PublicModelConfig } from "@fa-ki-agent/shared";
 import * as Haptics from "expo-haptics";
 import { forwardRef, useCallback } from "react";
 import {

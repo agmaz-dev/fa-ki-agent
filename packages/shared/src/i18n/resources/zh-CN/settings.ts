@@ -30,7 +30,7 @@ export const settings: Translation["settings"] = {
   },
   appearance: {
     title: "外观",
-    description: "选择 OvertChat 的外观和阅读体验。",
+    description: "选择 FA KI Agent 的外观和阅读体验。",
     display: {
       title: "显示",
       description: "保存在此设备上。",
@@ -60,8 +60,8 @@ export const settings: Translation["settings"] = {
   },
   alerts: {
     title: "提醒",
-    description: "当对话回复在后台完成时提醒你。仅限此设备，且仅在 OvertChat 打开时有效。",
-    descriptionWithAgents: "当对话回复在后台完成，或智能体需要你处理、完成或失败时提醒你。仅限此设备，且仅在 OvertChat 打开时有效；否则会通知你的手机。",
+    description: "当对话回复在后台完成时提醒你。仅限此设备，且仅在 FA KI Agent 打开时有效。",
+    descriptionWithAgents: "当对话回复在后台完成，或智能体需要你处理、完成或失败时提醒你。仅限此设备，且仅在 FA KI Agent 打开时有效；否则会通知你的手机。",
     sound: {
       title: "播放提示音",
       description: "回复完成时播放一声简短的提示音。",

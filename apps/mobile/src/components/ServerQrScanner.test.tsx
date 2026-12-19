@@ -1,5 +1,5 @@
 import { I18nextProvider } from "react-i18next";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import React, { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
@@ -156,7 +156,7 @@ it("connects automatically after one scan and releases the camera", async () => 
   expect(container.querySelector("input")?.value).toBe("");
   mocks.connect.mockResolvedValue({
     ok: true,
-    json: async () => ({ ok: true, name: "overtchat" }),
+    json: async () => ({ ok: true, name: "fa-ki-agent" }),
   });
   await click("Scan QR code");
   await act(async () => {
@@ -181,7 +181,7 @@ it("rejects a store code and allows retry, then cancellation without changing th
   await click("Scan QR code");
   await act(async () =>
     mocks.scan?.({
-      data: "https://apps.apple.com/us/app/overtchat/id6812165221",
+      data: "https://apps.apple.com/us/app/fa-ki-agent/id6812165221",
     }),
   );
   expect(container.textContent).toContain("That code isn’t a server address");
@@ -224,13 +224,13 @@ it("keeps an unreachable scanned address available for editing or retry", async 
   expect(mocks.replace).not.toHaveBeenCalled();
   mocks.connect.mockResolvedValueOnce({
     ok: true,
-    json: async () => ({ ok: true, name: "overtchat" }),
+    json: async () => ({ ok: true, name: "fa-ki-agent" }),
   });
   await click("Retry");
   expect(mocks.replace).toHaveBeenCalledWith("/login");
 });
 
-it("rejects a reachable address that is not an OvertChat server", async () => {
+it("rejects a reachable address that is not an FA KI Agent server", async () => {
   mocks.connect.mockResolvedValueOnce({
     ok: true,
     json: async () => ({ ok: true, name: "other" }),
@@ -238,7 +238,7 @@ it("rejects a reachable address that is not an OvertChat server", async () => {
   await click("Scan QR code");
   await act(async () => mocks.scan?.({ data: "https://example.com" }));
   expect(container.textContent).toContain(
-    "doesn't look like an OvertChat server",
+    "doesn't look like an FA KI Agent server",
   );
   expect(mocks.setServer).not.toHaveBeenCalled();
   expect(mocks.replace).not.toHaveBeenCalled();
@@ -263,7 +263,7 @@ it.each(["response", "body"])(
   async (stage) => {
     let resolve!: (value: unknown) => void;
     const pending = new Promise((done) => { resolve = done; });
-    const body = { ok: true, name: "overtchat" };
+    const body = { ok: true, name: "fa-ki-agent" };
     const response = {
       ok: true,
       json: () => stage === "body" ? pending : Promise.resolve(body),

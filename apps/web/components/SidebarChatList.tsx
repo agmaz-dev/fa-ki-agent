@@ -16,7 +16,7 @@ import {
   PinOff,
   Trash2,
 } from "lucide-react";
-import type { ChatKind } from "@overtchat/shared";
+import type { ChatKind } from "@fa-ki-agent/shared";
 import { cn } from "@/lib/utils";
 import { groupByDate } from "@/lib/dateGroups";
 import {

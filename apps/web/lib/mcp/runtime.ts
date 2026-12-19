@@ -1,6 +1,6 @@
 import "server-only";
 import type { MCPClient } from "@ai-sdk/mcp";
-import { mcpToolNames } from "@overtchat/shared";
+import { mcpToolNames } from "@fa-ki-agent/shared";
 import type { ToolSet } from "ai";
 import type { McpServerRow } from "@/lib/db/mcpServers";
 import {
@@ -156,7 +156,7 @@ function toolsForServers(servers: Map<string, McpServerView>): ToolSet {
   return tools;
 }
 
-/** Owns the live MCP connections for exactly one OvertChat conversation. */
+/** Owns the live MCP connections for exactly one FA KI Agent conversation. */
 export class McpRuntime {
   private current: RuntimeSnapshot | null = null;
   private operation: Promise<void> = Promise.resolve();

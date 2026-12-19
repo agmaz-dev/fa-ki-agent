@@ -2,14 +2,14 @@
 import PackageDescription
 
 let package = Package(
-    name: "OvertChatParakeet",
+    name: "FaKiAgentParakeet",
     platforms: [.macOS(.v14)],
     dependencies: [
         .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.9.0"),
     ],
     targets: [
         .executableTarget(
-            name: "OvertChatParakeet",
+            name: "FaKiAgentParakeet",
             dependencies: [.product(name: "FluidAudio", package: "FluidAudio")]
         ),
     ]

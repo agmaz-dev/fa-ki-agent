@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { resolveChatModelId } from "@overtchat/shared";
+import { resolveChatModelId } from "@fa-ki-agent/shared";
 const models = [{ id: "a" }, { id: "b" }, { id: "c" }];
 it("uses the chat selection, then the default, then the first available model", () => {
   expect(resolveChatModelId(models, "c", "a")).toBe("c");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combinePricedUsage, type UsageTotals } from "@overtchat/shared/usage";
+import { combinePricedUsage, type UsageTotals } from "@fa-ki-agent/shared/usage";
 import { formatNanoUsd, getCostCoverage } from "./cost";
 
 function totals(

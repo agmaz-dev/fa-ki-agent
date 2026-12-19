@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiUrl } from "@/lib/api-url";
 import { modelConfigKeys } from "@/lib/queries/keys";
-import type { ReasoningEffort } from "@overtchat/shared";
+import type { ReasoningEffort } from "@fa-ki-agent/shared";
 
 /** FA KI Agent: browser side of the local AI service on the Mac. */
 
@@ -152,7 +152,7 @@ export function useLocalModels(enabled = true) {
     queryFn: () => localAi<{ models: LocalModel[]; downloads: Download[] }>("models"),
     retry: false,
     refetchInterval: (query) =>
-      query.state.data?.downloads.some(isActiveDownload) ? 1500 : false,
+      (!query.state.data || query.state.data.downloads.some(isActiveDownload)) ? 1500 : false,
   });
 }
 

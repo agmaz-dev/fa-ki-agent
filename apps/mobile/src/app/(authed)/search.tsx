@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { FlashList } from "@shopify/flash-list";
-import type { SearchHit } from "@overtchat/shared";
+import type { SearchHit } from "@fa-ki-agent/shared";
 import { router, Stack } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {

@@ -19,7 +19,7 @@ export const services: Translation["services"] = {
   capabilities: {
     search: {
       title: "Recherche web",
-      description: "Choisissez le premier fournisseur qu’OvertChat essaie.",
+      description: "Choisissez le premier fournisseur qu’FA KI Agent essaie.",
       providerLabel: "Fournisseur de recherche web",
       updatedTitle: "Recherche web mise à jour",
       updateErrorTitle: "Impossible de mettre à jour la recherche web",
@@ -70,10 +70,10 @@ export const services: Translation["services"] = {
     keenableKeyConfiguredDescription:
       "Une clé est configurée. Laissez ce champ vide pour la conserver. Avec sa politique de données par défaut, Keenable journalise la requête, les résultats, l’IP du serveur et l’agent utilisateur, avec ou sans clé, sans durée de conservation fixe.",
     keenableKeyOptionalDescription:
-      "Facultatif. Sans clé keen_, OvertChat utilise l’accès à l’API Keenable sans clé, soumis à une limite de débit. Avec sa politique de données par défaut, Keenable journalise la requête, les résultats, l’IP du serveur et l’agent utilisateur, avec ou sans clé, sans durée de conservation fixe.",
+      "Facultatif. Sans clé keen_, FA KI Agent utilise l’accès à l’API Keenable sans clé, soumis à une limite de débit. Avec sa politique de données par défaut, Keenable journalise la requête, les résultats, l’IP du serveur et l’agent utilisateur, avec ou sans clé, sans durée de conservation fixe.",
     searchOrderTitle: "Ordre de recherche",
     searchOrderDescription:
-      "Si votre fournisseur principal échoue, OvertChat essaie des fournisseurs de recherche gratuits.",
+      "Si votre fournisseur principal échoue, FA KI Agent essaie des fournisseurs de recherche gratuits.",
     modelTitle: "Modèle",
     defaultVoiceTitle: "Voix par défaut",
   },
@@ -110,7 +110,7 @@ export const services: Translation["services"] = {
         "Une clé est enregistrée. Laissez vide pour la conserver.",
       apiKeyEmptyHint: "Saisissez la clé de votre fournisseur.",
       searchFallbackNote:
-        "Lorsque le fournisseur de recherche principal échoue, OvertChat essaie des fournisseurs de recherche gratuits.",
+        "Lorsque le fournisseur de recherche principal échoue, FA KI Agent essaie des fournisseurs de recherche gratuits.",
       save: "Enregistrer le service",
       saved: "Service enregistré",
     },

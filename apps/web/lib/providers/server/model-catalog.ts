@@ -2,7 +2,7 @@ import "server-only";
 import type {
   ModelCapabilities,
   ModelReasoningControls,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import type { CatalogModelPricing } from "@/lib/model-config/schema";
 import {
   readReasoningOverride,

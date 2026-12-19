@@ -22,7 +22,7 @@ test.beforeEach(resetE2eDatabase);
 async function setup(page: Page) {
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Sharing Tester");
-  await page.locator("#email").fill("sharing@overtchat-test.local");
+  await page.locator("#email").fill("sharing@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -610,10 +610,10 @@ test("serves shared content through HTTPS at a Cloud-style hostname", async ({
     await page.request.post("/api/chat/sharing-chat/share")
   ).json();
   const upstream = new URL(page.url()).origin;
-  const folder = mkdtempSync(path.join(tmpdir(), "overtchat-share-proxy-"));
+  const folder = mkdtempSync(path.join(tmpdir(), "fa-ki-agent-share-proxy-"));
   const key = path.join(folder, "key.pem");
   const cert = path.join(folder, "cert.pem");
-  const host = "share-test.overtchat.app";
+  const host = "share-test.fa-ki-agent.app";
   execFileSync(
     "openssl",
     [

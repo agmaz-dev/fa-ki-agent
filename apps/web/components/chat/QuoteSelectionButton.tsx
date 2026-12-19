@@ -4,7 +4,7 @@ import { useEffect, useState, type RefObject } from "react";
 import { Reply } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { normalizeQuoteText } from "@overtchat/shared";
+import { normalizeQuoteText } from "@fa-ki-agent/shared";
 
 const BUTTON_HEIGHT = 32;
 const BUTTON_HALF_WIDTH = 44;

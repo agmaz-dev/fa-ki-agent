@@ -473,7 +473,7 @@ export const models: Translation["models"] = {
         "Activer ce modèle d’image désactive l’autre modèle d’image.",
       connectionDescription:
         "Les modèles configurés sont partagés par tout le monde sur ce serveur.",
-      endpointHint: "Adresse joignable depuis votre serveur OvertChat.",
+      endpointHint: "Adresse joignable depuis votre serveur FA KI Agent.",
       discoverModels: "Découvrir les modèles",
       noModelsDiscovered:
         "Aucun modèle trouvé. Saisissez un ID de modèle manuellement.",

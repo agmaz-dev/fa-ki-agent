@@ -1,5 +1,5 @@
 import { Text } from "react-native";
-import { splitTextMatch, type TextMatchRange } from "@overtchat/shared/text-match";
+import { splitTextMatch, type TextMatchRange } from "@fa-ki-agent/shared/text-match";
 import { useTheme } from "@/lib/theme";
 
 /**

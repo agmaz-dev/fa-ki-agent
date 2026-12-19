@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { parseHTML } from "linkedom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { I18nextProvider } from "react-i18next";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
@@ -224,7 +224,7 @@ it("uses the configured Cloud share address while connected through LAN", async 
   mocks.server = "http://192.168.1.20:4718";
   shared = {
     id: "share-token",
-    url: "https://smiths.overtchat.app/share/share-token",
+    url: "https://smiths.fa-ki-agent.app/share/share-token",
   };
   await render();
   await click("Share link");

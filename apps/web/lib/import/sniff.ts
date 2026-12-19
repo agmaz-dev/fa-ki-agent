@@ -2,7 +2,7 @@ import type { ImportFormat } from "./types";
 
 /**
  * Detect import format from shape, not filename. Mirrors LibreChat's
- * `getImporter` but with our shape for OvertChat's own export.
+ * `getImporter` but with our shape for FA KI Agent's own export.
  */
 export function sniffFormat(data: unknown): ImportFormat | null {
   if (!data) return null;
@@ -23,7 +23,7 @@ export function sniffFormat(data: unknown): ImportFormat | null {
 
   if (typeof data === "object") {
     const d = data as Record<string, unknown>;
-    if (d.format === "overtchat" && Array.isArray(d.chats)) return "ours";
+    if (d.format === "fa-ki-agent" && Array.isArray(d.chats)) return "ours";
     const chat = d.chat as Record<string, unknown> | undefined;
     if (chat && typeof chat === "object") {
       const history = chat.history as Record<string, unknown> | undefined;
@@ -32,7 +32,7 @@ export function sniffFormat(data: unknown): ImportFormat | null {
     }
     // Single ChatGPT conversation (rare, but supported)
     if ("mapping" in d && "current_node" in d) return "chatgpt";
-    // Legacy single-chat OvertChat export
+    // Legacy single-chat FA KI Agent export
     if ("messages" in d && Array.isArray(d.messages)) {
       const msgs = d.messages as unknown[];
       if (msgs[0] && typeof msgs[0] === "object" && "parts" in (msgs[0] as object))

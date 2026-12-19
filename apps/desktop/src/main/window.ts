@@ -1,7 +1,7 @@
 import { app, autoUpdater, BrowserWindow, nativeTheme, screen, shell, type WebContents } from "electron";
 import { hasLocalBackend } from "./local-backend";
 import path from "node:path";
-import type { DesktopCommand } from "@overtchat/shared/desktop";
+import type { DesktopCommand } from "@fa-ki-agent/shared/desktop";
 import { IPC, type ShellWindowState } from "../shared/ipc";
 import { attachContextMenu } from "./context-menu";
 import { APP_ORIGIN, APP_URL, originOf } from "./protocol";
@@ -121,7 +121,7 @@ function syncTrafficLights(win: BrowserWindow): void {
 function secureWebPreferences(preload: boolean): Electron.WebPreferences {
   return {
     ...(preload ? { preload: path.join(import.meta.dirname, "../preload/index.cjs") } : {}),
-    additionalArguments: preload && hasLocalBackend() ? ["--overtchat-local-mode"] : [],
+    additionalArguments: preload && hasLocalBackend() ? ["--fa-ki-agent-local-mode"] : [],
     sandbox: true,
     contextIsolation: true,
     nodeIntegration: false,

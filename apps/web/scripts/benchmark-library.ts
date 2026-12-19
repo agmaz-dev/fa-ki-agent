@@ -6,7 +6,7 @@ import { performance } from "node:perf_hooks";
 // Run from apps/web via npm run bench:library. Always uses synthetic data in a
 // disposable database; DATABASE_URL from the caller is deliberately ignored.
 async function main() {
-  const directory = await mkdtemp(path.join(tmpdir(), "overtchat-library-bench-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "fa-ki-agent-library-bench-"));
   process.env.DATABASE_URL = path.join(directory, "benchmark.db");
   process.env.MIGRATIONS_FOLDER = path.resolve("drizzle");
   const { db } = await import("../lib/db/client");

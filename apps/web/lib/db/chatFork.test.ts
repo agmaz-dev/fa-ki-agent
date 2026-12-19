@@ -20,7 +20,7 @@ vi.mock("server-only", () => ({}));
 
 const databasePath = path.join(
   os.tmpdir(),
-  `overtchat-chat-fork-${process.pid}-${Date.now()}.db`,
+  `fa-ki-agent-chat-fork-${process.pid}-${Date.now()}.db`,
 );
 process.env.DATABASE_URL = databasePath;
 

@@ -9,7 +9,7 @@ import {
   isImageToolPart,
   type ImageGenerationOptions,
   type ImageGenerationOutput,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import type { CompletedImageUsage } from "@/lib/db/chatTurns";
 import { getImageModelConfig } from "@/lib/db/modelConfigs";
 import { connectionHeaders } from "@/lib/providers/server/request-headers";

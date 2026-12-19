@@ -1,11 +1,11 @@
 import {
   type ChatReasoningLevel,
   REASONING_EFFORTS,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 
-const KEY = "overtchat.reasoningLevels";
+const KEY = "fa-ki-agent.reasoningLevels";
 
 type ReasoningLevels = Record<string, ChatReasoningLevel>;
 

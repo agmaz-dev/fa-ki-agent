@@ -14,7 +14,7 @@ async function setup(page: Page, endpoint: string, modelName = "continuation-fix
   resetE2eDatabase();
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Continuation Tester");
-  await page.locator("#email").fill("continuation@overtchat-test.local");
+  await page.locator("#email").fill("continuation@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -27,7 +27,7 @@ async function setup(page: Page, endpoint: string, modelName = "continuation-fix
   const model = (await response.json()).modelConfig;
   const imported = await page.request.post("/api/import", { multipart: { file: {
     name: "continuation.json", mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify({ format: "overtchat", chats: [{ title: "Continuation test", messages: [
+    buffer: Buffer.from(JSON.stringify({ format: "fa-ki-agent", chats: [{ title: "Continuation test", messages: [
       { role: "user", parts: [{ type: "text", text: modelName === "continuation-fixture" ? "Write a Python function returning 42." : "Output exactly one JSON array containing integers 1 through 40 in ascending order. No explanation or markdown." }] },
       { role: "assistant", parts },
     ] }] })),

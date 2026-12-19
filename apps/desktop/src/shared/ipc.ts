@@ -1,4 +1,4 @@
-import type { DesktopBridge, DesktopWindowState } from "@overtchat/shared/desktop";
+import type { DesktopBridge, DesktopWindowState } from "@fa-ki-agent/shared/desktop";
 
 /** IPC channel names shared by main and preload. */
 export const IPC = {
@@ -30,7 +30,7 @@ export interface ConnectFailureReason {
     | "untrusted-certificate"
     | "timeout"
     | "no-answer"
-    | "not-overtchat"
+    | "not-fa-ki-agent"
     | "redirected"
     | "server-outdated"
     | "app-outdated";
@@ -55,7 +55,7 @@ export interface BootState {
 
 export type ShellWindowState = DesktopWindowState;
 
-/** `window.overtchatDesktop` in the desktop app: the UI bridge plus the launcher API. */
+/** `window.faKiAgentDesktop` in the desktop app: the UI bridge plus the launcher API. */
 export interface DesktopShellBridge extends DesktopBridge {
   platform: string;
   /** Checks the saved server and reports what the window should show. */

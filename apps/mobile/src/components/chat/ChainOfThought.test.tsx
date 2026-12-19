@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { I18nextProvider } from "react-i18next";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import {
   groupMessageParts,
   type CalendarToolPart,
@@ -11,7 +11,7 @@ import {
   type GmailToolPart,
   type ReadFilePart,
   type SearchFilesPart,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 vi.mock("@expo/vector-icons", () => ({
   Feather: () => null,

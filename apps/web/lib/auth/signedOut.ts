@@ -1,4 +1,4 @@
-const KEY = "overtchat:signed-out";
+const KEY = "fa-ki-agent:signed-out";
 
 /**
  * Remembers, for this tab, that the person chose to sign out, so the login

@@ -26,7 +26,7 @@ import {
   scheduledTaskIsCompleted,
   type ScheduledTask,
   type ScheduledTaskRun,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { useFormatLocale } from "@/components/I18nProvider";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";

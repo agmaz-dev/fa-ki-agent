@@ -73,9 +73,9 @@ export function desktopLocalSignIn() {
         "/desktop-local-session",
         { method: "POST" },
         async (ctx) => {
-          const key = process.env.OVERTCHAT_DESKTOP_BOOTSTRAP;
-          const header = ctx.headers?.get("x-overtchat-desktop-bootstrap") ?? "";
-          if (process.env.OVERTCHAT_DESKTOP_LOCAL !== "1" || !key || header.length !== key.length ||
+          const key = process.env.FA_KI_AGENT_DESKTOP_BOOTSTRAP;
+          const header = ctx.headers?.get("x-fa-ki-agent-desktop-bootstrap") ?? "";
+          if (process.env.FA_KI_AGENT_DESKTOP_LOCAL !== "1" || !key || header.length !== key.length ||
               Buffer.byteLength(header) !== Buffer.byteLength(key) ||
               !timingSafeEqual(Buffer.from(header), Buffer.from(key))) {
             throw new APIError("NOT_FOUND");
@@ -86,7 +86,7 @@ export function desktopLocalSignIn() {
             return tx.insert(user).values({
               id: randomUUID(),
               name: "Feri",
-              email: "feri@overtchat.local",
+              email: "feri@fa-ki-agent.local",
               emailVerified: true,
               role: "admin",
             }).returning().all();

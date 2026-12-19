@@ -11,8 +11,8 @@ import {
   stripCitationMarkers,
   type CitationRefType,
   type WebCitationIndex,
-} from "@overtchat/shared";
-import { parseMessageStats } from "@overtchat/shared/message-stats";
+} from "@fa-ki-agent/shared";
+import { parseMessageStats } from "@fa-ki-agent/shared/message-stats";
 import type { ExportedChat, ExportedMessage } from "./index";
 
 /**

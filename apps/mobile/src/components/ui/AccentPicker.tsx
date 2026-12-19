@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
-import { ACCENT_OPTIONS } from "@overtchat/shared";
-import { accentSwatchesRgb } from "@overtchat/shared/theme.rn";
+import { ACCENT_OPTIONS } from "@fa-ki-agent/shared";
+import { accentSwatchesRgb } from "@fa-ki-agent/shared/theme.rn";
 import { setAccentPref, useAccentPref } from "@/lib/accentPref";
 import { useTheme } from "@/lib/theme";
 

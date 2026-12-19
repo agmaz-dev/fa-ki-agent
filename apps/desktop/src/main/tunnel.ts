@@ -5,7 +5,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { DesktopTunnelState } from "@overtchat/shared/desktop";
+import type { DesktopTunnelState } from "@fa-ki-agent/shared/desktop";
 
 const LABEL = "com.cloudflare.cloudflared";
 const PLIST = path.join(os.homedir(), "Library", "LaunchAgents", `${LABEL}.plist`);

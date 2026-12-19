@@ -1,5 +1,5 @@
-import { i18n } from "@overtchat/shared/i18n";
-import { apiError } from "@overtchat/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
+import { apiError } from "@fa-ki-agent/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   Memory,
@@ -7,7 +7,7 @@ import type {
   Personalization,
   PersonalizationInput,
   PersonalizationSnapshot,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { authFetch, getApiBase } from "@/lib/api";
 import { queryKeys } from "@/lib/queries/keys";
 

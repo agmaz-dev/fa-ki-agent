@@ -1,4 +1,4 @@
-import { apiError } from "@overtchat/shared";
+import { apiError } from "@fa-ki-agent/shared";
 import { auth } from "@/lib/auth/server";
 import { serverCapabilityInputSchema } from "@/lib/capabilities/schema";
 import { getServerCapability } from "@/lib/db/serverCapabilities";
@@ -78,7 +78,7 @@ export async function POST(
       response = await proxySpeech(
         new Request(request.url, {
           method: "POST",
-          body: JSON.stringify({ input: "OvertChat connection test." }),
+          body: JSON.stringify({ input: "FA KI Agent connection test." }),
           signal,
         }),
         "mp3",

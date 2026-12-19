@@ -17,7 +17,7 @@ vi.mock("@/lib/mcp/manager", () => ({
 
 const databasePath = path.join(
   os.tmpdir(),
-  `overtchat-mcp-servers-${process.pid}-${Date.now()}.db`,
+  `fa-ki-agent-mcp-servers-${process.pid}-${Date.now()}.db`,
 );
 process.env.DATABASE_URL = databasePath;
 

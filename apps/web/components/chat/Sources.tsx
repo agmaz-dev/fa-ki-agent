@@ -9,7 +9,7 @@ import {
   faviconUrl,
   type WebSearchResult,
 } from "@/lib/web-client";
-import { buildWebCitationIndex } from "@overtchat/shared";
+import { buildWebCitationIndex } from "@fa-ki-agent/shared";
 import { cn } from "@/lib/utils";
 
 export function Sources({ message }: { message: UIMessage }) {

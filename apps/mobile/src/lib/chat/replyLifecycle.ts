@@ -1,4 +1,4 @@
-import type { ReplyLifecycle } from "@overtchat/shared";
+import type { ReplyLifecycle } from "@fa-ki-agent/shared";
 import { AppState } from "react-native";
 import * as Network from "expo-network";
 

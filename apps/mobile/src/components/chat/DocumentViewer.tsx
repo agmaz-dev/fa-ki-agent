@@ -26,7 +26,7 @@ import {
   htmlPreviewDocument,
   WORD_MEDIA_TYPE,
   type DocumentDraft,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { authFetch, getApiBase } from "@/lib/api";
 import { useTheme } from "@/lib/theme";
 import { toastError, toastSuccess } from "@/lib/toast";

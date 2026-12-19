@@ -4,7 +4,7 @@ import { readFeriSettings } from "@/lib/feri/settings";
 
 /** Where the Mac's local AI service is reachable from this server. */
 export function localAiConnection(): { url: string; token: string } {
-  if (process.env.OVERTCHAT_DESKTOP_LOCAL === "1") {
+  if (process.env.FA_KI_AGENT_DESKTOP_LOCAL === "1") {
     const file = process.env.FERI_LOCAL_AI_TOKEN_FILE;
     let token = "";
     if (file) {

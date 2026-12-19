@@ -4,7 +4,7 @@ import {
   mcpToolName,
   mcpToolNames,
   parseMcpToolName,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 describe("MCP tool names", () => {
   it("creates stable provider-safe names with readable labels", () => {

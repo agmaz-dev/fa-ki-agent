@@ -6,7 +6,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { SignInDecision } from "@overtchat/shared";
+import type { SignInDecision } from "@fa-ki-agent/shared";
 import { getApiBase } from "@/lib/api";
 import { queryKeys } from "@/lib/queries/keys";
 import {

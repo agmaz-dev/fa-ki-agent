@@ -9,7 +9,7 @@ import {
   type ScheduledTaskRun,
   type ScheduledTaskRunStatus,
   type ScheduledTaskRunTrigger,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { db } from "@/lib/db/client";
 import { failChatStream } from "@/lib/db/chatTurns";
 import { isSelectableChatModel } from "@/lib/db/modelPreferences";

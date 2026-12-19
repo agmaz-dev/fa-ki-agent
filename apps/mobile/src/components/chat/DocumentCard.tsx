@@ -6,7 +6,7 @@ import {
   isDocumentOutput,
   type DocumentToolPart,
   type DocumentType,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { useTheme } from "@/lib/theme";
 import { useDocumentViewer } from "./DocumentViewerContext";
 

@@ -54,7 +54,7 @@ it("identifies the app so newer servers can send values it does not know", async
   mocks.cookie.mockResolvedValue("session=test-cookie");
   await authFetch("https://chat.example/api/model-configs?admin=1");
   const headers = mocks.fetch.mock.calls[0][1]!.headers as Headers;
-  expect(headers.get("X-OvertChat-Client")).toBe("mobile/1.2.3");
+  expect(headers.get("X-FA-KI-Agent-Client")).toBe("mobile/1.2.3");
 });
 
 it("keeps an explicitly scoped notification cookie without reading another login", async () => {
@@ -104,7 +104,7 @@ it("awaits the cookie for multipart uploads and keeps native cookie handling dis
       credentials: "omit",
       headers: {
         Cookie: "session=upload-cookie",
-        "X-OvertChat-Client": "mobile/1.2.3",
+        "X-FA-KI-Agent-Client": "mobile/1.2.3",
       },
     }),
   );

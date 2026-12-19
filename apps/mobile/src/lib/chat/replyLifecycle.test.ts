@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NetworkState } from "expo-network";
-import type { ReplyLifecycle } from "@overtchat/shared";
+import type { ReplyLifecycle } from "@fa-ki-agent/shared";
 
 const mocks = vi.hoisted(() => ({
   appState: "active",

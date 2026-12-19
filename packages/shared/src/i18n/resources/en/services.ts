@@ -17,7 +17,7 @@ export const services = {
   capabilities: {
     search: {
       title: "Web search",
-      description: "Choose the first provider OvertChat tries.",
+      description: "Choose the first provider FA KI Agent tries.",
       providerLabel: "Web search provider",
       updatedTitle: "Web search updated",
       updateErrorTitle: "Could not update web search",
@@ -64,10 +64,10 @@ export const services = {
     keenableKeyConfiguredDescription:
       "A key is configured. Leave this blank to keep it. On its default data policy, Keenable logs the query, results, server IP and user agent, with or without a key, and sets no fixed retention period.",
     keenableKeyOptionalDescription:
-      "Optional. Without a keen_ key, OvertChat uses Keenable's keyless endpoint, which is rate limited. On its default data policy, Keenable logs the query, results, server IP and user agent, with or without a key, and sets no fixed retention period.",
+      "Optional. Without a keen_ key, FA KI Agent uses Keenable's keyless endpoint, which is rate limited. On its default data policy, Keenable logs the query, results, server IP and user agent, with or without a key, and sets no fixed retention period.",
     searchOrderTitle: "Search order",
     searchOrderDescription:
-      "If your primary provider fails, OvertChat tries free search providers.",
+      "If your primary provider fails, FA KI Agent tries free search providers.",
     modelTitle: "Model",
     defaultVoiceTitle: "Default voice",
   },
@@ -100,7 +100,7 @@ export const services = {
       apiKeySavedHint: "A key is saved. Leave blank to keep it.",
       apiKeyEmptyHint: "Enter your provider key.",
       searchFallbackNote:
-        "When the primary search provider fails, OvertChat tries free search providers.",
+        "When the primary search provider fails, FA KI Agent tries free search providers.",
       save: "Save service",
       saved: "Service saved",
     },

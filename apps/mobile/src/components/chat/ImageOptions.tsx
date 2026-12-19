@@ -2,7 +2,7 @@ import {
   IMAGE_SIZES,
   IMAGE_QUALITIES,
   type ImageGenerationOptions,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import { useTheme } from "@/lib/theme";

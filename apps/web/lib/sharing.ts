@@ -11,9 +11,9 @@ import {
   isManualCompactionMessage,
   isGeneratedImage,
   type GeneratedImage,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
-export type { ChatShare, SharedConversation } from "@overtchat/shared";
+export type { ChatShare, SharedConversation } from "@fa-ki-agent/shared";
 
 /** Public rendering only. Shared images must never become private model inputs. */
 export function isSharedGeneratedImage(

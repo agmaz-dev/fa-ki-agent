@@ -6,7 +6,7 @@ import {
   REPLY_SILENCE_TIMEOUT_MS,
   REPLY_STATUS_POLL_MS,
   type ChatGenerationState,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import type { UIMessage, UIMessageChunk } from "ai";
 
 // A server the test answers by hand, one request at a time.

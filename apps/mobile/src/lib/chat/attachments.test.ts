@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 
 vi.mock("@/lib/api", () => ({}));
 

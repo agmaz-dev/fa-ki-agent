@@ -35,7 +35,7 @@ test.afterAll(async () => {
 test("HTML uploads download safely, images display, and remote chat attachments are rejected", async ({ page, playwright }) => {
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Attachment Test Admin");
-  await page.locator("#email").fill("attachments@overtchat-test.local");
+  await page.locator("#email").fill("attachments@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -100,7 +100,7 @@ test("HTML uploads download safely, images display, and remote chat attachments 
   // Imported history must pass the same boundary as a new attachment.
   const imported = await page.request.post("/api/import", { multipart: { file: {
     name: "chats.json", mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify({ format: "overtchat", chats: [{
+    buffer: Buffer.from(JSON.stringify({ format: "fa-ki-agent", chats: [{
       title: "Imported remote attachment",
       messages: [{ role: "user", parts: [remoteFile] }],
     }] })),
@@ -123,7 +123,7 @@ test("HTML uploads download safely, images display, and remote chat attachments 
     const inlineUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1sAAAAASUVORK5CYII=";
     const inlineImport = await page.request.post("/api/import", { multipart: { file: {
       name: "inline.json", mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify({ format: "overtchat", chats: [{
+      buffer: Buffer.from(JSON.stringify({ format: "fa-ki-agent", chats: [{
         title: "Imported inline attachment",
         messages: [{ role: "user", parts: [{ type: "file", mediaType: "image/png", url: inlineUrl }] }],
       }] })),

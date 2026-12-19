@@ -2,7 +2,7 @@
 
 import { useLayoutEffect } from "react";
 import { useTheme } from "next-themes";
-import { DEFAULT_ACCENT_ID } from "@overtchat/shared";
+import { DEFAULT_ACCENT_ID } from "@fa-ki-agent/shared";
 import { ACCENT_STORAGE_KEY, applyAccent, applyThemeColor } from "@/lib/accent";
 import { useLocalStorage } from "@/lib/useLocalStorage";
 

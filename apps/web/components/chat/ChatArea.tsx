@@ -1,6 +1,6 @@
 "use client";
 
-import type { OpenUIAction, PanelFile } from "@overtchat/shared";
+import type { OpenUIAction, PanelFile } from "@fa-ki-agent/shared";
 
 import {
   type ReactNode,
@@ -30,7 +30,7 @@ import {
   type ImageGenerationOptions,
   type ChatReasoningLevel,
   type ChatRequestAction,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { useSelectedModel } from "@/lib/model-config/client";
 import { useChatModelConfigs } from "@/lib/feri/useChatModelConfigs";
 import { useOptionalProject } from "@/lib/queries/projects";
@@ -97,7 +97,7 @@ import {
   CONTEXT_STATUS_DATA_TYPE,
   isContextStatus,
   type ContextStatus,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import {
   chatComposerDraftScope,
   newChatComposerDraftScope,

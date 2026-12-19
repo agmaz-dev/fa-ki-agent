@@ -16,7 +16,7 @@ import {
   TWO_FACTOR_CLIENT_HEADER,
   type SignInApprovalState,
   type SignInRequest,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import type { db as database } from "@/lib/db/client";
 
 vi.mock("server-only", () => ({}));
@@ -25,7 +25,7 @@ vi.mock("@/lib/notifications/sender", () => ({
   notifySignInRequest: notify,
 }));
 const directory = fs.mkdtempSync(
-  path.join(os.tmpdir(), "overtchat-sign-in-approval-"),
+  path.join(os.tmpdir(), "fa-ki-agent-sign-in-approval-"),
 );
 const baseURL = "http://localhost:4717";
 const password = "original-password-123";
@@ -34,7 +34,7 @@ const chromeOnMac =
 vi.stubEnv("DATABASE_URL", path.join(directory, "chat.db"));
 vi.stubEnv("BETTER_AUTH_URL", baseURL);
 vi.stubEnv("BETTER_AUTH_SECRET", "isolated-auth-test-secret-1234567890123456");
-vi.stubEnv("OVERTCHAT_E2E_DISABLE_AUTH_RATE_LIMIT", "1");
+vi.stubEnv("FA_KI_AGENT_E2E_DISABLE_AUTH_RATE_LIMIT", "1");
 
 let auth: (typeof import("./server"))["auth"];
 let db: typeof database;

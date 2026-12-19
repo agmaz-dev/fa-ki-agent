@@ -238,7 +238,7 @@ const smokeTools = {
       sources: [
         {
           url: "https://example.com/cache-smoke",
-          title: "OvertChat provider cache smoke",
+          title: "FA KI Agent provider cache smoke",
           snippet: `Deterministic result for ${query} (limit ${limit}).`,
         },
       ],
@@ -272,7 +272,7 @@ const runSequence: RunSpec[] = [
     name: "forced-search",
     forceSearch: true,
     prompt:
-      "Search the web for exactly 'overtchat cache smoke'. Use web_search because no URL was supplied, then answer briefly.",
+      "Search the web for exactly 'fa-ki-agent cache smoke'. Use web_search because no URL was supplied, then answer briefly.",
   },
   {
     name: "forced-direct-url",

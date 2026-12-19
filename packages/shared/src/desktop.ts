@@ -1,6 +1,6 @@
 /**
- * What the OvertChat desktop app (`apps/desktop`) exposes to the UI it bundles.
- * The UI reads it from `window.overtchatDesktop`; it is absent on the web.
+ * What the FA KI Agent desktop app (`apps/desktop`) exposes to the UI it bundles.
+ * The UI reads it from `window.faKiAgentDesktop`; it is absent on the web.
  */
 
 /** Present on `<html>` when the UI draws under the desktop window's titlebar. */

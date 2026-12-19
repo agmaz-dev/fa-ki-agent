@@ -4,7 +4,7 @@ import {
   IMAGE_SIZES,
   IMAGE_QUALITIES,
   type ImageGenerationOptions,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { X } from "lucide-react";
 
 export function ImageOptions({

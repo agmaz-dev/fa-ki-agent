@@ -16,7 +16,7 @@ import {
 import { useLocalStorage } from "@/lib/useLocalStorage";
 
 /** Set once this device has answered the offer, either way. */
-export const AGENT_ALERT_INTRO_KEY = "overtchat:agent-alert-intro";
+export const AGENT_ALERT_INTRO_KEY = "fa-ki-agent:agent-alert-intro";
 
 /** Whether this device has ever set an alert choice, in Settings or here. */
 function alertsNeverChosen(): boolean {

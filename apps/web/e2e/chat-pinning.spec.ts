@@ -17,7 +17,7 @@ for (const pinWriteDelay of [0, 350]) {
     }
     await page.goto(await setupUrl());
     await page.locator("#name").fill("Pin Test Admin");
-    await page.locator("#email").fill("pin-admin@overtchat-test.local");
+    await page.locator("#email").fill("pin-admin@fa-ki-agent-test.local");
     await page.locator("#password").fill("test-password-123");
     await page.getByRole("button", { name: "Create account" }).click();
     await page.waitForURL("**/");
@@ -154,7 +154,7 @@ for (const pinWriteDelay of [0, 350]) {
 test("hides pin controls when an older server does not advertise support", async ({ page }) => {
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Legacy Server Admin");
-  await page.locator("#email").fill("legacy-admin@overtchat-test.local");
+  await page.locator("#email").fill("legacy-admin@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -217,7 +217,7 @@ test.describe("touch generation indicators", () => {
       }
       await page.goto(await setupUrl());
       await page.locator("#name").fill("Touch Generation Admin");
-      await page.locator("#email").fill("touch-generation@overtchat-test.local");
+      await page.locator("#email").fill("touch-generation@fa-ki-agent-test.local");
       await page.locator("#password").fill("test-password-123");
       await page.getByRole("button", { name: "Create account" }).click();
       await page.waitForURL("**/");

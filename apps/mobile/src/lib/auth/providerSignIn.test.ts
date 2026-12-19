@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { expect, it } from "vitest";
-import { MOBILE_SIGN_IN_REDIRECT, type NativeSignInExchange } from "@overtchat/shared";
+import { MOBILE_SIGN_IN_REDIRECT, type NativeSignInExchange } from "@fa-ki-agent/shared";
 import {
   base64Url,
   signInWithProvider,

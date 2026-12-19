@@ -5,7 +5,7 @@ import { Popover } from "@base-ui/react/popover";
 import { CircleDollarSign } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useFormatLocale } from "@/components/I18nProvider";
-import { combinePricedUsage } from "@overtchat/shared/usage";
+import { combinePricedUsage } from "@fa-ki-agent/shared/usage";
 import {
   getContextMeterValues,
   type ContextMeterValues,

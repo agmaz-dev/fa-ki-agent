@@ -4,7 +4,7 @@ import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Check, Copy, Download } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
-import { TOTP_CODE_LENGTH, twoFactorErrorMessage } from "@overtchat/shared";
+import { TOTP_CODE_LENGTH, twoFactorErrorMessage } from "@fa-ki-agent/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -212,7 +212,7 @@ export function BackupCodes({
     const url = URL.createObjectURL(new Blob([`${text}\n`], { type: "text/plain" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "overtchat-backup-codes.txt";
+    link.download = "fa-ki-agent-backup-codes.txt";
     link.click();
     URL.revokeObjectURL(url);
   }

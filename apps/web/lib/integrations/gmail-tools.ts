@@ -1,7 +1,7 @@
 import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
-import { GMAIL_TOOL_NAMES } from "@overtchat/shared";
+import { GMAIL_TOOL_NAMES } from "@fa-ki-agent/shared";
 import {
   getIntegrationConnection,
   getIntegrationOauthClient,

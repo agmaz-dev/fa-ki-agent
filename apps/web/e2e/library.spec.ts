@@ -42,7 +42,7 @@ test.afterAll(async () => {
 test("library pagination survives chat deletion and search matches Unicode filenames", async ({ page }) => {
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Library Pagination Admin");
-  await page.locator("#email").fill("library-pages@overtchat-test.local");
+  await page.locator("#email").fill("library-pages@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -84,7 +84,7 @@ test("browse, select, reuse and delete library attachments across chats", async 
   test.setTimeout(90_000);
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Library Admin");
-  await page.locator("#email").fill("library@overtchat-test.local");
+  await page.locator("#email").fill("library@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");

@@ -49,7 +49,7 @@ const FORK_LABEL = "Fork from this response";
 async function signUp(page: Page) {
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Chat Fork Admin");
-  await page.locator("#email").fill("chat-fork-admin@overtchat-test.local");
+  await page.locator("#email").fill("chat-fork-admin@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");

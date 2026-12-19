@@ -8,7 +8,7 @@ import {
   resolveFormatLocale,
   type AppLanguage,
   type SupportedLocale,
-} from "@overtchat/shared/i18n";
+} from "@fa-ki-agent/shared/i18n";
 import { LANGUAGE_STORAGE_KEY, applyLanguage, i18n, systemLocales } from "@/lib/i18n";
 import { useLocalStorage } from "@/lib/useLocalStorage";
 

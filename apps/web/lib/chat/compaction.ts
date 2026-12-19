@@ -5,7 +5,7 @@ import {
   countTextTokens,
   splitContextText,
 } from "@/lib/chat/context-budget";
-import type { ContextStatus } from "@overtchat/shared";
+import type { ContextStatus } from "@fa-ki-agent/shared";
 
 const SUMMARY_INSTRUCTIONS = `Write a concise checkpoint of the conversation for its continuation.
 Preserve the user's goals, constraints, preferences, important facts and exact identifiers,

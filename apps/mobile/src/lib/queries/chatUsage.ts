@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import type { ChatUsageResponse } from "@overtchat/shared/usage";
+import type { ChatUsageResponse } from "@fa-ki-agent/shared/usage";
 import { queryKeys } from "@/lib/queries/keys";
 import { settingsRequest } from "@/lib/queries/settings";
 

@@ -57,7 +57,7 @@ yarn-error.log*
 .env*.local
 
 # Google service account JSON keys (any *.json at repo root looking like a key)
-/overtchat-*.json
+/fa-ki-agent-*.json
 /*-service-account*.json
 
 # local-only compose overrides (per-developer)

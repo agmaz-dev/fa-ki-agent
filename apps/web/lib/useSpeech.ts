@@ -1,7 +1,7 @@
 "use client";
 
-import { ApiError, apiError, getErrorMessage } from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+import { ApiError, apiError, getErrorMessage } from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiUrl } from "@/lib/api-url";
 

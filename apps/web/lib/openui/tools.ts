@@ -11,7 +11,7 @@ import {
   OPENUI_MAX_PROGRAM_LENGTH,
   normalizeOpenUILang,
   type OpenUIToolOutput,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import chatLibrarySpecJson from "./chat-library-spec.json";
 
 export const OPENUI_CHAT_LIBRARY_SPEC =

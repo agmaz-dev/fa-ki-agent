@@ -1,4 +1,4 @@
-import { readOpenUIAction } from "@overtchat/shared";
+import { readOpenUIAction } from "@fa-ki-agent/shared";
 import type { UIMessage } from "ai";
 import { copyContextCheckpoint } from "./context-checkpoint";
 

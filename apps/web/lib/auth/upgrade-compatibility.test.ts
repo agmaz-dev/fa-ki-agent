@@ -7,14 +7,14 @@ import fixture from "./fixtures/better-auth-1.6.23.json";
 
 vi.mock("server-only", () => ({}));
 const directory = fs.mkdtempSync(
-  path.join(os.tmpdir(), "overtchat-auth-upgrade-"),
+  path.join(os.tmpdir(), "fa-ki-agent-auth-upgrade-"),
 );
 const baseURL = "http://localhost:4717";
 vi.stubEnv("DATABASE_URL", path.join(directory, "chat.db"));
 vi.stubEnv("BETTER_AUTH_URL", baseURL);
 vi.stubEnv("BETTER_AUTH_SECRET", fixture.secret);
 vi.stubEnv("EXTRA_TRUSTED_ORIGINS", "overtchat://app");
-vi.stubEnv("OVERTCHAT_E2E_DISABLE_AUTH_RATE_LIMIT", "1");
+vi.stubEnv("FA_KI_AGENT_E2E_DISABLE_AUTH_RATE_LIMIT", "1");
 let auth: (typeof import("./server"))["auth"];
 let db: (typeof import("@/lib/db/client"))["db"];
 

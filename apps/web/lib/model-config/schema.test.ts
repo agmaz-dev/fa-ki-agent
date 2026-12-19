@@ -3,7 +3,7 @@ import {
   modelSupportsChatReasoningLevel,
   modelSupportsToolCalling,
   type ModelCapabilities,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 import { ModelConfigSchema, ProviderConnectionSchema } from "./schema";
 

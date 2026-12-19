@@ -4,8 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { parseHTML } from "linkedom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { I18nextProvider } from "react-i18next";
-import { i18n } from "@overtchat/shared/i18n";
-import { replacedGmailEmailIds, type GmailToolPart } from "@overtchat/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
+import { replacedGmailEmailIds, type GmailToolPart } from "@fa-ki-agent/shared";
 
 const mocks = vi.hoisted(() => ({ authFetch: vi.fn(), openURL: vi.fn() }));
 

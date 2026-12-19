@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createSseParser, type SseEvent } from "@overtchat/shared";
+import { createSseParser, type SseEvent } from "@fa-ki-agent/shared";
 
 function parsed(chunks: Iterable<string>): SseEvent[] {
   const events: SseEvent[] = [];

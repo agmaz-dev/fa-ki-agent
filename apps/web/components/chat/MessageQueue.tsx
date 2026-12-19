@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { ChatMessageQueue, QueuedChatMessage } from "@overtchat/shared";
+import type { ChatMessageQueue, QueuedChatMessage } from "@fa-ki-agent/shared";
 import { useTranslation } from "react-i18next";
 import { ArrowUp, Loader2, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";

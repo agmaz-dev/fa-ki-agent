@@ -13,8 +13,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { PingResponse } from "@overtchat/shared";
-import { parseMobileServerUrl } from "@overtchat/shared/mobile-connection";
+import type { PingResponse } from "@fa-ki-agent/shared";
+import { parseMobileServerUrl } from "@fa-ki-agent/shared/mobile-connection";
 import { ServerQrScanner } from "@/components/ServerQrScanner";
 import { resetAuthClient } from "@/lib/auth/client";
 import { setServerUrl, useServerUrl } from "@/lib/server-url";
@@ -82,8 +82,8 @@ export default function ServerScreen() {
       const body = (await res.json()) as PingResponse;
       if (pendingRequest.current !== controller) return;
       if (controller.signal.aborted) throw new Error("Connection timed out");
-      if (!body?.ok || body.name !== "overtchat") {
-        setStatus({ kind: "error", message: t("app.mobile.server.errors.notOvertChat") });
+      if (!body?.ok || body.name !== "fa-ki-agent") {
+        setStatus({ kind: "error", message: t("app.mobile.server.errors.notFaKiAgent") });
         return;
       }
       resetAuthClient();
@@ -113,7 +113,7 @@ export default function ServerScreen() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.brand}>
             {/* eslint-disable-next-line i18next/no-literal-string -- product name */}
-            <Text style={[styles.wordmark, { color: colors.foreground, fontFamily: fonts.serifSemiBold }]}>overtchat</Text>
+            <Text style={[styles.wordmark, { color: colors.foreground, fontFamily: fonts.serifSemiBold }]}>fa-ki-agent</Text>
           </View>
 
           <View

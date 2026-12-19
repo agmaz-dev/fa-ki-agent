@@ -1,6 +1,6 @@
 "use client";
 
-import { modelBrandIconData, type ModelBrandIconId } from "@overtchat/shared";
+import { modelBrandIconData, type ModelBrandIconId } from "@fa-ki-agent/shared";
 import { cn } from "@/lib/utils";
 
 export function ModelBrandIcon({

@@ -49,7 +49,7 @@ function normalizeMetadata(
 export function importOurs(data: unknown): ImportedChat[] {
   const exportEnvelope = data as OursExport;
   const isEnvelope =
-    exportEnvelope?.format === "overtchat" &&
+    exportEnvelope?.format === "fa-ki-agent" &&
     Array.isArray(exportEnvelope.chats);
   const unwrapped =
     isEnvelope

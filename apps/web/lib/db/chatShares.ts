@@ -2,7 +2,7 @@ import "server-only";
 import {
   collectOpenUIStates,
   type SharedConversationPage,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import type { UIMessage } from "ai";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "./client";

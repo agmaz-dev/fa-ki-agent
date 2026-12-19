@@ -1,6 +1,6 @@
 # Desktop app guidance
 
-This workspace is the Electron client for an operator-selected OvertChat
+This workspace is the Electron client for an operator-selected FA KI Agent
 server. Its renderer bundles the web UI from `apps/web/spa` with Vite and serves
 it at `overtchat://app`; the server is only an API. Validation is in
 `docs/development.md#desktop-validation`.

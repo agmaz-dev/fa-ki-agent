@@ -3,7 +3,7 @@ import {
   nativeSignInStartUrl,
   readNativeSignInRedirect,
   type NativeSignInExchange,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 /** How a sign-in with the identity provider ended; `error` is a server code. */
 export type ProviderSignInResult = { ok: true } | { ok: false; error: string };
@@ -39,7 +39,7 @@ export function base64Url(bytes: Uint8Array): string {
 /**
  * Signs in with the server's identity provider in the system browser, which
  * has the user's passkeys and provider session; see
- * `@overtchat/shared/sign-in`.
+ * `@fa-ki-agent/shared/sign-in`.
  */
 export async function signInWithProvider(
   serverUrl: string,

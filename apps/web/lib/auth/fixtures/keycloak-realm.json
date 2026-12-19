@@ -1,15 +1,15 @@
 {
-  "realm": "overtchat",
+  "realm": "fa-ki-agent",
   "enabled": true,
   "registrationAllowed": false,
   "clients": [
     {
-      "clientId": "overtchat",
-      "name": "OvertChat",
+      "clientId": "fa-ki-agent",
+      "name": "FA KI Agent",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
-      "secret": "overtchat-development-secret",
+      "secret": "fa-ki-agent-development-secret",
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [

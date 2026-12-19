@@ -1,4 +1,4 @@
-import type { ScheduledTaskActivityResponse } from "@overtchat/shared";
+import type { ScheduledTaskActivityResponse } from "@fa-ki-agent/shared";
 import { auth } from "@/lib/auth/server";
 import { listScheduledTaskActivity } from "@/lib/db/scheduledTasks";
 

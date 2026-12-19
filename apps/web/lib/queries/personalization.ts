@@ -1,7 +1,7 @@
 "use client";
 
-import { apiError } from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+import { apiError } from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   Memory,

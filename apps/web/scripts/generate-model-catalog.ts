@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { resolve } from "node:path";
-import type { ModelReasoningControls } from "@overtchat/shared";
+import type { ModelReasoningControls } from "@fa-ki-agent/shared";
 import {
   createModelCatalogManifest,
   MODEL_CATALOG_IMAGE_COST_SOURCE_URL,

@@ -15,7 +15,7 @@ import {
   cleanDomain,
   faviconUrl,
   type WebSearchResult,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { useTheme } from "@/lib/theme";
 
 export function Sources({ message }: { message: UIMessage }) {

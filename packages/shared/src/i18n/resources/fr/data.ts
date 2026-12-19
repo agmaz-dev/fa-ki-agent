@@ -7,7 +7,7 @@ export const data: Translation["data"] = {
   import: {
     title: "Importer",
     description:
-      "Compatible avec ChatGPT, Claude.ai, OpenWebUI et les exports OvertChat.",
+      "Compatible avec ChatGPT, Claude.ai, OpenWebUI et les exports FA KI Agent.",
     fileTitle: "Fichier à importer",
     fileDescription:
       "Choisissez un fichier JSON ou ZIP téléchargé. L’import conserve le texte visible et le raisonnement des chats, mais pas les pièces jointes, les images ni les branches.",
@@ -31,7 +31,7 @@ export const data: Translation["data"] = {
   export: {
     title: "Exporter",
     description:
-      "Téléchargez tous vos chats dans un seul fichier JSON OvertChat.",
+      "Téléchargez tous vos chats dans un seul fichier JSON FA KI Agent.",
     fileTitle: "Fichier d’export",
     fileDescription:
       "Utilisez ce fichier pour une sauvegarde ou un réimport sans perte.",
@@ -48,14 +48,14 @@ export const data: Translation["data"] = {
   mobile: {
     export: {
       description:
-        "Enregistrez vos chats dans un fichier JSON OvertChat pour les sauvegarder ou les réimporter.",
+        "Enregistrez vos chats dans un fichier JSON FA KI Agent pour les sauvegarder ou les réimporter.",
       action: "Exporter les chats",
       failedWithStatus: "Impossible d’exporter les chats ({{status}}).",
       saved: "Export enregistré dans le dossier sélectionné.",
     },
     import: {
       description:
-        "Exports JSON ou ZIP de ChatGPT, Claude.ai, OpenWebUI et OvertChat, jusqu’à 50 Mo. Le texte visible et le raisonnement sont conservés ; les pièces jointes, les images et les branches ne sont pas importés.",
+        "Exports JSON ou ZIP de ChatGPT, Claude.ai, OpenWebUI et FA KI Agent, jusqu’à 50 Mo. Le texte visible et le raisonnement sont conservés ; les pièces jointes, les images et les branches ne sont pas importés.",
       chooseFile: "Choisir le fichier à importer",
       tooLarge: "Les fichiers à importer doivent faire 50 Mo ou moins.",
       confirmTitle: "Importer les chats ?",

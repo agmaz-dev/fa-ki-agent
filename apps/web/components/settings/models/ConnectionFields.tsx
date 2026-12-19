@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import type { ModelCapabilities } from "@overtchat/shared";
+import type { ModelCapabilities } from "@fa-ki-agent/shared";
 import { AlertCircle, Loader2, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {

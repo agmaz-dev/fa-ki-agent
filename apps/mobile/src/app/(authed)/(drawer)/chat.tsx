@@ -9,8 +9,8 @@ import {
   type OpenUIAction,
   type ChatReasoningLevel,
   type ChatRequestAction,
-} from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+} from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { useTranslation } from "react-i18next";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { useQueryClient } from "@tanstack/react-query";
@@ -70,7 +70,7 @@ import { authFetch, getApiBase } from "@/lib/api";
 import { useAuthSession } from "@/lib/auth/client";
 import { useCapabilities } from "@/lib/queries/capabilities";
 import { useChatUsageSummary } from "@/lib/chat/useChatUsageSummary";
-import { imageOptionsFromMetadata, type ImageGenerationOptions } from "@overtchat/shared";
+import { imageOptionsFromMetadata, type ImageGenerationOptions } from "@fa-ki-agent/shared";
 import { useAttachments, type PickedFile } from "@/lib/chat/useAttachments";
 import { useChatSession } from "@/lib/chat/session";
 import { useChatQueue } from "@/lib/chat/useChatQueue";
@@ -96,7 +96,7 @@ import {
   CONTEXT_STATUS_DATA_TYPE,
   isContextStatus,
   type ContextStatus,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 function subscribeToAppState(onChange: () => void) {
   const subscription = AppState.addEventListener("change", onChange);

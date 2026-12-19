@@ -3,7 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { admin, bearer, genericOAuth, twoFactor } from "better-auth/plugins";
 import { expo } from "@better-auth/expo";
 import { APIError } from "better-auth/api";
-import { SSO_PROVIDER_ID } from "@overtchat/shared";
+import { SSO_PROVIDER_ID } from "@fa-ki-agent/shared";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import { passwordRecovery } from "./password-recovery";
@@ -39,7 +39,7 @@ export const auth = betterAuth({
     // E2E signs up from one address in parallel workers. Everywhere else,
     // Better Auth's default applies: limits are on in production.
     enabled:
-      process.env.OVERTCHAT_E2E_DISABLE_AUTH_RATE_LIMIT === "1" ? false : undefined,
+      process.env.FA_KI_AGENT_E2E_DISABLE_AUTH_RATE_LIMIT === "1" ? false : undefined,
   },
   emailAndPassword: {
     enabled: true,
@@ -67,7 +67,7 @@ export const auth = betterAuth({
     expo(),
     // Authenticator apps list the server, so several servers stay apart.
     twoFactor({
-      issuer: `OvertChat (${new URL(baseURL).host})`,
+      issuer: `FA KI Agent (${new URL(baseURL).host})`,
       otpOptions: signInApprovalOtp,
     }),
     twoFactorRecovery(),
@@ -76,7 +76,7 @@ export const auth = betterAuth({
     initialSetup(),
     passwordLoginGate(),
     nativeSignIn(),
-    ...(process.env.OVERTCHAT_DESKTOP_LOCAL === "1" ? [desktopLocalSignIn()] : []),
+    ...(process.env.FA_KI_AGENT_DESKTOP_LOCAL === "1" ? [desktopLocalSignIn()] : []),
     ...(oidc
       ? [
           genericOAuth({
@@ -92,7 +92,7 @@ export const auth = betterAuth({
                 // against the provider's keys, never just decoded.
                 requireIdTokenVerification: true,
                 disableSignUp: !oidc.autoCreateUsers,
-                // Signing out of OvertChat leaves the provider's session, and
+                // Signing out of FA KI Agent leaves the provider's session, and
                 // the person's other apps, alone.
                 disableProviderLogout: true,
               },

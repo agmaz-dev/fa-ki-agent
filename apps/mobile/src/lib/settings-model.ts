@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
-import { i18n } from "@overtchat/shared/i18n";
-import type { AdminModelConfig } from "@overtchat/shared/admin-settings";
+import { i18n } from "@fa-ki-agent/shared/i18n";
+import type { AdminModelConfig } from "@fa-ki-agent/shared/admin-settings";
 import {
   EXPLICIT_API_FORMAT_IDS,
   findProvider,
@@ -11,7 +11,7 @@ import {
   type ApiFormat,
   type ExplicitApiFormat,
   type ProviderId,
-} from "@overtchat/shared/provider-catalog";
+} from "@fa-ki-agent/shared/provider-catalog";
 /** A newer server can send provider IDs this build does not know. */
 export type SettingsModelConfig = Omit<AdminModelConfig, "providerId"> & {
   providerId: string;

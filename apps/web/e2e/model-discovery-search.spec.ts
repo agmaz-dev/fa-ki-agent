@@ -41,7 +41,7 @@ test.beforeEach(async ({ page }) => {
   resetE2eDatabase();
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Model Admin");
-  await page.locator("#email").fill("models@overtchat-test.local");
+  await page.locator("#email").fill("models@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -100,7 +100,7 @@ test("searches a long fetched model list and keeps OpenRouter away from older cl
   });
   const current = await (
     await page.request.get("/api/model-configs?admin=1", {
-      headers: { "X-OvertChat-Client": "mobile/test" },
+      headers: { "X-FA-KI-Agent-Client": "mobile/test" },
     })
   ).json();
   expect(current.modelConfigs[0]).toMatchObject({

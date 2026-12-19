@@ -7,7 +7,7 @@ import type {
   ChatReasoningLevel,
   ModelReasoningControls,
   ModelReasoningLevel,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { Brain, Check, ChevronDown, Loader2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ModelSearch } from "@/components/ModelSearch";

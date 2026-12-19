@@ -1,5 +1,5 @@
-import { i18n } from "@overtchat/shared/i18n";
-import { CLIENT_HEADER } from "@overtchat/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
+import { CLIENT_HEADER } from "@fa-ki-agent/shared";
 import Constants from "expo-constants";
 import { File as FsFile } from "expo-file-system";
 import { fetch as expoFetch } from "expo/fetch";

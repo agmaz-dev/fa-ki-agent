@@ -61,7 +61,7 @@ describe("replyStreamResponse", () => {
     expect(fromStart.headers.get("Cache-Control")).toBe("no-cache");
     expect(fromStart.headers.get("Content-Encoding")).toBe("none");
     expect(fromStart.headers.get("X-Accel-Buffering")).toBe("no");
-    expect(fromStart.headers.get("X-OvertChat-Stream-Id")).toBe("reply");
+    expect(fromStart.headers.get("X-FA-KI-Agent-Stream-Id")).toBe("reply");
     await expect(fromStart.text()).resolves.toBe(
       ":\n\n" +
         'id: 1\ndata: {"type":"start"}\n\n' +

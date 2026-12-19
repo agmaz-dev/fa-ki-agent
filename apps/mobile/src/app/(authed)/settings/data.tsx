@@ -33,7 +33,7 @@ export default function Data() {
         t("data.mobile.export.failedWithStatus", { status: response.status }),
       );
     const file = directory.createFile(
-      `overtchat-${new Date().toISOString().replace(/[:.]/g, "-")}.json`,
+      `fa-ki-agent-${new Date().toISOString().replace(/[:.]/g, "-")}.json`,
       "application/json",
     );
     file.write(new Uint8Array(await response.arrayBuffer()));

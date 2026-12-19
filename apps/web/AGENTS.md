@@ -1,6 +1,6 @@
 # Web app guidance
 
-This workspace is the self-hosted OvertChat product: a Next.js server, the
+This workspace is the self-hosted FA KI Agent product: a Next.js server, the
 browser client, the mobile API, and the SQLite persistence layer. SQLite is the
 application source of truth. A reply in progress is held in the server process,
 where any client can read it and read it again after losing its connection.
@@ -30,7 +30,7 @@ either.
 
 `proxy.ts` applies CORS to every `/api` route for the origins allowed by
 `lib/cors.ts`; routes do not set CORS headers or export `OPTIONS` handlers.
-Increment `CLIENT_API_LEVEL` in `@overtchat/shared/ping` when a change breaks
+Increment `CLIENT_API_LEVEL` in `@fa-ki-agent/shared/ping` when a change breaks
 existing bundled clients.
 
 Realtime voice browser routes require the user session and issue short-lived,
@@ -79,7 +79,7 @@ working, since the mobile app has no API-level gate. The events live in one
 process, as the cancel registry does, so this delivery is correct for a
 single-replica deployment and does not replace SQLite persistence.
 
-The browser reads replies through `ChatReplyTransport` from `@overtchat/shared`,
+The browser reads replies through `ChatReplyTransport` from `@fa-ki-agent/shared`,
 the one reader both clients use: it keeps the stream it gives the chat open
 while it reconnects, so a lost connection is never a failed reply. Only the
 server says how a reply ended. `lib/chat/useChatGeneration.ts` joins a reply
@@ -157,7 +157,7 @@ React Query owns remote client state. Define reusable keys in
 `lib/queries/keys.ts` and update or invalidate affected caches after mutations
 and stream completion.
 
-Shared theme values come from `@overtchat/shared/theme.css`; web-specific tokens
+Shared theme values come from `@fa-ki-agent/shared/theme.css`; web-specific tokens
 remain in `app/globals.css`.
 
 <!-- BEGIN:nextjs-agent-rules -->

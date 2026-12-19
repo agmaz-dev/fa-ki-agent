@@ -17,12 +17,21 @@ export interface FoundAgent {
   models?: { id: string; name: string; efforts: string[] }[];
 }
 
+const agentInstallUrls: Record<FoundAgent["id"], string> = {
+  cc: "https://code.claude.com/docs/en/setup",
+  cx: "https://developers.openai.com/codex/cli/",
+  ag: "https://antigravity.google/docs/getting-started/?tab=cli",
+  he: "https://hermesagent.com/docs/getting-started/installation",
+  oc: "https://opencode.ai/download",
+};
+
 export function useFoundAgents() {
   return useQuery({
     queryKey: ["feri", "agents"],
     queryFn: () => localAi<{ agents: FoundAgent[] }>("agents").then((r) => r.agents),
     retry: false,
     staleTime: 300_000,
+    refetchInterval: (query) => query.state.data?.some((agent) => !agent.path) ? 10_000 : false,
   });
 }
 
@@ -112,7 +121,7 @@ export function AgentsOverview({ onPair }: { onPair: () => void }) {
               ) : (
                 <>
                   <StatusPill label={t("feri.common.notInstalled")} color={GREY} />
-                  <Button variant="outline" size="sm" className="w-24" onClick={() => window.open("https://opencode.ai/download", "_blank", "noopener")}>
+                  <Button variant="outline" size="sm" className="w-24" onClick={() => window.open(agentInstallUrls[a.id], "_blank", "noopener")}>
                     {t("feri.agents.install")}
                   </Button>
                 </>

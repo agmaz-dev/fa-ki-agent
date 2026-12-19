@@ -24,9 +24,9 @@ interface SchedulerState {
 // One clock per process, however many times the module is loaded: the
 // server's startup code and its routes are built apart.
 const globalForScheduler = globalThis as typeof globalThis & {
-  overtchatScheduledTasks?: SchedulerState;
+  faKiAgentScheduledTasks?: SchedulerState;
 };
-const state = (globalForScheduler.overtchatScheduledTasks ??= {
+const state = (globalForScheduler.faKiAgentScheduledTasks ??= {
   timer: null,
   active: new Set(),
   prunedAt: 0,
@@ -83,7 +83,7 @@ export function runScheduledTaskNow(
 }
 
 function tickMs(): number {
-  const configured = Number(process.env.OVERTCHAT_SCHEDULED_TASKS_TICK_MS);
+  const configured = Number(process.env.FA_KI_AGENT_SCHEDULED_TASKS_TICK_MS);
   return Number.isFinite(configured) && configured >= 100
     ? configured
     : DEFAULT_TICK_MS;

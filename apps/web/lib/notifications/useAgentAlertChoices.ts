@@ -11,7 +11,7 @@ import {
 /** Whether this page may show system notifications; `unsupported` when it never can. */
 export type NotificationAccess = NotificationPermission | "unsupported";
 
-const ACCESS_EVENT = "overtchat:notification-access";
+const ACCESS_EVENT = "fa-ki-agent:notification-access";
 
 function notificationAccess(): NotificationAccess {
   if (typeof Notification === "undefined" || !window.isSecureContext) {

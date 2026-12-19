@@ -11,8 +11,8 @@ let pending: (() => void)[] = [];
 let holdTitle = false;
 let heldTitles: (() => void)[] = [];
 
-const SOUND_KEY = "overtchat:agent-alert-sound";
-const SYSTEM_KEY = "overtchat:agent-alert-system";
+const SOUND_KEY = "fa-ki-agent:agent-alert-sound";
+const SYSTEM_KEY = "fa-ki-agent:agent-alert-system";
 
 type Shown = { title: string; body?: string; tag?: string; silent?: boolean };
 
@@ -70,7 +70,7 @@ async function setup(page: Page, choices: { system: boolean } | null) {
   );
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Reply Tester");
-  await page.locator("#email").fill("reply@overtchat-test.local");
+  await page.locator("#email").fill("reply@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");

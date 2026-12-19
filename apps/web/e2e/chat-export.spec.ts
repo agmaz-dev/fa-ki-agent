@@ -50,7 +50,7 @@ async function text(download: Download) {
 test("a chat exports as Markdown or JSON from the sidebar menu", async ({ page }) => {
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Export Admin");
-  await page.locator("#email").fill("export-admin@overtchat-test.local");
+  await page.locator("#email").fill("export-admin@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -89,7 +89,7 @@ test("a chat exports as Markdown or JSON from the sidebar menu", async ({ page }
   const json = await jsonDownload;
   expect(json.suggestedFilename()).toBe("trip-plan.json");
   expect(JSON.parse(await text(json))).toMatchObject({
-    format: "overtchat",
+    format: "fa-ki-agent",
     chats: [{ id: "export-chat", messages: [{ id: "question" }, { id: "answer" }] }],
   });
 });
@@ -97,7 +97,7 @@ test("a chat exports as Markdown or JSON from the sidebar menu", async ({ page }
 test("a server without Markdown export keeps the single JSON download", async ({ page }) => {
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Legacy Export Admin");
-  await page.locator("#email").fill("legacy-export@overtchat-test.local");
+  await page.locator("#email").fill("legacy-export@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");

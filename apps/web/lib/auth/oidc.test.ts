@@ -18,7 +18,7 @@ import {
   nativeSignInStartUrl,
   type SignInMethods,
   type TwoFactorStatus,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { startOidcProvider, type OidcTestProvider } from "./fixtures/oidc-provider";
 import { oidcDiscoveryUrl, readOidcConfig } from "./oidc";
 
@@ -53,14 +53,14 @@ type Server = Awaited<ReturnType<typeof boot>>;
 
 /** Starts the app's auth with its own database and the given OIDC settings. */
 async function boot(env: Record<string, string> = {}) {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "overtchat-oidc-"));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "fa-ki-agent-oidc-"));
   directories.push(directory);
   vi.resetModules();
   vi.unstubAllEnvs();
   vi.stubEnv("DATABASE_URL", path.join(directory, "chat.db"));
   vi.stubEnv("BETTER_AUTH_URL", baseURL);
   vi.stubEnv("BETTER_AUTH_SECRET", "isolated-auth-test-secret-1234567890123456");
-  vi.stubEnv("OVERTCHAT_E2E_DISABLE_AUTH_RATE_LIMIT", "1");
+  vi.stubEnv("FA_KI_AGENT_E2E_DISABLE_AUTH_RATE_LIMIT", "1");
   vi.stubEnv("OIDC_ISSUER_URL", provider.issuer);
   vi.stubEnv("OIDC_CLIENT_ID", provider.clientId);
   vi.stubEnv("OIDC_CLIENT_SECRET", provider.clientSecret);
@@ -243,7 +243,7 @@ describe("OIDC configuration", () => {
       readOidcConfig(
         {
           OIDC_ISSUER_URL: "https://id.example.com",
-          OIDC_CLIENT_ID: "overtchat",
+          OIDC_CLIENT_ID: "fa-ki-agent",
           OIDC_CLIENT_SECRET: "secret",
           OIDC_AUTO_CREATE_USERS: "true",
         },
@@ -252,7 +252,7 @@ describe("OIDC configuration", () => {
     ).toEqual({
       name: "SSO",
       discoveryUrl: "https://id.example.com/.well-known/openid-configuration",
-      clientId: "overtchat",
+      clientId: "fa-ki-agent",
       clientSecret: "secret",
       autoCreateUsers: true,
     });
@@ -390,7 +390,7 @@ describe("turning password sign-in off", () => {
     expect(landed.pathname + landed.search).toBe("/");
 
     // An administrator can't be made to set up a factor nothing would ask for.
-    vi.stubEnv("OVERTCHAT_REQUIRE_ADMIN_TWO_FACTOR", "true");
+    vi.stubEnv("FA_KI_AGENT_REQUIRE_ADMIN_TWO_FACTOR", "true");
     const status = (await (
       await server.routes.twoFactor(
         new Request(`${baseURL}/api/two-factor`, { headers: { Cookie: jar.header() } }),

@@ -1,15 +1,15 @@
 import type { TFunction } from "i18next";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { z } from "zod";
 import {
   REASONING_EFFORTS,
   type ModelReasoningControls,
   type ModelReasoningLevel,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import type {
   ReasoningOverride,
   ReasoningRequestFields,
-} from "@overtchat/shared/admin-settings";
+} from "@fa-ki-agent/shared/admin-settings";
 
 export const MODEL_REASONING_LEVELS = [
   "on",
@@ -20,7 +20,7 @@ export const MODEL_REASONING_LEVELS = [
 export type {
   ReasoningOverride,
   ReasoningRequestFields,
-} from "@overtchat/shared/admin-settings";
+} from "@fa-ki-agent/shared/admin-settings";
 
 const RequestFieldsSchema = z.record(z.string(), z.unknown());
 

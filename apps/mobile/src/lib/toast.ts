@@ -1,5 +1,5 @@
-import { getErrorMessage } from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+import { getErrorMessage } from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import * as Burnt from "burnt";
 
 export function toastSuccess(title: string, message?: string) {

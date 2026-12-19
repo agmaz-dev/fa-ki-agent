@@ -13,7 +13,7 @@ test("signup, configure Gemini, stream a response", async ({ page }) => {
     await page.goto(await setupUrl());
     await expect(page.locator("h1")).toContainText("Create the first account");
     await page.locator("#name").fill("E2E Tester");
-    await page.locator("#email").fill("test-admin@overtchat-test.local");
+    await page.locator("#email").fill("test-admin@fa-ki-agent-test.local");
     await page.locator("#password").fill("test-password-123");
     await page.getByRole("button", { name: "Create account" }).click();
     await page.waitForURL("**/", { timeout: 15000 });
@@ -47,10 +47,10 @@ test("signup, configure Gemini, stream a response", async ({ page }) => {
     await page.goto("/");
     const composer = page.getByPlaceholder("Message…");
     await composer.waitFor({ state: "visible", timeout: 10000 });
-    await composer.fill("Reply with exactly 'OvertChat-E2E-Success' and nothing else.");
+    await composer.fill("Reply with exactly 'FA-KI-Agent-E2E-Success' and nothing else.");
     await page.getByLabel("Send message").click();
     await page.getByLabel("Send message").waitFor({ state: "visible", timeout: 45000 });
-    await expect(page.locator("body")).toContainText("OvertChat-E2E-Success", { timeout: 15000 });
+    await expect(page.locator("body")).toContainText("FA-KI-Agent-E2E-Success", { timeout: 15000 });
   });
 
   await test.step("delete chat from mobile sidebar", async () => {

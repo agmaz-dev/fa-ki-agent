@@ -7,7 +7,7 @@ export type ChatPreferences = {
   /** Open each reply's thinking and tool steps without a tap. */
   expandActivity: boolean;
 };
-const KEY = "overtchat.chatDisplay";
+const KEY = "fa-ki-agent.chatDisplay";
 const defaults: ChatPreferences = {
   messageStats: false,
   contextMeter: true,

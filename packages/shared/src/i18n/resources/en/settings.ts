@@ -28,7 +28,7 @@ export const settings = {
   },
   appearance: {
     title: "Appearance",
-    description: "Choose how OvertChat looks and reads.",
+    description: "Choose how FA KI Agent looks and reads.",
     display: {
       title: "Display",
       description: "Saved on this device.",
@@ -59,9 +59,9 @@ export const settings = {
   alerts: {
     title: "Alerts",
     description:
-      "When a chat reply is ready in the background. Only on this device, and only while OvertChat is open.",
+      "When a chat reply is ready in the background. Only on this device, and only while FA KI Agent is open.",
     descriptionWithAgents:
-      "When a chat reply is ready in the background, and when an agent needs you, finishes or fails. Only on this device, and only while OvertChat is open; otherwise your phone is told.",
+      "When a chat reply is ready in the background, and when an agent needs you, finishes or fails. Only on this device, and only while FA KI Agent is open; otherwise your phone is told.",
     sound: {
       title: "Play a sound",
       description: "A short chime when a reply is done.",

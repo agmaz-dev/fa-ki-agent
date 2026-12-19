@@ -1,4 +1,4 @@
-import { withOpenUIFallback } from "@overtchat/shared";
+import { withOpenUIFallback } from "@fa-ki-agent/shared";
 import { auth } from "@/lib/auth/server";
 import { getChat, getMessages, getMessagesPage } from "@/lib/db/chats";
 import { withGmailEmailState } from "@/lib/integrations/gmail-emails";

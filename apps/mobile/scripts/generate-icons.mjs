@@ -21,7 +21,7 @@ const fontDir = resolve(
 
 // Configure fontconfig to find Fraunces 600 SemiBold without touching the
 // user's system. librsvg uses pango+fontconfig to render <text>.
-const fcDir = join(tmpdir(), `fc-overtchat-${Date.now()}`);
+const fcDir = join(tmpdir(), `fc-fa-ki-agent-${Date.now()}`);
 mkdirSync(join(fcDir, "cache"), { recursive: true });
 writeFileSync(
   join(fcDir, "fonts.conf"),

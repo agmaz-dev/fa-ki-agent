@@ -19,14 +19,14 @@ import {
   type ScheduledTaskRunStatus,
   type ScheduledTaskRunTrigger,
   type TaskSchedule,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import {
   API_FORMAT_IDS,
   PROVIDER_IDS,
 } from "@/lib/providers/catalog";
 import type { ModelPricing } from "@/lib/model-config/schema";
 import type { ReasoningOverride } from "@/lib/model-config/reasoning-override";
-import { MODEL_CREDENTIAL_SCOPES } from "@overtchat/shared/admin-settings";
+import { MODEL_CREDENTIAL_SCOPES } from "@fa-ki-agent/shared/admin-settings";
 import type { McpServerConfig } from "@/lib/mcp/schema";
 import {
   INTEGRATION_CONNECTION_STATUSES,

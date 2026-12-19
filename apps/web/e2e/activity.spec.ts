@@ -140,7 +140,7 @@ function seedActivityData() {
     ).run(
       "activity-member",
       "Taylor",
-      "taylor@overtchat-test.local",
+      "taylor@fa-ki-agent-test.local",
       now,
       now,
     );
@@ -221,7 +221,7 @@ function adminChatCost(): {
          WHERE context = 'chat'
            AND user_id = (
              SELECT id FROM user
-             WHERE email = 'activity-admin@overtchat-test.local'
+             WHERE email = 'activity-admin@fa-ki-agent-test.local'
            )`,
       )
       .get() as {
@@ -252,7 +252,7 @@ test("leaderboard, activity profiles, and personal profile are verifiable", asyn
     await page.locator("#name").fill("Activity Admin");
     await page
       .locator("#email")
-      .fill("activity-admin@overtchat-test.local");
+      .fill("activity-admin@fa-ki-agent-test.local");
     await page.locator("#password").fill("test-password-123");
     await page.getByRole("button", { name: "Create account" }).click();
     await page.waitForURL("**/", { timeout: 15_000 });
@@ -401,14 +401,14 @@ test("leaderboard, activity profiles, and personal profile are verifiable", asyn
     await page.getByLabel("Display name").fill("Alex Admin");
     await page
       .getByLabel("Avatar URL")
-      .fill("https://avatars.overtchat.test/alex.png");
+      .fill("https://avatars.fa-ki-agent.test/alex.png");
     await page.getByRole("button", { name: "Save profile" }).click();
     await expect(page.getByText("Profile updated")).toBeVisible();
     await expect
-      .poll(() => profileForEmail("activity-admin@overtchat-test.local"))
+      .poll(() => profileForEmail("activity-admin@fa-ki-agent-test.local"))
       .toEqual({
         name: "Alex Admin",
-        image: "https://avatars.overtchat.test/alex.png",
+        image: "https://avatars.fa-ki-agent.test/alex.png",
       });
     await expect(
       page.getByRole("button", { name: /Alex Admin/ }),
@@ -424,7 +424,7 @@ test("leaderboard, activity profiles, and personal profile are verifiable", asyn
         .getByRole("img", { name: "Alex Admin avatar" }),
     ).toHaveCSS(
       "background-image",
-      'url("https://avatars.overtchat.test/alex.png")',
+      'url("https://avatars.fa-ki-agent.test/alex.png")',
     );
   });
 

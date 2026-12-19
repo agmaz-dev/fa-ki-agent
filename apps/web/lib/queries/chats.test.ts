@@ -4,7 +4,7 @@ import {
   CHAT_TITLE_POLL_MS,
   CHAT_TITLE_TIMEOUT_MS,
   chatTitleRefetchInterval,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import {
   ACTIVE_CHATS_POLL_MS,
   activeChatsRefetchInterval,

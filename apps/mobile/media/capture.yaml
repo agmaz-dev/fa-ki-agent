@@ -1,5 +1,5 @@
-appId: com.overtchat.mobile
-name: OvertChat README native Android captures
+appId: com.fa-ki-agent.mobile
+name: FA KI Agent README native Android captures
 ---
 - launchApp
 - runFlow:

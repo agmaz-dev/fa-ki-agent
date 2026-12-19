@@ -1,6 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
-import type { FetchedImage, FetchedUrl } from "@overtchat/shared";
+import type { FetchedImage, FetchedUrl } from "@fa-ki-agent/shared";
 
 const FETCH_TEXT_SOURCES =
   "pages, PDFs, text files, Reddit posts with comments, X posts, and YouTube videos as transcripts";

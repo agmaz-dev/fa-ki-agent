@@ -52,7 +52,7 @@ import {
 const handleNotification = mocks.handler.mock.calls[0][0].handleNotification;
 /** Where the app keeps one identity's settings on the device. */
 const storageKey = (scope: NotificationScope) =>
-  "overtchat.push." +
+  "fa-ki-agent.push." +
   JSON.stringify([scope.server, scope.userId])
     .split("")
     .map((char) => char.charCodeAt(0).toString(16).padStart(4, "0"))

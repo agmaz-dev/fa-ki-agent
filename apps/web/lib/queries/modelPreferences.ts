@@ -1,8 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ModelPreferences } from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+import type { ModelPreferences } from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { authClient } from "@/lib/auth/client";
 import { modelPreferenceKeys } from "@/lib/queries/keys";
 import { apiUrl } from "@/lib/api-url";

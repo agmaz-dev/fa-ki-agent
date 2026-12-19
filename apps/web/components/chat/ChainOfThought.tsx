@@ -58,9 +58,9 @@ import {
   webSearchResults,
   type WebSearchPart,
   type WebSearchResult,
-} from "@overtchat/shared";
-import { parseMcpToolName } from "@overtchat/shared";
-import { agentThoughtPreview } from "@overtchat/shared/thought-preview";
+} from "@fa-ki-agent/shared";
+import { parseMcpToolName } from "@fa-ki-agent/shared";
+import { agentThoughtPreview } from "@fa-ki-agent/shared/thought-preview";
 import type { DynamicToolUIPart } from "ai";
 import { CodeRunFiles } from "./CodeExecutionFiles";
 import { CalendarLogo } from "@/components/CalendarLogo";

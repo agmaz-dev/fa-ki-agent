@@ -12,7 +12,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { collectOpenUIStates } from "@overtchat/shared";
+import { collectOpenUIStates } from "@fa-ki-agent/shared";
 import { useTheme } from "@/lib/theme";
 import { getApiBase } from "@/lib/api";
 import {

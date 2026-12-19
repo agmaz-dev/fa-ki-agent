@@ -1,6 +1,6 @@
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { useQuery } from "@tanstack/react-query";
-import { PASSWORD_ONLY_SIGN_IN, type SignInMethods } from "@overtchat/shared";
+import { PASSWORD_ONLY_SIGN_IN, type SignInMethods } from "@fa-ki-agent/shared";
 import { useServerUrl } from "@/lib/server-url";
 import { queryKeys } from "./keys";
 

@@ -1,1 +1,1 @@
-export type { UsageTotals, ChatUsageResponse } from "@overtchat/shared/usage";
+export type { UsageTotals, ChatUsageResponse } from "@fa-ki-agent/shared/usage";

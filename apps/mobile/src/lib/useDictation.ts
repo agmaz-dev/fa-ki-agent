@@ -4,8 +4,8 @@ import {
   isSpeechErrorCode,
   speechErrorMessage,
   type SpeechErrorCode,
-} from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+} from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,

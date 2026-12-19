@@ -32,7 +32,7 @@ lines.on("line", (line) => {
       capabilities: { tools: {} },
       _meta: {
         "io.modelcontextprotocol/serverInfo": {
-          name: "overtchat-test",
+          name: "fa-ki-agent-test",
           version: "1.0.0",
         },
       },

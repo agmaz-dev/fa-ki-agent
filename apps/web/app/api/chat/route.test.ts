@@ -1441,7 +1441,7 @@ describe("chat route setup boundary", () => {
     const response = await POST(request());
 
     expect(response.status).toBe(200);
-    expect(response.headers.get("X-OvertChat-Generation")).toBe("resumed");
+    expect(response.headers.get("X-FA-KI-Agent-Generation")).toBe("resumed");
     expect(mocks.replyStreamResponse).toHaveBeenCalledWith("existing-stream");
     expect(mocks.getModelConfig).not.toHaveBeenCalled();
     expect(mocks.agentStream).not.toHaveBeenCalled();

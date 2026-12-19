@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CLIENT_API_LEVEL } from "@overtchat/shared";
+import { CLIENT_API_LEVEL } from "@fa-ki-agent/shared";
 import { probeServer, serverOrigin } from "./server-probe";
 
 test("public hostnames default to HTTPS while explicit schemes and local HTTP addresses work", () => {
@@ -26,7 +26,7 @@ test("public hostnames default to HTTPS while explicit schemes and local HTTP ad
 });
 
 function pingResponse(url: string, apiLevel = CLIENT_API_LEVEL) {
-  const response = Response.json({ name: "overtchat", version: "test", apiLevel });
+  const response = Response.json({ name: "fa-ki-agent", version: "test", apiLevel });
   Object.defineProperty(response, "url", { value: url });
   return response;
 }

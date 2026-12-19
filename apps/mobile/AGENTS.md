@@ -1,7 +1,7 @@
 # Mobile app guidance
 
 This workspace is the Expo/React Native client for an operator-selected
-OvertChat server. Run Expo interactively from `apps/mobile`; native module
+FA KI Agent server. Run Expo interactively from `apps/mobile`; native module
 changes require rebuilding the development client.
 
 ## Product boundary
@@ -52,7 +52,7 @@ Navigation headers and safe-area behavior are owned by Expo Router. Android
 drawer behavior currently relies on `predictiveBackGestureEnabled: false` in
 `app.json`; test gestures and system-bar insets before changing navigation.
 
-Use `@/*` for `src` imports and `@overtchat/shared/theme.rn` for shared theme
+Use `@/*` for `src` imports and `@fa-ki-agent/shared/theme.rn` for shared theme
 tokens. Run the mobile typecheck before finishing.
 Agent transport and command changes also require `npm run test -w apps/mobile --`.
 See `docs/development.md` for development validation and `docs/deploy.md#mobile`

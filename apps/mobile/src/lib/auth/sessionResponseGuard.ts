@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import type { BetterAuthClientPlugin } from "better-auth/client";
 
 export const UNEXPECTED_SESSION_RESPONSE = "UNEXPECTED_SESSION_RESPONSE";

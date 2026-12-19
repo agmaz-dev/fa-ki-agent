@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Alert } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import type { SettingsUser } from "@overtchat/shared/admin-settings";
+import type { SettingsUser } from "@fa-ki-agent/shared/admin-settings";
 import { useFormatLocale } from "@/components/I18nProvider";
 import { getAuthClient } from "@/lib/auth/client";
 import { queryKeys } from "@/lib/queries/keys";

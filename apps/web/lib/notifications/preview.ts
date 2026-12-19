@@ -2,7 +2,7 @@ import {
   clipText,
   markdownToPlainText,
   stripCitationMarkers,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 /**
  * The reply's visible text as plain text, clipped to `limit`: never reasoning,

@@ -5,7 +5,7 @@ import type {
   ChatGenerationState,
   ChatReplyTransport,
   ReplyConnection,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import type { UIMessage } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useChatGeneration } from "./useChatGeneration";

@@ -6,7 +6,7 @@ import {
   type ScheduledTaskInput,
   type ScheduledTaskPatch,
   type TaskSchedule,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { isTimeZone } from "@/lib/scheduled-tasks/schedule";
 
 const schedule = z.unknown().transform((value, context): TaskSchedule => {

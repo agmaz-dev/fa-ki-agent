@@ -6,7 +6,7 @@ import type {
   SignInDecision,
   SignInDecisionResult,
   SignInRequest,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { db } from "@/lib/db/client";
 import { session, signInApprovals } from "@/lib/db/schema";
 

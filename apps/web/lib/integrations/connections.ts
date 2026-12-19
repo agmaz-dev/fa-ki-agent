@@ -158,7 +158,7 @@ export async function completeIntegrationAuthorization(
     await discard();
     throw new IntegrationError(
       granted.length === 0
-        ? "Google did not grant the access OvertChat asked for. Start again and keep the checkboxes on Google's page ticked."
+        ? "Google did not grant the access FA KI Agent asked for. Start again and keep the checkboxes on Google's page ticked."
         : "Google did not issue a lasting sign-in. Start again.",
       400,
     );

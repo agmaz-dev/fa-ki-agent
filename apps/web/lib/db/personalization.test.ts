@@ -8,7 +8,7 @@ vi.mock("server-only", () => ({}));
 
 const databasePath = path.join(
   os.tmpdir(),
-  `overtchat-personalization-${process.pid}-${Date.now()}.db`,
+  `fa-ki-agent-personalization-${process.pid}-${Date.now()}.db`,
 );
 process.env.DATABASE_URL = databasePath;
 

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { formatUpdatedAt } from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+import { formatUpdatedAt } from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 
 it("formats recent activity compactly and older activity as a date", () => {
   const now = new Date(2026, 9, 23, 15, 0).getTime();

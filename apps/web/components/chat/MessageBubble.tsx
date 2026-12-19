@@ -10,7 +10,7 @@ import {
   type CodeExecutionFile,
   type OpenUIAction,
   type OpenUIFormState,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { Streamdown } from "streamdown";
 import { useMarkdownLabels } from "@/lib/chat/useMarkdownLabels";
 import {
@@ -29,7 +29,7 @@ import {
   groupMessageParts,
   isToolSettled,
   splitQuotedMessage,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";

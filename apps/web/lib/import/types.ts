@@ -1,5 +1,5 @@
 import type { UIMessagePart, UIDataTypes, UITools } from "ai";
-import type { ChatKind } from "@overtchat/shared";
+import type { ChatKind } from "@fa-ki-agent/shared";
 
 export type ImportedPart = UIMessagePart<UIDataTypes, UITools>;
 

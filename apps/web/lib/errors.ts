@@ -1,1 +1,1 @@
-export { getErrorMessage } from "@overtchat/shared";
+export { getErrorMessage } from "@fa-ki-agent/shared";

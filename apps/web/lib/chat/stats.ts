@@ -3,9 +3,9 @@ import {
   parseMessageStats,
   isRecord,
   type MessageStats,
-} from "@overtchat/shared/message-stats";
-export { readMessageStats } from "@overtchat/shared/message-stats";
-export type { MessageStats } from "@overtchat/shared/message-stats";
+} from "@fa-ki-agent/shared/message-stats";
+export { readMessageStats } from "@fa-ki-agent/shared/message-stats";
+export type { MessageStats } from "@fa-ki-agent/shared/message-stats";
 const MESSAGE_STATS_STORAGE_KEY = "overtchat_message_stats";
 export type StoredMessageStats = Record<string, MessageStats>;
 

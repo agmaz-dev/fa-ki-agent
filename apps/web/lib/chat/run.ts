@@ -31,7 +31,7 @@ import {
   canContinueMessage,
   joinContinuationTextParts,
   type ContextStatus,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import {
   configuredOutputTokens,
   withSummaryOutputBudget,
@@ -45,7 +45,7 @@ import {
   OPENUI_PRESENT_TOOL_NAME,
   isGeneratedImage,
   modelSupportsChatReasoningLevel,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import type { MessageStats } from "@/lib/chat/stats";
 import {
   INFERENCE_ACTIVITY_DATA_TYPE,
@@ -642,11 +642,11 @@ export async function runChat(
     (name) => name.endsWith("seite_oeffnen") || name.endsWith("html_zeigen"),
   );
   const hasDesktopSideBrowser =
-    process.env.OVERTCHAT_DESKTOP_LOCAL === "1" || hasSideBrowserTools;
+    process.env.FA_KI_AGENT_DESKTOP_LOCAL === "1" || hasSideBrowserTools;
   const sideBrowserPrompt = hasDesktopSideBrowser
     ? hasSideBrowserTools
-      ? "Du läufst in OvertChat Desktop mit einem Webbrowser-Panel auf der rechten Seite neben dem Chat. Wenn der Nutzer eine Webseite, ein Dashboard, ein Spiel oder eine HTML-Vorschau sehen möchte, liefere den vollständigen Code immer direkt in einem normalen ```html-Codeblock (nutze dafür NIEMALS das Werkzeug present_openui, da present_openui kein rohes HTML akzeptiert) – OvertChat öffnet den ```html-Codeblock automatisch rechts im Webbrowser-Panel als Live-Vorschau und der Nutzer kann den Code im Chat kopieren oder herunterladen. Für bestehende Webseiten/URLs oder Klicks kannst du zusätzlich seite_oeffnen oder html_zeigen nutzen. Behaupte niemals, dass du keinen Webbrowser oder keine grafische Oberfläche hast."
-      : "Du läufst in OvertChat Desktop mit einem Webbrowser-Panel auf der rechten Seite neben dem Chat. Immer wenn du vollständigen HTML-Code für eine Webseite, ein Dashboard oder eine App in einem normalen ```html-Codeblock ausgibst (nutze dafür NIEMALS das Werkzeug present_openui, da present_openui kein rohes HTML akzeptiert), öffnet OvertChat ihn automatisch rechts im Webbrowser-Panel als Live-Vorschau, und der Nutzer kann den Code zusätzlich im Chat kopieren oder herunterladen. Behaupte niemals, dass du keinen Webbrowser oder keine grafische Oberfläche hast – liefere einfach direkt den vollständigen ```html-Codeblock."
+      ? "Du läufst in FA KI Agent Desktop mit einem Webbrowser-Panel auf der rechten Seite neben dem Chat. Wenn der Nutzer eine Webseite, ein Dashboard, ein Spiel oder eine HTML-Vorschau sehen möchte, liefere den vollständigen Code immer direkt in einem normalen ```html-Codeblock (nutze dafür NIEMALS das Werkzeug present_openui, da present_openui kein rohes HTML akzeptiert) – FA KI Agent öffnet den ```html-Codeblock automatisch rechts im Webbrowser-Panel als Live-Vorschau und der Nutzer kann den Code im Chat kopieren oder herunterladen. Für bestehende Webseiten/URLs oder Klicks kannst du zusätzlich seite_oeffnen oder html_zeigen nutzen. Behaupte niemals, dass du keinen Webbrowser oder keine grafische Oberfläche hast."
+      : "Du läufst in FA KI Agent Desktop mit einem Webbrowser-Panel auf der rechten Seite neben dem Chat. Immer wenn du vollständigen HTML-Code für eine Webseite, ein Dashboard oder eine App in einem normalen ```html-Codeblock ausgibst (nutze dafür NIEMALS das Werkzeug present_openui, da present_openui kein rohes HTML akzeptiert), öffnet FA KI Agent ihn automatisch rechts im Webbrowser-Panel als Live-Vorschau, und der Nutzer kann den Code zusätzlich im Chat kopieren oder herunterladen. Behaupte niemals, dass du keinen Webbrowser oder keine grafische Oberfläche hast – liefere einfach direkt den vollständigen ```html-Codeblock."
     : null;
   const systemParts = [
     modelConfig.systemPrompt,
@@ -1388,7 +1388,7 @@ async function duplicateGenerationResponse({
 
   const response = replyStreamResponse(generation.id);
   if (response) {
-    response.headers.set("X-OvertChat-Generation", "resumed");
+    response.headers.set("X-FA-KI-Agent-Generation", "resumed");
     return response;
   }
   return new Response("Generation is already in progress", { status: 409 });

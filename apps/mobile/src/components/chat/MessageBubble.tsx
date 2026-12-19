@@ -1,18 +1,18 @@
 import { useChatPreferences } from "@/lib/chatPreferences";
-import { readMessageStats } from "@overtchat/shared/message-stats";
+import { readMessageStats } from "@fa-ki-agent/shared/message-stats";
 import {
   codeExecutionFileIndex,
   openUIStateKey,
   type CodeExecutionFile,
   type OpenUIAction,
   type OpenUIFormState,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import type { FileUIPart, UIMessage } from "ai";
 import {
   groupMessageParts,
   isToolSettled,
   splitQuotedMessage,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { memo, useEffect, useMemo, useRef, useState } from "react";

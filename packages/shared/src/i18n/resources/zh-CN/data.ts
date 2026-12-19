@@ -5,7 +5,7 @@ export const data: Translation["data"] = {
   description: "从其他平台导入对话，或导出你自己的对话。",
   import: {
     title: "导入",
-    description: "支持 ChatGPT、Claude.ai、OpenWebUI 和 OvertChat 导出文件。",
+    description: "支持 ChatGPT、Claude.ai、OpenWebUI 和 FA KI Agent 导出文件。",
     fileTitle: "导入文件",
     fileDescription:
       "选择已下载的 JSON 或 ZIP 文件。导入会保留可见的对话文本和推理过程，但不包含附件、图片或分支。",
@@ -21,7 +21,7 @@ export const data: Translation["data"] = {
   },
   export: {
     title: "导出",
-    description: "将所有对话下载为单个 OvertChat JSON 文件。",
+    description: "将所有对话下载为单个 FA KI Agent JSON 文件。",
     fileTitle: "导出文件",
     fileDescription: "此文件可用于备份或无损重新导入。",
     download: "下载导出文件",
@@ -36,14 +36,14 @@ export const data: Translation["data"] = {
   },
   mobile: {
     export: {
-      description: "将你的对话保存为 OvertChat JSON 文件，以便备份或重新导入。",
+      description: "将你的对话保存为 FA KI Agent JSON 文件，以便备份或重新导入。",
       action: "导出对话",
       failedWithStatus: "无法导出对话（{{status}}）。",
       saved: "导出文件已保存到所选文件夹。",
     },
     import: {
       description:
-        "支持 ChatGPT、Claude.ai、OpenWebUI 和 OvertChat 的 JSON 或 ZIP 导出文件，最大 50 MB。会保留可见文本和推理过程；不会导入附件、图片和分支。",
+        "支持 ChatGPT、Claude.ai、OpenWebUI 和 FA KI Agent 的 JSON 或 ZIP 导出文件，最大 50 MB。会保留可见文本和推理过程；不会导入附件、图片和分支。",
       chooseFile: "选择导入文件",
       tooLarge: "导入文件不能超过 50 MB。",
       confirmTitle: "导入对话？",

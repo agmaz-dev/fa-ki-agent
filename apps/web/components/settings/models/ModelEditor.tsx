@@ -3,7 +3,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import type { ModelCapabilities } from "@overtchat/shared";
+import type { ModelCapabilities } from "@fa-ki-agent/shared";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

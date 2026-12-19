@@ -15,7 +15,7 @@ import type {
   GmailSentOutput,
   GmailThreadMessage,
   GmailThreadOutput,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { getIntegrationConnection } from "@/lib/db/integrations";
 import {
   IntegrationError,
@@ -65,7 +65,7 @@ interface GmailApiMessage {
 
 /** Read by the person in a failed step and by the model, which passes it on. */
 export const GMAIL_RECONNECT_MESSAGE =
-  "The Gmail sign-in has ended. Reconnect Gmail in the OvertChat web app under Settings → Tools → Connectors.";
+  "The Gmail sign-in has ended. Reconnect Gmail in the FA KI Agent web app under Settings → Tools → Connectors.";
 
 const GMAIL: GoogleService = {
   integrationId: "gmail",

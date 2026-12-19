@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { modelConfigKeys } from "@/lib/queries/keys";
 import type {
   AdminModelConfig,
@@ -15,7 +15,7 @@ import type {
   ModelUserCredentialWrite,
   PublicModelConfig,
 } from "@/lib/model-config/schema";
-import { CLIENT_HEADER } from "@overtchat/shared";
+import { CLIENT_HEADER } from "@fa-ki-agent/shared";
 import { apiUrl, getApiOrigin } from "@/lib/api-url";
 
 /**

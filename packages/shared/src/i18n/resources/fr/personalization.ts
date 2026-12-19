@@ -3,7 +3,7 @@ import type { Translation } from "../../catalog";
 export const personalization: Translation["personalization"] = {
   title: "Personnalisation",
   description:
-    "Parlez de vous à OvertChat et gérez ce qu’il retient entre les chats.",
+    "Parlez de vous à FA KI Agent et gérez ce qu’il retient entre les chats.",
   loading: "Chargement de la personnalisation…",
   loadError: "Impossible de charger la personnalisation.",
   profile: {
@@ -17,7 +17,7 @@ export const personalization: Translation["personalization"] = {
     },
     preferredName: {
       title: "Nom d’usage",
-      description: "Comment souhaitez-vous qu’OvertChat vous appelle ?",
+      description: "Comment souhaitez-vous qu’FA KI Agent vous appelle ?",
     },
     occupation: {
       title: "Profession",
@@ -43,7 +43,7 @@ export const personalization: Translation["personalization"] = {
     searchPlaceholder: "Rechercher des souvenirs",
     emptyTitle: "Rien n’est encore mémorisé",
     emptyDescription:
-      "Demandez à OvertChat de retenir quelque chose ou ajoutez-le manuellement.",
+      "Demandez à FA KI Agent de retenir quelque chose ou ajoutez-le manuellement.",
     noMatches: "Aucun souvenir ne correspond à <query>{{query}}</query>.",
     updated: "Mis à jour le {{date}}",
     editAriaLabel: "Modifier {{key}}",
@@ -51,7 +51,7 @@ export const personalization: Translation["personalization"] = {
     dialog: {
       description:
         "Les souvenirs enregistrés sont inclus dans les futurs chats lorsque la personnalisation est activée.",
-      valueLabel: "De quoi OvertChat doit-il se souvenir ?",
+      valueLabel: "De quoi FA KI Agent doit-il se souvenir ?",
       valueAriaLabel: "Valeur du souvenir",
       valuePlaceholder: "Préférer des réponses concises.",
       keyLabel: "Libellé",
@@ -67,7 +67,7 @@ export const personalization: Translation["personalization"] = {
       ariaLabel: "Supprimer {{key}}",
       buttonTitle: "Supprimer le souvenir",
       title: "Supprimer ce souvenir ?",
-      description: "OvertChat ne l’inclura plus dans les futurs chats.",
+      description: "FA KI Agent ne l’inclura plus dans les futurs chats.",
       deletedToast: "Souvenir supprimé",
       error: "Impossible de supprimer le souvenir.",
     },

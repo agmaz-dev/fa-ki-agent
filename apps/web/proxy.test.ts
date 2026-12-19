@@ -19,7 +19,7 @@ describe("API proxy CORS", () => {
     expect(response.headers.get("Access-Control-Expose-Headers")).toContain("set-auth-token");
   });
 
-  it("adds CORS headers to requests from OvertChat clients", () => {
+  it("adds CORS headers to requests from FA KI Agent clients", () => {
     const response = proxy(request("GET", "exp://192.168.1.2:8081"));
 
     expect(response.headers.get("Access-Control-Allow-Origin")).toBe("exp://192.168.1.2:8081");
@@ -43,20 +43,20 @@ describe("API proxy CORS", () => {
 });
 
 describe("API proxy cross-site writes", () => {
-  const sibling = "https://evil.overtchat.app";
+  const sibling = "https://evil.fa-ki-agent.app";
 
   it("refuses writes a browser marks as same-site or cross-site", () => {
     for (const site of ["same-site", "cross-site"]) {
-      const response = proxy(request("POST", sibling, { "Sec-Fetch-Site": site, Host: "victim.overtchat.app" }));
+      const response = proxy(request("POST", sibling, { "Sec-Fetch-Site": site, Host: "victim.fa-ki-agent.app" }));
       expect(response.status).toBe(403);
     }
   });
 
-  it("allows same-origin writes and writes from OvertChat clients", () => {
+  it("allows same-origin writes and writes from FA KI Agent clients", () => {
     const sameOrigin = proxy(
-      request("POST", "https://victim.overtchat.app", {
+      request("POST", "https://victim.fa-ki-agent.app", {
         "Sec-Fetch-Site": "same-origin",
-        Host: "victim.overtchat.app",
+        Host: "victim.fa-ki-agent.app",
       }),
     );
     const desktop = proxy(request("POST", "overtchat://app", { "Sec-Fetch-Site": "cross-site" }));

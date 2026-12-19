@@ -118,7 +118,7 @@ test("selected transcript text is quoted in the next message", async ({
   test.setTimeout(60_000);
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Quote Admin");
-  await page.locator("#email").fill("quote-admin@overtchat-test.local");
+  await page.locator("#email").fill("quote-admin@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");

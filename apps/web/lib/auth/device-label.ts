@@ -24,8 +24,8 @@ function operatingSystem(ua: string): string | null {
 }
 
 function clientName(ua: string): string | null {
-  if (/Electron\//.test(ua)) return "OvertChat desktop app";
-  if (/CFNetwork\//.test(ua) || /^okhttp\//.test(ua)) return "OvertChat app";
+  if (/Electron\//.test(ua)) return "FA KI Agent desktop app";
+  if (/CFNetwork\//.test(ua) || /^okhttp\//.test(ua)) return "FA KI Agent app";
   if (/Edg(A|iOS)?\//.test(ua)) return "Edge";
   if (/OPR\//.test(ua)) return "Opera";
   if (/Firefox\/|FxiOS\//.test(ua)) return "Firefox";

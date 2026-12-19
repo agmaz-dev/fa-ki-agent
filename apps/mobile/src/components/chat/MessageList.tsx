@@ -5,7 +5,7 @@ import {
   isOpenUIToolPart,
   openUIStateKey,
   type OpenUIAction,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Ionicons } from "@expo/vector-icons";
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
@@ -32,7 +32,7 @@ import {
   isContextStatus,
   canContinueMessage,
   type ContextStatus,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 // Following the end is this component's job (see endFollower), so the list's
 // own near-the-end scrolling stays off.

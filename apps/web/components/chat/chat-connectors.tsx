@@ -1,7 +1,7 @@
 import {
   conversationUsesCalendar,
   conversationUsesGmail,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import type { ComponentType } from "react";
 import { CalendarLogo } from "@/components/CalendarLogo";
 import { GmailLogo } from "@/components/GmailLogo";

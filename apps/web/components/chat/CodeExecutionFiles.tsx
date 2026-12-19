@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
-import { isPreviewableImage, type CodeExecutionFile } from "@overtchat/shared";
+import { isPreviewableImage, type CodeExecutionFile } from "@fa-ki-agent/shared";
 import { useTranslation } from "react-i18next";
 import { Download } from "lucide-react";
 import { serverUrl } from "@/lib/api-url";

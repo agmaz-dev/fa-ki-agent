@@ -7,7 +7,7 @@ import {
   setLocale,
   type AppLanguage,
   type SupportedLocale,
-} from "@overtchat/shared/i18n";
+} from "@fa-ki-agent/shared/i18n";
 
 /** Per-browser language choice, kept with the other device preferences. */
 export const LANGUAGE_STORAGE_KEY = "overtchat_language";

@@ -16,7 +16,7 @@ import { checkApkResources, checkMobilePush } from "./check-mobile-push.mjs";
 
 const config = {
   android: {
-    package: "com.overtchat.mobile",
+    package: "com.fa-ki-agent.mobile",
     googleServicesFile: "firebase.json",
   },
 };
@@ -26,7 +26,7 @@ function firebase() {
     client: [
       {
         client_info: {
-          android_client_info: { package_name: "com.overtchat.mobile" },
+          android_client_info: { package_name: "com.fa-ki-agent.mobile" },
           mobilesdk_app_id: "1:123456:android:abcdef",
         },
         api_key: [{ current_key: "test-key" }],

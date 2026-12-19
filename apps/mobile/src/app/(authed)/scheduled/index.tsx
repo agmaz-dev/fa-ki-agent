@@ -7,7 +7,7 @@ import {
   scheduledTaskIsCompleted,
   type ScheduledTask,
   type ScheduledTaskRun,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Switch, View } from "react-native";

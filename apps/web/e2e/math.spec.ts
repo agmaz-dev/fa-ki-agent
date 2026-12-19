@@ -7,7 +7,7 @@ test("styles inline and block math, fractions, and superscripts after reload", a
   resetE2eDatabase();
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Math Tester");
-  await page.locator("#email").fill("math@overtchat-test.local");
+  await page.locator("#email").fill("math@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -103,7 +103,7 @@ test("reads single dollars and bracket delimiters as math, and leaves prices as 
   resetE2eDatabase();
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Math Tester");
-  await page.locator("#email").fill("math@overtchat-test.local");
+  await page.locator("#email").fill("math@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");

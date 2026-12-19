@@ -142,7 +142,7 @@ export const tools = {
     manage: {
       title: "Manage MCP servers",
       description:
-        "Connect external tool servers and choose who can use them. Commands run inside the OvertChat server environment.",
+        "Connect external tool servers and choose who can use them. Commands run inside the FA KI Agent server environment.",
       addServer: "Add server",
       emptyDescription: "Connect a server to make its tools available in chats.",
       availableTo: "Available to",
@@ -165,7 +165,7 @@ export const tools = {
       addTitle: "Add MCP server",
       documentation: "MCP documentation",
       connectionTitle: "Connection",
-      connectionDescription: "Name this server and choose how OvertChat connects to it.",
+      connectionDescription: "Name this server and choose how FA KI Agent connects to it.",
       nameLabel: "Name",
       namePlaceholder: "MCP server name",
       transportTitle: "Transport",

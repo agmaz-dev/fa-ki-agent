@@ -8,7 +8,7 @@ import {
   gmailEmailResult,
   subscribeGmailEmailResults,
   type GmailToolPart,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { GmailLogo } from "@/components/GmailLogo";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/errors";

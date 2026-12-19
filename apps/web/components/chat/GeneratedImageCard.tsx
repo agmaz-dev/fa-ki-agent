@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import {
   isGeneratedImage,
   type ImageToolPart,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { Download, ImageIcon, Loader2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { serverUrl } from "@/lib/api-url";

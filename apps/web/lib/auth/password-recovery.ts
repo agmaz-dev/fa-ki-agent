@@ -10,7 +10,7 @@ import { findPasswordAccount, resetUserPassword } from "@/lib/db/passwords";
 /** A recovery endpoint with password confirmation and atomic session revocation. */
 export function passwordRecovery() {
   return {
-    id: "overtchat-password-recovery",
+    id: "fa-ki-agent-password-recovery",
     endpoints: {
       resetUserPassword: createAuthEndpoint(
         "/admin/reset-user-password",

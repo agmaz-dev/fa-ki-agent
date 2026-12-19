@@ -160,7 +160,7 @@ export const tools: Translation["tools"] = {
     manage: {
       title: "Gérer les serveurs MCP",
       description:
-        "Connectez des serveurs d’outils externes et choisissez qui peut les utiliser. Les commandes s’exécutent dans l’environnement du serveur OvertChat.",
+        "Connectez des serveurs d’outils externes et choisissez qui peut les utiliser. Les commandes s’exécutent dans l’environnement du serveur FA KI Agent.",
       addServer: "Ajouter un serveur",
       emptyDescription:
         "Connectez un serveur pour rendre ses outils disponibles dans les chats.",
@@ -187,7 +187,7 @@ export const tools: Translation["tools"] = {
       documentation: "Documentation MCP",
       connectionTitle: "Connexion",
       connectionDescription:
-        "Nommez ce serveur et choisissez comment OvertChat s’y connecte.",
+        "Nommez ce serveur et choisissez comment FA KI Agent s’y connecte.",
       nameLabel: "Nom",
       namePlaceholder: "Nom du serveur MCP",
       transportTitle: "Transport",

@@ -1,4 +1,4 @@
-import type { SignInMethods, TwoFactorStatus } from "@overtchat/shared";
+import type { SignInMethods, TwoFactorStatus } from "@fa-ki-agent/shared";
 import { expect, test, type Page } from "@playwright/test";
 import { resetE2eDatabase, setupUrl } from "./helpers/database";
 
@@ -19,7 +19,7 @@ async function serverReports(page: Page, methods: SignInMethods) {
 async function createAdmin(page: Page) {
   await page.goto(await setupUrl());
   await page.getByLabel("Name").fill("Sign-in Admin");
-  await page.getByLabel("Email").fill("sign-in-admin@overtchat-test.local");
+  await page.getByLabel("Email").fill("sign-in-admin@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -47,7 +47,7 @@ test("login offers the identity provider beside the password and explains a refu
     // Where the provider's callback sends someone without an account here.
     await login.goto("/login?error=signup_disabled");
     await expect(login.locator("form p[role=alert]")).toHaveText(
-      `Your ${provider} account doesn't have an OvertChat account on this server. Ask your administrator to add you.`,
+      `Your ${provider} account doesn't have an FA KI Agent account on this server. Ask your administrator to add you.`,
     );
     const button = login.getByRole("button", {
       name: `Continue with ${provider}`,
@@ -109,7 +109,7 @@ test("with passwords off, login and settings offer only the provider", async ({
     await serverReports(login, methods);
     // As after signing out; otherwise the page goes straight to the provider.
     await login.addInitScript(() =>
-      sessionStorage.setItem("overtchat:signed-out", "1"),
+      sessionStorage.setItem("fa-ki-agent:signed-out", "1"),
     );
     await login.goto("/login");
     await expect(
@@ -145,7 +145,7 @@ test("with passwords off, login and settings offer only the provider", async ({
   const created = await page.request.post("/api/auth/admin/create-user", {
     headers: { Origin: String(testInfo.project.use.baseURL) },
     data: {
-      email: "sign-in-member@overtchat-test.local",
+      email: "sign-in-member@fa-ki-agent-test.local",
       name: "Sign-in Member",
       role: "user",
     },
@@ -155,7 +155,7 @@ test("with passwords off, login and settings offer only the provider", async ({
   await expect(
     page
       .getByRole("row")
-      .filter({ hasText: "sign-in-member@overtchat-test.local" }),
+      .filter({ hasText: "sign-in-member@fa-ki-agent-test.local" }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Reset password" }),
@@ -168,12 +168,12 @@ test("with passwords off, login and settings offer only the provider", async ({
   );
   await expect(dialog.locator("input[type=password]")).toHaveCount(0);
   await dialog.getByLabel("Name").fill("Second Member");
-  await dialog.getByLabel("Email").fill("second-member@overtchat-test.local");
+  await dialog.getByLabel("Email").fill("second-member@fa-ki-agent-test.local");
   await dialog.getByRole("button", { name: "Create" }).click();
   await expect(
     page
       .getByRole("row")
-      .filter({ hasText: "second-member@overtchat-test.local" }),
+      .filter({ hasText: "second-member@fa-ki-agent-test.local" }),
   ).toBeVisible();
 });
 
@@ -192,7 +192,7 @@ async function asDesktopApp(page: Page) {
     const attempts: DesktopWindow["__signInAttempts"] = [];
     Object.assign(window, {
       __signInAttempts: attempts,
-      overtchatDesktop: {
+      faKiAgentDesktop: {
         onCommand: () => () => {},
         changeServer: async () => {},
         getUpdateState: async () => null,
@@ -255,7 +255,7 @@ test("the desktop app can start the provider sign-in again while one is waiting"
       }),
     );
     await expect(login.locator("form p[role=alert]")).toContainText(
-      `Your ${provider} account doesn't have an OvertChat account on this server.`,
+      `Your ${provider} account doesn't have an FA KI Agent account on this server.`,
     );
     await expect(waiting).toHaveCount(0);
   } finally {
@@ -308,7 +308,7 @@ test("with passwords off, a browser goes straight to the provider", async ({
 
     // A refused sign-in stays, or it would loop.
     await login.goto("/login?error=signup_disabled");
-    await expect(alert).toContainText("doesn't have an OvertChat account");
+    await expect(alert).toContainText("doesn't have an FA KI Agent account");
     await expect(button).toBeEnabled();
     expect(starts).toHaveLength(1);
 

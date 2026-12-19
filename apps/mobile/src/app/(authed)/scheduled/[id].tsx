@@ -10,7 +10,7 @@ import {
   type ScheduledTask,
   type ScheduledTaskDraft,
   type TaskScheduleFrequency,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";

@@ -20,7 +20,7 @@ export const app: Translation["app"] = {
     avatarLabel: "Avatar de {{name}}",
   },
   error: {
-    title: "Impossible de charger OvertChat",
+    title: "Impossible de charger FA KI Agent",
     description:
       "Vérifiez votre connexion et que le serveur fonctionne, puis réessayez.",
     server: "Serveur : {{origin}}",
@@ -56,7 +56,7 @@ export const app: Translation["app"] = {
     },
   },
   share: {
-    defaultPageTitle: "Chat partagé · OvertChat",
+    defaultPageTitle: "Chat partagé · FA KI Agent",
     loading: "Chargement du chat partagé…",
     reload: "Recharger le chat partagé",
     meta: "Chat partagé · {{date}}",
@@ -102,31 +102,31 @@ export const app: Translation["app"] = {
       timeout: "{{host}} a mis trop de temps à répondre.",
       noAnswer:
         "Aucune réponse de {{host}}. Vérifiez l’adresse et que le serveur fonctionne.",
-      notOvertchat:
-        "{{host}} a répondu, mais ce n’est pas un serveur OvertChat.",
+      notFaKiAgent:
+        "{{host}} a répondu, mais ce n’est pas un serveur FA KI Agent.",
       redirected:
         "{{host}} a redirigé vers une autre adresse. Saisissez directement l’URL finale du serveur.",
       serverOutdatedVersion:
-        "{{host}} exécute OvertChat {{version}}. Mettez à jour le serveur pour utiliser l’application de bureau.",
+        "{{host}} exécute FA KI Agent {{version}}. Mettez à jour le serveur pour utiliser l’application de bureau.",
       serverOutdatedUnknown:
-        "{{host}} exécute une ancienne version d’OvertChat. Mettez à jour le serveur pour utiliser l’application de bureau.",
+        "{{host}} exécute une ancienne version d’FA KI Agent. Mettez à jour le serveur pour utiliser l’application de bureau.",
       appOutdatedVersion:
-        "{{host}} exécute OvertChat {{version}}, plus récent que cette application. Mettez à jour l’application de bureau.",
+        "{{host}} exécute FA KI Agent {{version}}, plus récent que cette application. Mettez à jour l’application de bureau.",
       appOutdatedUnknown:
-        "{{host}} exécute une version d’OvertChat plus récente que cette application. Mettez à jour l’application de bureau.",
+        "{{host}} exécute une version d’FA KI Agent plus récente que cette application. Mettez à jour l’application de bureau.",
     },
     problem: {
       unreachableTitle: "Impossible de joindre {{host}}",
       serverOutdatedTitle: "{{host}} nécessite une mise à jour",
       serverOutdatedVersion:
-        "Il exécute OvertChat {{version}}, que cette application ne peut pas utiliser. Mettez à jour le serveur, puis réessayez.",
+        "Il exécute FA KI Agent {{version}}, que cette application ne peut pas utiliser. Mettez à jour le serveur, puis réessayez.",
       serverOutdatedUnknown:
-        "Il exécute une ancienne version d’OvertChat, que cette application ne peut pas utiliser. Mettez à jour le serveur, puis réessayez.",
+        "Il exécute une ancienne version d’FA KI Agent, que cette application ne peut pas utiliser. Mettez à jour le serveur, puis réessayez.",
       appOutdatedTitle: "Cette application nécessite une mise à jour",
       appOutdatedVersion:
-        "{{host}} exécute OvertChat {{version}}, plus récent que ce que cette application prend en charge. Mettez à jour l’application de bureau.",
+        "{{host}} exécute FA KI Agent {{version}}, plus récent que ce que cette application prend en charge. Mettez à jour l’application de bureau.",
       appOutdatedUnknown:
-        "{{host}} exécute une version d’OvertChat plus récente que ce que cette application prend en charge. Mettez à jour l’application de bureau.",
+        "{{host}} exécute une version d’FA KI Agent plus récente que ce que cette application prend en charge. Mettez à jour l’application de bureau.",
       checkFailed:
         "Impossible de vérifier le serveur. Réessayez ou changez l’adresse.",
       checking: "Vérification…",
@@ -181,7 +181,7 @@ export const app: Translation["app"] = {
     aboutTagline: "Chat auto-hébergé pour modèles locaux et hébergés.",
   },
   onboarding: {
-    title: "Bienvenue dans OvertChat",
+    title: "Bienvenue dans FA KI Agent",
     description:
       "Quelques étapes rapides pour préparer votre espace de travail.",
     firstModelTitle: "Ajoutez votre premier modèle",
@@ -191,7 +191,7 @@ export const app: Translation["app"] = {
     addAnother: "En ajouter un autre",
     inviteTitle: "Invitez un coéquipier",
     inviteDescription:
-      "Ignorez cette étape si vous êtes le seul utilisateur d’OvertChat.",
+      "Ignorez cette étape si vous êtes le seul utilisateur d’FA KI Agent.",
     addUser: "Ajouter un utilisateur",
     optional: "(facultatif)",
     continueToChat: "Continuer vers les chats",
@@ -254,7 +254,7 @@ export const app: Translation["app"] = {
         emptyUrl: "Saisissez l’URL d’un serveur.",
         invalidUrl: "Saisissez une adresse de serveur HTTP ou HTTPS valide.",
         httpStatus: "Le serveur a renvoyé {{status}}.",
-        notOvertChat: "Cela ne ressemble pas à un serveur OvertChat.",
+        notFaKiAgent: "Cela ne ressemble pas à un serveur FA KI Agent.",
         unreachable:
           "Impossible de joindre ce serveur. Vérifiez l’adresse et votre connexion, puis réessayez.",
       },
@@ -295,7 +295,7 @@ export const app: Translation["app"] = {
     },
     notifications: {
       serverUpdateRequired:
-        "Mettez à jour votre serveur OvertChat pour activer les notifications.",
+        "Mettez à jour votre serveur FA KI Agent pour activer les notifications.",
       saveFailed:
         "Impossible d’enregistrer les paramètres de notification sur votre serveur. Réessayez.",
       channels: {

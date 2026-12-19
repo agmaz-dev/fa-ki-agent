@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { UIMessage } from "ai";
-import type { ImageGenerationOutput } from "@overtchat/shared";
+import type { ImageGenerationOutput } from "@fa-ki-agent/shared";
 const mocks = vi.hoisted(() => ({
   config: vi.fn(),
   read: vi.fn(),

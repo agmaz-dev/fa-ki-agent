@@ -33,7 +33,7 @@ export const auth: Translation["auth"] = {
       "Ce compte devient le compte administrateur. Les inscriptions ferment ensuite.",
     setupCode: "Code d’installation",
     setupCodeHint:
-      "Utilisez le code fourni par l’installateur, exécutez overtchat status sur le serveur ou consultez les journaux du conteneur de l’application.",
+      "Utilisez le code fourni par l’installateur, exécutez fa-ki-agent status sur le serveur ou consultez les journaux du conteneur de l’application.",
     passwordHint: "Au moins 8 caractères.",
     submit: "Créer le compte",
     failed: "Échec de l’inscription",
@@ -41,11 +41,11 @@ export const auth: Translation["auth"] = {
   sso: {
     errors: {
       signupDisabled:
-        "Votre compte {{provider}} n’a pas de compte OvertChat sur ce serveur. Demandez à votre administrateur de vous ajouter.",
+        "Votre compte {{provider}} n’a pas de compte FA KI Agent sur ce serveur. Demandez à votre administrateur de vous ajouter.",
       accountNotLinked:
-        "Votre compte {{provider}} n’a pas pu être associé à votre compte OvertChat. Demandez de l’aide à votre administrateur.",
+        "Votre compte {{provider}} n’a pas pu être associé à votre compte FA KI Agent. Demandez de l’aide à votre administrateur.",
       emailMissing:
-        "{{provider}} n’a pas partagé votre adresse e-mail, OvertChat ne peut donc pas vous identifier. Demandez à votre administrateur de vérifier sa configuration.",
+        "{{provider}} n’a pas partagé votre adresse e-mail, FA KI Agent ne peut donc pas vous identifier. Demandez à votre administrateur de vérifier sa configuration.",
       banned:
         "Votre compte sur ce serveur est désactivé. Demandez de l’aide à votre administrateur.",
       cancelled: "La connexion a été annulée.",
@@ -93,7 +93,7 @@ export const auth: Translation["auth"] = {
     approval: {
       title: "Approuver cette connexion",
       description:
-        "Ouvrez OvertChat sur un téléphone ou un ordinateur où vous êtes connecté, puis choisissez ce numéro.",
+        "Ouvrez FA KI Agent sur un téléphone ou un ordinateur où vous êtes connecté, puis choisissez ce numéro.",
       sendNewRequest: "Envoyer une nouvelle demande",
       sendingLabel: "Envoi de la demande",
       numberLabel: "Numéro {{number}}",
@@ -162,13 +162,13 @@ export const auth: Translation["auth"] = {
   },
   mobile: {
     unexpectedSessionResponse:
-      "Le serveur n’a pas répondu comme OvertChat. Un proxy ou une page de connexion Wi-Fi est peut-être en cause.",
+      "Le serveur n’a pas répondu comme FA KI Agent. Un proxy ou une page de connexion Wi-Fi est peut-être en cause.",
     login: {
       approvalDescription:
-        "Ouvrez OvertChat sur un ordinateur ou un autre appareil où vous êtes connecté, puis choisissez ce numéro.",
+        "Ouvrez FA KI Agent sur un ordinateur ou un autre appareil où vous êtes connecté, puis choisissez ce numéro.",
       verifyFailed: "Impossible de vérifier le code.",
       recoveryAlertMessage:
-        "Contactez l’administrateur de votre serveur pour réinitialiser votre mot de passe. Un autre administrateur peut aussi vous aider si vous êtes administrateur.\n\nSi tous les administrateurs sont bloqués, le propriétaire du serveur peut exécuter overtchat reset-password sur le serveur, ou overtchat reset-two-factor en cas de perte de l’application d’authentification.",
+        "Contactez l’administrateur de votre serveur pour réinitialiser votre mot de passe. Un autre administrateur peut aussi vous aider si vous êtes administrateur.\n\nSi tous les administrateurs sont bloqués, le propriétaire du serveur peut exécuter fa-ki-agent reset-password sur le serveur, ou fa-ki-agent reset-two-factor en cas de perte de l’application d’authentification.",
       changeServerShort: "Changer",
       serverLabel: "Serveur : {{origin}}",
     },

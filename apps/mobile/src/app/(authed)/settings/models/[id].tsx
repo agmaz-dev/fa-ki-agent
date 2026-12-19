@@ -3,13 +3,13 @@ import { SettingsModelIcon } from "@/components/settings/SettingsModelIcon";
 import { useState } from "react";
 import { Alert } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import type { ModelCapabilities } from "@overtchat/shared";
+import type { ModelCapabilities } from "@fa-ki-agent/shared";
 import {
   API_FORMATS,
   findProvider,
   isProviderId,
   providerDisplayLabel,
-} from "@overtchat/shared/provider-catalog";
+} from "@fa-ki-agent/shared/provider-catalog";
 import { useFormatLocale } from "@/components/I18nProvider";
 import { AdminGate } from "@/components/settings/AdminGate";
 import {

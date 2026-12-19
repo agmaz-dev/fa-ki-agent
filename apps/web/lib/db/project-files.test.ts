@@ -10,7 +10,7 @@ import { MAX_PROJECT_FILES } from "@/lib/project-files";
 vi.mock("server-only", () => ({}));
 const fixture = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("./client", () => fixture);
-const directory = mkdtempSync(path.join(os.tmpdir(), "overtchat-project-files-"));
+const directory = mkdtempSync(path.join(os.tmpdir(), "fa-ki-agent-project-files-"));
 vi.stubEnv("DATABASE_URL", path.join(directory, "test.db"));
 const raw = new Database(":memory:");
 raw.pragma("foreign_keys = ON");

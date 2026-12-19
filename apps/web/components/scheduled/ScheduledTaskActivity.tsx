@@ -9,7 +9,7 @@ import {
   scheduledActivitySignature,
   unreadRunChatIds,
   type ScheduledTaskActivityRun,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { toast } from "@/components/ui/toast";
 import {
   playAgentAlertSound,
@@ -58,7 +58,7 @@ export function useScheduledTaskRunActivity() {
 }
 
 /** One alert per run across this browser's tabs: the first to see it tells. */
-const ALERTED_KEY = "overtchat:scheduled-run-alerts";
+const ALERTED_KEY = "fa-ki-agent:scheduled-run-alerts";
 
 function claimRunAlert(runId: string): boolean {
   try {

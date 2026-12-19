@@ -2,7 +2,7 @@ import {
   REASONING_EFFORTS,
   type ModelReasoningControls,
   type ReasoningEffort,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 const DEFAULT_REASONING_LEVELS = {
   openai: "medium",
@@ -15,7 +15,7 @@ type CloudReasoningProviderId = keyof typeof DEFAULT_REASONING_LEVELS;
 
 /**
  * Converts provider-specific models.dev reasoning metadata into controls that
- * OvertChat can send without remapping. Token-budget models stay hidden until
+ * FA KI Agent can send without remapping. Token-budget models stay hidden until
  * the product has a native budget control.
  */
 export function catalogReasoningControlsFor(

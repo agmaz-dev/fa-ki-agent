@@ -1,5 +1,5 @@
 import "server-only";
-import { readOpenUIAction } from "@overtchat/shared";
+import { readOpenUIAction } from "@fa-ki-agent/shared";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import {
@@ -135,13 +135,13 @@ function readNativePersonalization(data: unknown): NativePersonalization {
     return { memories: [] };
   }
   const envelope = data as Record<string, unknown>;
-  if (envelope.format !== "overtchat") return { memories: [] };
+  if (envelope.format !== "fa-ki-agent") return { memories: [] };
 
   let personalization: PersonalizationInput | undefined;
   if (envelope.personalization !== undefined) {
     const parsed = PersonalizationInputSchema.safeParse(envelope.personalization);
     if (!parsed.success) {
-      throw new ImportError("Invalid personalization data in OvertChat export.");
+      throw new ImportError("Invalid personalization data in FA KI Agent export.");
     }
     personalization = parsed.data;
   }
@@ -149,12 +149,12 @@ function readNativePersonalization(data: unknown): NativePersonalization {
   const rawMemories = envelope.memories;
   if (rawMemories === undefined) return { personalization, memories: [] };
   if (!Array.isArray(rawMemories)) {
-    throw new ImportError("Invalid memories in OvertChat export.");
+    throw new ImportError("Invalid memories in FA KI Agent export.");
   }
   const imported = rawMemories.map((memory) => {
     const parsed = MemoryInputSchema.safeParse(memory);
     if (!parsed.success) {
-      throw new ImportError("Invalid memory in OvertChat export.");
+      throw new ImportError("Invalid memory in FA KI Agent export.");
     }
     return parsed.data;
   });
@@ -233,7 +233,7 @@ export async function importChats(
   const format = sniffFormat(data);
   if (!format) {
     throw new ImportError(
-      "Unrecognized format. Supported: OvertChat, ChatGPT, Claude.ai, OpenWebUI.",
+      "Unrecognized format. Supported: FA KI Agent, ChatGPT, Claude.ai, OpenWebUI.",
     );
   }
   const normalized = runAdapter(format, data);

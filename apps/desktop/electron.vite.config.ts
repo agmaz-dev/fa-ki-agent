@@ -5,7 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 
 const web = resolve(__dirname, "../web");
 const nodeModules = resolve(__dirname, "../../node_modules");
-const DEV_PORT = Number(process.env.OVERTCHAT_DESKTOP_DEV_PORT ?? 5733);
+const DEV_PORT = Number(process.env.FA_KI_AGENT_DESKTOP_DEV_PORT ?? 5733);
 
 // Every dependency is bundled (they are all devDependencies), so the app ships
 // no node_modules and workspace packages can export TypeScript.

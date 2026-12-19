@@ -1,4 +1,4 @@
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { router, usePathname } from "expo-router";
 import { useEffect, useState } from "react";
@@ -7,7 +7,7 @@ import type {
   SignInDecision,
   SignInDecisionResult,
   SignInRequest,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { authFetch, getApiBase } from "@/lib/api";
 import { queryKeys } from "./keys";
 

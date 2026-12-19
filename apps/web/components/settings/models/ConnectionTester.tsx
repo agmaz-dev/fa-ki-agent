@@ -1,7 +1,7 @@
 "use client";
 
 import { ErrorNotice } from "@/components/ui/error-notice";
-import { apiError, getErrorMessage } from "@overtchat/shared";
+import { apiError, getErrorMessage } from "@fa-ki-agent/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CheckCircle2, Loader2 } from "lucide-react";

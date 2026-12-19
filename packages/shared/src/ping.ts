@@ -11,11 +11,11 @@ export const CLIENT_API_LEVEL = 5;
  * declares that the client renders model provider IDs added after its build.
  * Servers give requests without it only provider IDs that older clients know.
  */
-export const CLIENT_HEADER = "X-OvertChat-Client";
+export const CLIENT_HEADER = "X-FA-KI-Agent-Client";
 
 export interface PingResponse {
   ok: true;
-  name: "overtchat";
+  name: "fa-ki-agent";
   version: string;
   /** {@link CLIENT_API_LEVEL} of the server. Absent before bundled clients. */
   apiLevel?: number;

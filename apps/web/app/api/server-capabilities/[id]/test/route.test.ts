@@ -124,8 +124,8 @@ describe("speech connection test", () => {
 
   it("uses bundled credentials and endpoint, ignoring external values", async () => {
     mocks.getCapability.mockReturnValue({ ...draft, bundledInstalled: true });
-    vi.stubEnv("OVERTCHAT_BUNDLED_TTS_URL", "http://127.0.0.1:5093");
-    vi.stubEnv("OVERTCHAT_BUNDLED_SPEECH_TOKEN", "internal-token");
+    vi.stubEnv("FA_KI_AGENT_BUNDLED_TTS_URL", "http://127.0.0.1:5093");
+    vi.stubEnv("FA_KI_AGENT_BUNDLED_SPEECH_TOKEN", "internal-token");
     mocks.fetch.mockResolvedValue(
       new Response("audio", { headers: { "content-type": "audio/mpeg" } }),
     );

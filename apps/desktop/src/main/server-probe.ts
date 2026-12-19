@@ -1,5 +1,5 @@
 import { isIP } from "node:net";
-import { CLIENT_API_LEVEL, type PingResponse } from "@overtchat/shared";
+import { CLIENT_API_LEVEL, type PingResponse } from "@fa-ki-agent/shared";
 import type { ConnectFailureReason, ServerProblem } from "../shared/ipc";
 
 const PING_TIMEOUT_MS = 8_000;
@@ -51,7 +51,7 @@ function compatibility(version: string | null, level: number): ServerProblem | n
   return null;
 }
 
-/** Checks that an origin is an OvertChat server this app can use. */
+/** Checks that an origin is an FA KI Agent server this app can use. */
 export async function probeServer(
   origin: string,
   request: (input: string, init?: RequestInit) => Promise<Response>,
@@ -87,8 +87,8 @@ export async function probeServer(
       reason: { code: "no-answer", host },
     };
   }
-  if (!response.ok || body?.name !== "overtchat") {
-    return { ok: false, message: `${host} responded, but it isn't an OvertChat server.`, reason: { code: "not-overtchat", host } };
+  if (!response.ok || body?.name !== "fa-ki-agent") {
+    return { ok: false, message: `${host} responded, but it isn't an FA KI Agent server.`, reason: { code: "not-fa-ki-agent", host } };
   }
   const destination = new URL(response.url || `${origin}/api/ping`);
   const requested = new URL(origin);

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   SCHEDULED_TASK_ACTIVE_LIMIT,
   type ScheduledTaskInput,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { createTestDatabase } from "@/lib/scheduled-tasks/test-database";
 
 vi.mock("server-only", () => ({}));

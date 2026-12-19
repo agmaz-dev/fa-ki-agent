@@ -6,7 +6,7 @@ import {
 import { listOpenAIModels } from "@/lib/providers/server/http";
 import { createOpenAICompatibleChatModel } from "@/lib/providers/server/transports";
 import type { ProviderAdapter } from "@/lib/providers/server/types";
-import type { ChatReasoningLevel } from "@overtchat/shared";
+import type { ChatReasoningLevel } from "@fa-ki-agent/shared";
 
 export const deepSeekAdapter: ProviderAdapter = {
   id: "deepseek",

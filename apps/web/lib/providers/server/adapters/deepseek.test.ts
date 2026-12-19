@@ -132,7 +132,7 @@ describe("DeepSeek adapter", () => {
     await expect(
       generateText({
         model: resolved.model,
-        prompt: "Search for overtchat.",
+        prompt: "Search for fa-ki-agent.",
         tools: {
           web_search: tool({
             description: "Search the web.",

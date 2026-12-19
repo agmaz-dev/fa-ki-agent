@@ -190,7 +190,7 @@ describe("admin model configs", () => {
   it("returns stored providers to clients that send the header", async () => {
     const response = await GET(
       new Request("http://server.test/api/model-configs?admin=1", {
-        headers: { "X-OvertChat-Client": "mobile/1.20.1" },
+        headers: { "X-FA-KI-Agent-Client": "mobile/1.20.1" },
       }),
     );
 

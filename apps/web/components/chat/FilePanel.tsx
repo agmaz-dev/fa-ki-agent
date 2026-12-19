@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { CodeBlock, Streamdown } from "streamdown";
 import { useMarkdownLabels } from "@/lib/chat/useMarkdownLabels";
 import { Code, Download, Eye, Loader2, X } from "lucide-react";
-import type { PanelFile } from "@overtchat/shared";
+import type { PanelFile } from "@fa-ki-agent/shared";
 import { Button } from "@/components/ui/button";
 import { serverUrl } from "@/lib/api-url";
 import { formatSize, humanMediaLabel } from "@/lib/chat/attachments";

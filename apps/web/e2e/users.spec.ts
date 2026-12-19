@@ -9,7 +9,7 @@ test("recover a forgotten password from Users and explain recovery on login", as
 }, testInfo) => {
   await page.goto(await setupUrl());
   await page.getByLabel("Name").fill("Recovery Admin");
-  await page.getByLabel("Email").fill("recovery-admin@overtchat-test.local");
+  await page.getByLabel("Email").fill("recovery-admin@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -18,7 +18,7 @@ test("recover a forgotten password from Users and explain recovery on login", as
       Origin: String(testInfo.project.use.baseURL),
     },
     data: {
-      email: "recovery-member@overtchat-test.local",
+      email: "recovery-member@fa-ki-agent-test.local",
       name: "Recovery Member",
       password: "test-password-123",
       role: "user",
@@ -34,14 +34,14 @@ test("recover a forgotten password from Users and explain recovery on login", as
     await memberPage.goto("/login");
     await memberPage.getByRole("button", { name: "Forgot password?" }).click();
     await expect(memberPage.locator("#password-recovery-help")).toContainText(
-      "overtchat reset-password",
+      "fa-ki-agent reset-password",
     );
     await expect(memberPage.locator("#password-recovery-help")).toContainText(
       "Contact your server administrator",
     );
     await memberPage
       .getByLabel("Email")
-      .fill("recovery-member@overtchat-test.local");
+      .fill("recovery-member@fa-ki-agent-test.local");
     await memberPage.locator("#password").fill("test-password-123");
     await memberPage.getByRole("button", { name: "Sign in" }).click();
     await memberPage.waitForURL("**/");
@@ -49,7 +49,7 @@ test("recover a forgotten password from Users and explain recovery on login", as
     await page.goto("/settings/users");
     const row = page
       .getByRole("row")
-      .filter({ hasText: "recovery-member@overtchat-test.local" });
+      .filter({ hasText: "recovery-member@fa-ki-agent-test.local" });
     await row.getByRole("button", { name: "Reset password" }).click();
     const dialog = page.getByRole("dialog", { name: "Reset password" });
     await dialog.getByLabel("Your current password").fill("wrong-password");
@@ -71,7 +71,7 @@ test("recover a forgotten password from Users and explain recovery on login", as
     expect(
       await (await memberContext.request.get("/api/auth/get-session")).json(),
     ).toMatchObject({
-      user: { email: "recovery-member@overtchat-test.local" },
+      user: { email: "recovery-member@fa-ki-agent-test.local" },
     });
 
     await dialog.getByLabel("Your current password").fill("test-password-123");
@@ -86,7 +86,7 @@ test("recover a forgotten password from Users and explain recovery on login", as
     await memberPage.goto("/login");
     await memberPage
       .getByLabel("Email")
-      .fill("recovery-member@overtchat-test.local");
+      .fill("recovery-member@fa-ki-agent-test.local");
     await memberPage.locator("#password").fill("test-password-123");
     await memberPage.getByRole("button", { name: "Sign in" }).click();
     await expect(memberPage).toHaveURL(/\/login$/u);
@@ -107,7 +107,7 @@ test("change user roles and keep Agent Connections administrator-only", async ({
 }, testInfo) => {
   await page.goto(await setupUrl());
   await page.getByLabel("Name").fill("Role Admin");
-  await page.getByLabel("Email").fill("role-admin@overtchat-test.local");
+  await page.getByLabel("Email").fill("role-admin@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -116,12 +116,12 @@ test("change user roles and keep Agent Connections administrator-only", async ({
   await page.getByRole("button", { name: "Add user" }).click();
   const addDialog = page.getByRole("dialog", { name: "Add user" });
   await addDialog.getByLabel("Name").fill("Role Member");
-  await addDialog.getByLabel("Email").fill("role-member@overtchat-test.local");
+  await addDialog.getByLabel("Email").fill("role-member@fa-ki-agent-test.local");
   await addDialog.locator("#new-password").fill("test-password-123");
   await addDialog.getByRole("button", { name: "Create" }).click();
 
   const role = page.getByRole("combobox", {
-    name: "Role for role-member@overtchat-test.local",
+    name: "Role for role-member@fa-ki-agent-test.local",
   });
   await expect(role).toBeVisible();
   await role.click();
@@ -152,7 +152,7 @@ test("change user roles and keep Agent Connections administrator-only", async ({
     expect(
       db
         .prepare("SELECT role FROM user WHERE email = ?")
-        .get("role-member@overtchat-test.local"),
+        .get("role-member@fa-ki-agent-test.local"),
     ).toEqual({ role: "user" });
   } finally {
     db.close();
@@ -166,7 +166,7 @@ test("change user roles and keep Agent Connections administrator-only", async ({
     await memberPage.goto("/login");
     await memberPage
       .getByLabel("Email")
-      .fill("role-member@overtchat-test.local");
+      .fill("role-member@fa-ki-agent-test.local");
     await memberPage.locator("#password").fill("test-password-123");
     await memberPage.getByRole("button", { name: "Sign in" }).click();
     await memberPage.waitForURL("**/");

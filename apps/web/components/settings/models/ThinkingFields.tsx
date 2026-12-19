@@ -7,7 +7,7 @@ import Editor from "react-simple-code-editor";
 import type {
   ModelReasoningControls,
   ModelReasoningLevel,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { Button } from "@/components/ui/button";
 import {
   Select,

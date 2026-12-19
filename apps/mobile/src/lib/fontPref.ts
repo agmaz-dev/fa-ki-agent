@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import * as SecureStore from "expo-secure-store";
 import { DEFAULT_FONT_ID, FONT_SANS, type FontId } from "@/lib/fonts";
 
-const KEY = "overtchat.fontPref";
+const KEY = "fa-ki-agent.fontPref";
 
 function isFontId(v: string | null): v is FontId {
   return v != null && Object.prototype.hasOwnProperty.call(FONT_SANS, v);

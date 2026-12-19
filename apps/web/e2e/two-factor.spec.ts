@@ -5,7 +5,7 @@ import { resetE2eDatabase, setupUrl } from "./helpers/database";
 
 test.beforeEach(resetE2eDatabase);
 
-const email = "two-factor-admin@overtchat-test.local";
+const email = "two-factor-admin@fa-ki-agent-test.local";
 const password = "test-password-123";
 
 function codeFor(manualKey: string) {

@@ -18,7 +18,7 @@ const auth = vi.hoisted(() => ({ getSession: vi.fn() }));
 vi.mock("@/lib/auth/server", () => ({
   auth: { api: { getSession: auth.getSession } },
 }));
-const directory = mkdtempSync(path.join(tmpdir(), "overtchat-push-"));
+const directory = mkdtempSync(path.join(tmpdir(), "fa-ki-agent-push-"));
 const previousDatabase = process.env.DATABASE_URL;
 process.env.DATABASE_URL = path.join(directory, "chat.db");
 let db: typeof import("@/lib/db/client").db;

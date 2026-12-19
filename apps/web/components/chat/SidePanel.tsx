@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import { usePaneResize } from "@/lib/usePaneResize";
 import { cn } from "@/lib/utils";
 
-const PANEL_WIDTH_KEY = "overtchat:chat-side-panel-width";
+const PANEL_WIDTH_KEY = "fa-ki-agent:chat-side-panel-width";
 const MIN_PANEL_WIDTH = 320;
 const MAX_DEFAULT_PANEL_WIDTH = 736;
 const MIN_CHAT_WIDTH = 400;

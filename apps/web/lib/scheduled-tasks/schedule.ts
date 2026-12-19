@@ -1,5 +1,5 @@
 import { Cron } from "croner";
-import type { TaskSchedule } from "@overtchat/shared";
+import type { TaskSchedule } from "@fa-ki-agent/shared";
 
 /** Whether the runtime knows a name as an IANA time zone. */
 export function isTimeZone(value: string): boolean {

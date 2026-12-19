@@ -1,5 +1,5 @@
-import { ACCENT_OPTIONS, DEFAULT_ACCENT_ID, resolveAccentId } from "@overtchat/shared";
-import { accentBackgrounds } from "@overtchat/shared/theme-backgrounds";
+import { ACCENT_OPTIONS, DEFAULT_ACCENT_ID, resolveAccentId } from "@fa-ki-agent/shared";
+import { accentBackgrounds } from "@fa-ki-agent/shared/theme-backgrounds";
 
 export const ACCENT_STORAGE_KEY = "overtchat_accent";
 export const ACCENT_ATTRIBUTE = "data-accent";

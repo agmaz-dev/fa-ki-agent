@@ -12,7 +12,7 @@ import type {
   ModelReasoningControls,
   ModelReasoningLevel,
   PublicModelConfig,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import {

@@ -18,8 +18,8 @@ export function failureText(
       return t("app.desktopShell.reasons.timeout", { host });
     case "no-answer":
       return t("app.desktopShell.reasons.noAnswer", { host });
-    case "not-overtchat":
-      return t("app.desktopShell.reasons.notOvertchat", { host });
+    case "not-fa-ki-agent":
+      return t("app.desktopShell.reasons.notFaKiAgent", { host });
     case "redirected":
       return t("app.desktopShell.reasons.redirected", { host });
     case "server-outdated":

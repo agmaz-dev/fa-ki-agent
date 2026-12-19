@@ -9,7 +9,7 @@ import {
   SUPPORTED_LOCALES,
   parseAppLanguage,
   type AppLanguage,
-} from "@overtchat/shared/i18n";
+} from "@fa-ki-agent/shared/i18n";
 import { useLanguagePreference } from "@/components/I18nProvider";
 import { useLocalStorage } from "@/lib/useLocalStorage";
 import {
@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/select";
 import { SettingsChoiceGroup } from "../SettingsChoiceGroup";
 import { AccentPicker } from "./AccentPicker";
-import { DEFAULT_ACCENT_ID, resolveAccentId } from "@overtchat/shared";
+import { DEFAULT_ACCENT_ID, resolveAccentId } from "@fa-ki-agent/shared";
 import { ACCENT_STORAGE_KEY } from "@/lib/accent";
 import { AgentAlertsSection } from "./AgentAlertsSection";
 import { Switch } from "@/components/ui/switch";

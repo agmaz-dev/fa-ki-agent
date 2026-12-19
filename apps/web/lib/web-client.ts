@@ -4,4 +4,4 @@ export {
   type WebSearchOutput,
   type WebSearchResult,
   type FetchedPage,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";

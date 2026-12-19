@@ -1,6 +1,6 @@
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Ionicons } from "@expo/vector-icons";
-import type { ImageGenerationOptions, ModelBrandIconId } from "@overtchat/shared";
+import type { ImageGenerationOptions, ModelBrandIconId } from "@fa-ki-agent/shared";
 import type { FileUIPart } from "ai";
 import * as Haptics from "expo-haptics";
 import { TextInputWrapper } from "expo-paste-input";

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { chatReplyPreview } from "./preview";
 import { playAgentAlertSound, useAgentAlertSoundUnlock } from "./sound";
 import {

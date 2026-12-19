@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useColorScheme } from "react-native";
-import { mobileFonts, radii, type ColorTokens } from "@overtchat/shared";
-import { accentPalettesRgb } from "@overtchat/shared/theme.rn";
+import { mobileFonts, radii, type ColorTokens } from "@fa-ki-agent/shared";
+import { accentPalettesRgb } from "@fa-ki-agent/shared/theme.rn";
 import { useAccentPref } from "@/lib/accentPref";
 import { useThemePref } from "@/lib/appearance";
 import { useFontPref } from "@/lib/fontPref";

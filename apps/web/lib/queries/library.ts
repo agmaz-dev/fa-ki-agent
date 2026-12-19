@@ -1,7 +1,7 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { libraryKeys } from "@/lib/queries/keys";
 import type { LibraryPage } from "@/lib/library";
 import { apiUrl } from "@/lib/api-url";

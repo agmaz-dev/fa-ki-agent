@@ -1,10 +1,10 @@
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import {
   apiError,
   rememberGmailEmailResult,
   type GmailEmailContent,
   type GmailEmailDisplay,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { useMutation } from "@tanstack/react-query";
 import { authFetch, getApiBase } from "@/lib/api";
 

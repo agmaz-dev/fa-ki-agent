@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   waitForSignInApproval,
   type SignInApprovalState,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 const pending: SignInApprovalState = {
   status: "pending",

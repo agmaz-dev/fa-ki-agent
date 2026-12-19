@@ -3,7 +3,7 @@
 import { Menu } from "@base-ui/react/menu";
 import { useTranslation } from "react-i18next";
 import { Brain, Check, ChevronDown } from "lucide-react";
-import type { ChatReasoningLevel, ModelReasoningControls, ModelReasoningLevel } from "@overtchat/shared";
+import type { ChatReasoningLevel, ModelReasoningControls, ModelReasoningLevel } from "@fa-ki-agent/shared";
 import { Button } from "@/components/ui/button";
 import { motionClasses } from "@/lib/motion";
 import { cn } from "@/lib/utils";

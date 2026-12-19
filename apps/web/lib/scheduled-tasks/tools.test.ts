@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ScheduledTaskToolOutput } from "@overtchat/shared";
+import type { ScheduledTaskToolOutput } from "@fa-ki-agent/shared";
 import { createTestDatabase } from "./test-database";
 
 vi.mock("server-only", () => ({}));

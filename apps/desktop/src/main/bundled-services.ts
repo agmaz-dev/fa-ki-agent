@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 export async function installBundledServices(): Promise<void> {
   if (process.platform !== "darwin") return;
 
-  const payload = path.join(process.resourcesPath, "overtchat-services");
+  const payload = path.join(process.resourcesPath, "fa-ki-agent-services");
   const script = path.join(payload, "install.sh");
   if (!existsSync(script)) throw new Error("Die mitgelieferte Einrichtung der Dienste fehlt.");
   await promisify(execFile)("/bin/sh", [script, payload]);

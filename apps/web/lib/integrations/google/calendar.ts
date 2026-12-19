@@ -5,7 +5,7 @@ import type {
   CalendarEventsOutput,
   CalendarGuest,
   CalendarListOutput,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { getIntegrationConnection } from "@/lib/db/integrations";
 import { IntegrationError } from "@/lib/integrations/errors";
 import { htmlToText } from "@/lib/integrations/google/gmail";
@@ -25,7 +25,7 @@ const MAX_GUESTS = 25;
 
 /** Read by the person in a failed step and by the model, which passes it on. */
 export const CALENDAR_RECONNECT_MESSAGE =
-  "The Google Calendar sign-in has ended. Reconnect Google Calendar in the OvertChat web app under Settings → Tools → Connectors.";
+  "The Google Calendar sign-in has ended. Reconnect Google Calendar in the FA KI Agent web app under Settings → Tools → Connectors.";
 
 const CALENDAR: GoogleService = {
   integrationId: "calendar",

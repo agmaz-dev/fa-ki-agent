@@ -27,6 +27,6 @@ export function replyStreamResponse(
 
   const headers = new Headers(UI_MESSAGE_STREAM_HEADERS);
   headers.set("Content-Encoding", "none");
-  headers.set("X-OvertChat-Stream-Id", streamId);
+  headers.set("X-FA-KI-Agent-Stream-Id", streamId);
   return new Response(stream.pipeThrough(new TextEncoderStream()), { headers });
 }

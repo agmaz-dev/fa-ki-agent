@@ -4,7 +4,7 @@ export async function register() {
   const { runMigrations } = await import("@/lib/db/migrate");
   runMigrations();
 
-  if (process.env.OVERTCHAT_DESKTOP_LOCAL !== "1") {
+  if (process.env.FA_KI_AGENT_DESKTOP_LOCAL !== "1") {
     const { getSetupCode } = await import("@/lib/db/initialSetup");
     const code = getSetupCode();
     if (code) {

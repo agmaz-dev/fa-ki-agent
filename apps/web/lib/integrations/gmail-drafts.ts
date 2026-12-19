@@ -1,6 +1,6 @@
 import "server-only";
 import type { UIMessage } from "ai";
-import { isSavedGmailDraftPart } from "@overtchat/shared";
+import { isSavedGmailDraftPart } from "@fa-ki-agent/shared";
 import {
   getSentGmailDraft,
   getSentGmailDrafts,

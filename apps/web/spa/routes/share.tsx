@@ -26,7 +26,7 @@ function SharedChatPage() {
       <meta name="referrer" content="no-referrer" />
       <title>
         {data?.title
-          ? `${data.title} · OvertChat`
+          ? `${data.title} · FA KI Agent`
           : t("app.share.defaultPageTitle")}
       </title>
       <header className="border-b px-6 py-4">

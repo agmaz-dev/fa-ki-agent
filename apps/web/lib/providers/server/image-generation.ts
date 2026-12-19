@@ -2,7 +2,7 @@ import "server-only";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import { generateImage, generateText } from "ai";
-import type { ImageGenerationOptions } from "@overtchat/shared";
+import type { ImageGenerationOptions } from "@fa-ki-agent/shared";
 import { MAX_BYTES_IMAGE } from "@/lib/extract";
 import { assertFetchedImageContent } from "@/lib/image-content";
 

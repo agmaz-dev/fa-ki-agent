@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import {
   findProvider,
   modelIconForModel,
-} from "@overtchat/shared/provider-catalog";
+} from "@fa-ki-agent/shared/provider-catalog";
 import { ModelBrandIcon } from "@/components/ModelBrandIcon";
 import { useTheme } from "@/lib/theme";
 

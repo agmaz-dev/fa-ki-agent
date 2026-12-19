@@ -24,11 +24,11 @@ describe("deviceLabel", () => {
       "Chrome on Android",
     ],
     [
-      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) OvertChat/0.7.1 Chrome/140.0.0.0 Electron/38.2.0 Safari/537.36",
-      "OvertChat desktop app on macOS",
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) FA KI Agent/0.7.1 Chrome/140.0.0.0 Electron/38.2.0 Safari/537.36",
+      "FA KI Agent desktop app on macOS",
     ],
-    ["OvertChat/42 CFNetwork/3826.500.111 Darwin/25.0.0", "OvertChat app on iOS"],
-    ["okhttp/4.12.0", "OvertChat app"],
+    ["FA KI Agent/42 CFNetwork/3826.500.111 Darwin/25.0.0", "FA KI Agent app on iOS"],
+    ["okhttp/4.12.0", "FA KI Agent app"],
     ["curl/8.7.1", "Unknown device"],
     [null, "Unknown device"],
   ])("describes %s", (userAgent, label) => {

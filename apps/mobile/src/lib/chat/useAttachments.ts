@@ -1,5 +1,5 @@
 import type { FileUIPart } from "ai";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { useCallback, useRef, useState } from "react";
 import { uploadFile } from "@/lib/api";
 import type { AttachmentMeta } from "./attachments";

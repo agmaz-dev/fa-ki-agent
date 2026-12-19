@@ -341,7 +341,7 @@ export async function markdownToDocx(
 
   const body = paragraphs(tree.children, { quote: 0 });
   const document = new Document({
-    creator: "OvertChat",
+    creator: "FA KI Agent",
     title,
     styles: {
       default: {

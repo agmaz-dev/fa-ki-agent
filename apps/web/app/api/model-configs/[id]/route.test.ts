@@ -152,7 +152,7 @@ describe("model updates", () => {
     const response = await PATCH(
       new Request("http://localhost/api/model-configs/model", {
         method: "PATCH",
-        headers: { "X-OvertChat-Client": "web" },
+        headers: { "X-FA-KI-Agent-Client": "web" },
         body: JSON.stringify({
           ...existing,
           providerId: "custom",

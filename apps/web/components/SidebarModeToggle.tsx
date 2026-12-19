@@ -19,7 +19,7 @@ type SidebarModeMemory = {
 };
 
 // Per tab, so a reload keeps the mode and where each mode was left.
-const MEMORY_KEY = "overtchat:sidebar-mode";
+const MEMORY_KEY = "fa-ki-agent:sidebar-mode";
 
 function readMemory(): SidebarModeMemory {
   try {

@@ -12,7 +12,7 @@ export function AuthFrame({
       <div className="mb-8 flex items-center gap-2">
         {/* eslint-disable-next-line i18next/no-literal-string -- product wordmark */}
         <span className="font-brand text-lg font-semibold tracking-tight">
-          overtchat
+          fa-ki-agent
         </span>
       </div>
       <div className="w-full max-w-sm rounded-xl border bg-card p-6 shadow-sm">

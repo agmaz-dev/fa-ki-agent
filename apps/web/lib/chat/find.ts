@@ -2,7 +2,7 @@ import { math } from "@streamdown/math";
 import { defaultRemarkPlugins } from "streamdown";
 import { remark } from "remark";
 import type { UIMessage } from "ai";
-import { groupMessageParts, isManualCompactionMessage } from "@overtchat/shared";
+import { groupMessageParts, isManualCompactionMessage } from "@fa-ki-agent/shared";
 import { stripCitationMarkers } from "@/lib/citations";
 import { textOf } from "@/lib/chat/message";
 

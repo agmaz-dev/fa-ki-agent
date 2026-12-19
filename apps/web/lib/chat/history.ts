@@ -1,5 +1,5 @@
 import type { UIMessage } from "ai";
-import type { ChatRequestAction } from "@overtchat/shared";
+import type { ChatRequestAction } from "@fa-ki-agent/shared";
 
 export const CHAT_MESSAGE_PAGE_SIZE = 32;
 /** The largest page the messages API serves, used to load a whole history. */

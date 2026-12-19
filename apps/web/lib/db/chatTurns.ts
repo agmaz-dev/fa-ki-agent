@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import type { UIMessage, UIMessagePart, UIDataTypes, UITools } from "ai";
-import type { ChatGenerationStatus } from "@overtchat/shared";
+import type { ChatGenerationStatus } from "@fa-ki-agent/shared";
 import { db } from "@/lib/db/client";
 import { tryRecordGenerationUsage } from "@/lib/db/generationUsage";
 import { chatGenerations, chats, messages } from "@/lib/db/schema";

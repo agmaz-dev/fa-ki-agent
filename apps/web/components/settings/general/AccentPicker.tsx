@@ -2,7 +2,7 @@
 
 import { Radio } from "@base-ui/react/radio";
 import { useTranslation } from "react-i18next";
-import { ACCENT_OPTIONS, DEFAULT_ACCENT_ID, resolveAccentId } from "@overtchat/shared";
+import { ACCENT_OPTIONS, DEFAULT_ACCENT_ID, resolveAccentId } from "@fa-ki-agent/shared";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
 import { ACCENT_STORAGE_KEY } from "@/lib/accent";

@@ -26,9 +26,9 @@ interface Reply {
 }
 
 const globalForReplies = globalThis as typeof globalThis & {
-  overtchatReplyEvents?: Map<string, Reply>;
+  faKiAgentReplyEvents?: Map<string, Reply>;
 };
-const replies = (globalForReplies.overtchatReplyEvents ??= new Map<
+const replies = (globalForReplies.faKiAgentReplyEvents ??= new Map<
   string,
   Reply
 >());

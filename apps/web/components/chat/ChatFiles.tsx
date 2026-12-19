@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import type {
   ConversationFiles,
   PanelFile,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { Button } from "@/components/ui/button";
 import { formatSize, humanMediaLabel } from "@/lib/chat/attachments";
 import { cn } from "@/lib/utils";

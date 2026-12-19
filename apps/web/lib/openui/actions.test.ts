@@ -7,7 +7,7 @@ import {
   readOpenUIAction,
   readableMessageText,
   withOpenUIFallback,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import {
   withOpenUIActionContext,
   withRecentOpenUIPrograms,

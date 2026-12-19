@@ -27,7 +27,7 @@ import {
   documentView,
   type DocumentDraft,
   type DocumentType,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { apiUrl } from "@/lib/api-url";

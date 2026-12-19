@@ -1,4 +1,4 @@
-import type { CodeExecutionFile } from "@overtchat/shared";
+import type { CodeExecutionFile } from "@fa-ki-agent/shared";
 
 export type FilePreview =
   | { kind: "image" }

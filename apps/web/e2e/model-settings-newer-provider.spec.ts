@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   resetE2eDatabase();
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Model Admin");
-  await page.locator("#email").fill("models@overtchat-test.local");
+  await page.locator("#email").fill("models@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");

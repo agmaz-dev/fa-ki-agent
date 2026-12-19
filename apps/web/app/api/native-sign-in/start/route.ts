@@ -3,7 +3,7 @@ import {
   isNativeSignInChallenge,
   isNativeSignInRedirect,
   isNativeSignInState,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { limitNativeSignInStart } from "@/lib/auth/native-sign-in";
 import { oidcConfig } from "@/lib/auth/oidc";
 import { auth, baseURL } from "@/lib/auth/server";
@@ -22,7 +22,7 @@ function refuse(status: number, message: string, retryAfter?: number) {
 
 /**
  * An app opens this in the system browser to sign in with the identity
- * provider; see `@overtchat/shared/sign-in`. It sends the browser to the
+ * provider; see `@fa-ki-agent/shared/sign-in`. It sends the browser to the
  * provider, to come back through `finish`.
  */
 export async function GET(req: Request) {
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
   ) {
     return refuse(
       400,
-      "This sign-in link isn't valid. Start again from the OvertChat app.",
+      "This sign-in link isn't valid. Start again from the FA KI Agent app.",
     );
   }
   const wait = limitNativeSignInStart();

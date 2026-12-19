@@ -4,7 +4,7 @@ import {
   LOCALE_NATIVE_NAMES,
   SUPPORTED_LOCALES,
   type AppLanguage,
-} from "@overtchat/shared/i18n";
+} from "@fa-ki-agent/shared/i18n";
 import {
   SettingsPage,
   Section,

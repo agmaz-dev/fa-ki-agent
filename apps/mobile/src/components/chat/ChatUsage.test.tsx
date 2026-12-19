@@ -3,10 +3,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { parseHTML } from "linkedom";
 import type { UIMessage } from "ai";
-import type { UsageTotals } from "@overtchat/shared/usage";
+import type { UsageTotals } from "@fa-ki-agent/shared/usage";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { I18nextProvider } from "react-i18next";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),

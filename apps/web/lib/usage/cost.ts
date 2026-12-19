@@ -1,6 +1,6 @@
 import type { UsageTotals } from "@/lib/usage/types";
 
-export { formatNanoUsd } from "@overtchat/shared/usage";
+export { formatNanoUsd } from "@fa-ki-agent/shared/usage";
 
 export type CostCoverage = "complete" | "partial" | "unavailable";
 

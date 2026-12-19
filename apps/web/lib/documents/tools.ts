@@ -11,7 +11,7 @@ import {
   type DocumentEdit,
   type DocumentOutput,
   type DocumentType,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import {
   type ChatFile,
   findChatFile,

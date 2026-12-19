@@ -1,7 +1,7 @@
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { z } from "zod";
 
-// Request identity and the single-image/storage contract are owned by OvertChat.
+// Request identity and the single-image/storage contract are owned by FA KI Agent.
 const reserved = new Set([
   "model",
   "prompt",

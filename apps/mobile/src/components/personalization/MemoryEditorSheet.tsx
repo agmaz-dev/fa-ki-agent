@@ -11,7 +11,7 @@ import {
   MEMORY_KEY_MAX_LENGTH,
   MEMORY_VALUE_MAX_LENGTH,
   type Memory,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import {
   forwardRef,
   useCallback,

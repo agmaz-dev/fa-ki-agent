@@ -12,19 +12,19 @@ import {
   it,
   vi,
 } from "vitest";
-import { TWO_FACTOR_CLIENT_HEADER } from "@overtchat/shared";
+import { TWO_FACTOR_CLIENT_HEADER } from "@fa-ki-agent/shared";
 import type { db as database } from "@/lib/db/client";
 
 vi.mock("server-only", () => ({}));
 const directory = fs.mkdtempSync(
-  path.join(os.tmpdir(), "overtchat-two-factor-"),
+  path.join(os.tmpdir(), "fa-ki-agent-two-factor-"),
 );
 const baseURL = "http://localhost:4717";
 const password = "original-password-123";
 vi.stubEnv("DATABASE_URL", path.join(directory, "chat.db"));
 vi.stubEnv("BETTER_AUTH_URL", baseURL);
 vi.stubEnv("BETTER_AUTH_SECRET", "isolated-auth-test-secret-1234567890123456");
-vi.stubEnv("OVERTCHAT_E2E_DISABLE_AUTH_RATE_LIMIT", "1");
+vi.stubEnv("FA_KI_AGENT_E2E_DISABLE_AUTH_RATE_LIMIT", "1");
 
 let auth: (typeof import("./server"))["auth"];
 let db: typeof database;
@@ -134,7 +134,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  vi.stubEnv("OVERTCHAT_REQUIRE_ADMIN_TWO_FACTOR", "");
+  vi.stubEnv("FA_KI_AGENT_REQUIRE_ADMIN_TWO_FACTOR", "");
   db.$client.exec(
     "DELETE FROM user; DELETE FROM verification; DELETE FROM initial_setup;",
   );
@@ -263,7 +263,7 @@ describe("two-factor sign-in", () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({
       code: "TWO_FACTOR_CLIENT_UPDATE_REQUIRED",
-      message: expect.stringContaining("Update OvertChat"),
+      message: expect.stringContaining("Update FA KI Agent"),
     });
 
     // Accounts without two-factor still sign in from those apps.
@@ -338,7 +338,7 @@ describe("administrator requirement", () => {
   });
 
   it("applies to administrators only", async () => {
-    vi.stubEnv("OVERTCHAT_REQUIRE_ADMIN_TWO_FACTOR", "true");
+    vi.stubEnv("FA_KI_AGENT_REQUIRE_ADMIN_TWO_FACTOR", "true");
     expect(await policy(admin)).toEqual({
       enabled: false,
       required: true,
@@ -354,7 +354,7 @@ describe("administrator requirement", () => {
   it("keeps required administrators from turning two-factor off", async () => {
     await enroll(admin);
     await enroll(member);
-    vi.stubEnv("OVERTCHAT_REQUIRE_ADMIN_TWO_FACTOR", "true");
+    vi.stubEnv("FA_KI_AGENT_REQUIRE_ADMIN_TWO_FACTOR", "true");
     expect(await policy(admin)).toEqual({
       enabled: true,
       required: true,

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import type { ChatShare } from "@overtchat/shared";
+import type { ChatShare } from "@fa-ki-agent/shared";
 import { withShareUrl } from "./share-url";
 import { shareUrl } from "./queries/shares";
 import { setApiOrigin } from "./api-url";
@@ -20,7 +20,7 @@ afterEach(() => {
 
 it.each([
   "http://192.168.1.20:4718",
-  "https://smiths.overtchat.app",
+  "https://smiths.fa-ki-agent.app",
   "https://chat.example.com",
 ])(
   "publishes the configured address %s independently of the connection URL",

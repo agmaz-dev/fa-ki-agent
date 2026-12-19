@@ -11,7 +11,7 @@ import {
   ChatGenerationCoordinator,
   type ChatGenerationState,
   type ChatReplyTransport,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import type { UIMessage } from "ai";
 import { authFetch } from "@/lib/api";
 import { replyLifecycle } from "@/lib/chat/replyLifecycle";

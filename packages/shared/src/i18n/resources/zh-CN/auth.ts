@@ -29,16 +29,16 @@ export const auth: Translation["auth"] = {
     title: "创建首个账号",
     subtitle: "此账号将成为管理员账号，创建后将关闭注册。",
     setupCode: "安装码",
-    setupCodeHint: "使用安装程序提供的安装码，在服务器上运行 overtchat status，或查看应用容器日志。",
+    setupCodeHint: "使用安装程序提供的安装码，在服务器上运行 fa-ki-agent status，或查看应用容器日志。",
     passwordHint: "至少 8 个字符。",
     submit: "创建账号",
     failed: "注册失败",
   },
   sso: {
     errors: {
-      signupDisabled: "你的 {{provider}} 账号在此服务器上没有对应的 OvertChat 账号。请联系管理员为你添加。",
-      accountNotLinked: "你的 {{provider}} 账号无法关联到你的 OvertChat 账号。请联系管理员获取帮助。",
-      emailMissing: "{{provider}} 未提供你的邮箱地址，OvertChat 无法识别你的身份。请联系管理员检查配置。",
+      signupDisabled: "你的 {{provider}} 账号在此服务器上没有对应的 FA KI Agent 账号。请联系管理员为你添加。",
+      accountNotLinked: "你的 {{provider}} 账号无法关联到你的 FA KI Agent 账号。请联系管理员获取帮助。",
+      emailMissing: "{{provider}} 未提供你的邮箱地址，FA KI Agent 无法识别你的身份。请联系管理员检查配置。",
       banned: "你在此服务器上的账号已被禁用。请联系管理员获取帮助。",
       cancelled: "登录已取消。",
       expired: "登录超时，请重试。",
@@ -79,7 +79,7 @@ export const auth: Translation["auth"] = {
     },
     approval: {
       title: "批准此次登录",
-      description: "在已登录 OvertChat 的手机或电脑上打开应用，并选择此数字。",
+      description: "在已登录 FA KI Agent 的手机或电脑上打开应用，并选择此数字。",
       sendNewRequest: "发送新请求",
       sendingLabel: "正在发送请求",
       numberLabel: "数字 {{number}}",
@@ -130,12 +130,12 @@ export const auth: Translation["auth"] = {
     },
   },
   mobile: {
-    unexpectedSessionResponse: "服务器未返回正常的 OvertChat 响应，可能被代理或 Wi-Fi 登录页拦截。",
+    unexpectedSessionResponse: "服务器未返回正常的 FA KI Agent 响应，可能被代理或 Wi-Fi 登录页拦截。",
     login: {
-      approvalDescription: "在已登录 OvertChat 的电脑或其他设备上打开应用，并选择此数字。",
+      approvalDescription: "在已登录 FA KI Agent 的电脑或其他设备上打开应用，并选择此数字。",
       verifyFailed: "无法验证该验证码。",
       recoveryAlertMessage:
-        "请联系你的服务器管理员重置密码。如果你是管理员，也可以请其他管理员协助处理。\n\n如果所有管理员都无法登录，服务器所有者可以在服务器上运行 overtchat reset-password，或在丢失身份验证器时运行 overtchat reset-two-factor。",
+        "请联系你的服务器管理员重置密码。如果你是管理员，也可以请其他管理员协助处理。\n\n如果所有管理员都无法登录，服务器所有者可以在服务器上运行 fa-ki-agent reset-password，或在丢失身份验证器时运行 fa-ki-agent reset-two-factor。",
       changeServerShort: "更换",
       serverLabel: "服务器：{{origin}}",
     },

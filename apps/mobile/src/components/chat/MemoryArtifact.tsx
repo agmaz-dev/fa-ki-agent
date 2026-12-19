@@ -5,7 +5,7 @@ import {
   memoryToolStatusLabel,
   type MemoryToolDisplay,
   type MemoryToolPart,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { useLayoutState } from "@shopify/flash-list";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";

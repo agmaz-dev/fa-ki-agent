@@ -1,6 +1,6 @@
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ModelPreferences } from "@overtchat/shared";
+import type { ModelPreferences } from "@fa-ki-agent/shared";
 import { authFetch, getApiBase } from "@/lib/api";
 import { getAuthClient } from "@/lib/auth/client";
 import { queryKeys } from "@/lib/queries/keys";

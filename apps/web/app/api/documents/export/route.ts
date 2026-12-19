@@ -3,7 +3,7 @@ import {
   documentFilename,
   MAX_DOCUMENT_LENGTH,
   WORD_MEDIA_TYPE,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { auth } from "@/lib/auth/server";
 import { markdownToDocx } from "@/lib/documents/docx";
 import { uploadHeaders } from "@/lib/upload-response";

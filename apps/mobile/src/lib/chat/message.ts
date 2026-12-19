@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { speechErrorMessage } from "@overtchat/shared";
+import { speechErrorMessage } from "@fa-ki-agent/shared";
 import type { DictationError } from "@/lib/useDictation";
 
 export function dictationErrorMessage(

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { Ionicons } from "@expo/vector-icons";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { FlashList } from "@shopify/flash-list";
@@ -18,7 +18,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { unreadRunChatIds } from "@overtchat/shared";
+import { unreadRunChatIds } from "@fa-ki-agent/shared";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { useMeasuredPopoverAnchor } from "@/components/ui/useMeasuredPopoverAnchor";
 import { getApiBase } from "@/lib/api";

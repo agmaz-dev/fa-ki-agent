@@ -15,7 +15,7 @@ import { GET } from "./route";
 
 const context = { params: Promise.resolve({ id: "chat" }) };
 const payload = {
-  format: "overtchat",
+  format: "fa-ki-agent",
   version: 3,
   exportedAt: "2026-11-05T18:20:00.000Z",
   chats: [

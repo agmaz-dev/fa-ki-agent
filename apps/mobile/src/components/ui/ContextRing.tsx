@@ -1,5 +1,5 @@
 import Svg, { Circle } from "react-native-svg";
-import type { ContextMeterValues } from "@overtchat/shared/context-meter";
+import type { ContextMeterValues } from "@fa-ki-agent/shared/context-meter";
 import { useTheme } from "@/lib/theme";
 
 const RADIUS = 9;

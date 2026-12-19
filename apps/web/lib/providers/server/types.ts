@@ -1,6 +1,6 @@
 import type { LanguageModelV4 } from "@ai-sdk/provider";
 import type { AnthropicProviderOptions } from "@ai-sdk/anthropic";
-import type { ChatReasoningLevel, ModelCapabilities } from "@overtchat/shared";
+import type { ChatReasoningLevel, ModelCapabilities } from "@fa-ki-agent/shared";
 import type { ApiFormat, ProviderId } from "@/lib/providers/catalog";
 
 export interface ProviderConnection {

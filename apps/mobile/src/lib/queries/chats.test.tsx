@@ -1,7 +1,7 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { CHAT_TITLE_POLL_MS } from "@overtchat/shared";
+import { CHAT_TITLE_POLL_MS } from "@fa-ki-agent/shared";
 import { parseHTML } from "linkedom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useChats, useForkChat, type ChatListItem } from "./chats";

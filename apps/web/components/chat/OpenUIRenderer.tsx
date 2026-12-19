@@ -20,7 +20,7 @@ import {
   readOpenUIAction,
   type OpenUIAction,
   type OpenUIFormState,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { useState } from "react";
 // Loaded with this lazy chunk so chats without interactive UI skip ~360 KB of CSS.
 import "@openuidev/react-ui/styles/index.css";

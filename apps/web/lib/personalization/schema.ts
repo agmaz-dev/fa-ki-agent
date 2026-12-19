@@ -5,7 +5,7 @@ import {
   MEMORY_VALUE_MAX_LENGTH,
   OCCUPATION_MAX_LENGTH,
   PREFERRED_NAME_MAX_LENGTH,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 export {
   ABOUT_MAX_LENGTH,
@@ -15,14 +15,14 @@ export {
   OCCUPATION_MAX_LENGTH,
   PERSONALIZATION_CONTEXT_BYTE_LIMIT,
   PREFERRED_NAME_MAX_LENGTH,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 export type {
   Memory,
   MemoryInput,
   Personalization,
   PersonalizationInput,
   PersonalizationSnapshot,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 const optionalProfileField = (max: number) =>
   z

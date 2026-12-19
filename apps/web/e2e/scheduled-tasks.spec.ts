@@ -148,7 +148,7 @@ test.beforeEach(async ({ page }) => {
   held.length = 0;
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Scheduled Admin");
-  await page.locator("#email").fill("scheduled@overtchat-test.local");
+  await page.locator("#email").fill("scheduled@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -187,7 +187,7 @@ test("a task made on the Scheduled page runs by itself into a new chat", async (
   test.setTimeout(120_000);
   // This device chose to be told when something finishes.
   await page.addInitScript(() =>
-    localStorage.setItem("overtchat:agent-alert-sound", "true"),
+    localStorage.setItem("fa-ki-agent:agent-alert-sound", "true"),
   );
   await page.goto("/");
   await scheduledLink(page).click();

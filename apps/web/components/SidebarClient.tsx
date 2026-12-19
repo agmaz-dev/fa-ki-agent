@@ -27,7 +27,7 @@ import {
   useScheduledTaskRunActivity,
   useScheduledTasksSupported,
 } from "@/components/scheduled/ScheduledTaskActivity";
-import { unreadRunChatIds } from "@overtchat/shared";
+import { unreadRunChatIds } from "@fa-ki-agent/shared";
 import { useActiveChatIds, useChats } from "@/lib/queries/chats";
 import { usePublicCapabilities } from "@/lib/queries/capabilities";
 import { useProjects } from "@/lib/queries/projects";

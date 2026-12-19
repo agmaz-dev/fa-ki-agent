@@ -1,6 +1,6 @@
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { useQuery } from "@tanstack/react-query";
-import type { TwoFactorStatus } from "@overtchat/shared";
+import type { TwoFactorStatus } from "@fa-ki-agent/shared";
 import { authFetch, getApiBase } from "@/lib/api";
 import { queryKeys } from "./keys";
 

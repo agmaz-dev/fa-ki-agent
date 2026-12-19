@@ -9,7 +9,7 @@ import {
   documentFilename,
   documentMediaType,
   type DocumentOutput,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { FolderCheck, FolderPlus, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { UIMessage } from "ai";
-import { conversationFiles, type CodeExecutionFile } from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+import { conversationFiles, type CodeExecutionFile } from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 
 const chart: CodeExecutionFile = {
   id: "chart",

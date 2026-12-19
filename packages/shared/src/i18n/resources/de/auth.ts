@@ -32,7 +32,7 @@ export const auth: Translation["auth"] = {
     subtitle: "Das wird das Admin-Konto. Danach ist die Registrierung geschlossen.",
     setupCode: "Einrichtungscode",
     setupCodeHint:
-      "Verwende den Code aus dem Installer, führe overtchat status auf dem Server aus oder sieh in die Logs des App-Containers.",
+      "Verwende den Code aus dem Installer, führe fa-ki-agent status auf dem Server aus oder sieh in die Logs des App-Containers.",
     passwordHint: "Mindestens 8 Zeichen.",
     submit: "Konto erstellen",
     failed: "Registrierung fehlgeschlagen",
@@ -152,7 +152,7 @@ export const auth: Translation["auth"] = {
         "Öffne FA KI Agent auf einem Computer oder anderen Gerät, auf dem du angemeldet bist, und wähle diese Zahl.",
       verifyFailed: "Der Code konnte nicht geprüft werden.",
       recoveryAlertMessage:
-        "Wende dich an den Administrator deines Servers, um dein Passwort zurückzusetzen. Bist du selbst Admin, kann dir auch ein anderer Administrator helfen.\n\nWenn alle Administratoren ausgesperrt sind, kann der Serverbesitzer auf dem Server overtchat reset-password ausführen, oder overtchat reset-two-factor bei verlorenem Authenticator.",
+        "Wende dich an den Administrator deines Servers, um dein Passwort zurückzusetzen. Bist du selbst Admin, kann dir auch ein anderer Administrator helfen.\n\nWenn alle Administratoren ausgesperrt sind, kann der Serverbesitzer auf dem Server fa-ki-agent reset-password ausführen, oder fa-ki-agent reset-two-factor bei verlorenem Authenticator.",
       changeServerShort: "Ändern",
       serverLabel: "Server: {{origin}}",
     },

@@ -1,5 +1,5 @@
-import { ApiError, apiError, getErrorMessage } from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+import { ApiError, apiError, getErrorMessage } from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { type AudioPlayer, createAudioPlayer } from "expo-audio";
 import { File as FsFile, Paths } from "expo-file-system";
 import { useCallback, useEffect, useRef, useState } from "react";

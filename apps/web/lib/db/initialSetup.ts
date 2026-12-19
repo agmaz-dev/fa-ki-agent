@@ -10,7 +10,7 @@ function deriveCode(nonce: string): string {
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret) throw new Error("BETTER_AUTH_SECRET is required for initial setup.");
   const digest = createHmac("sha256", secret)
-    .update(`overtchat-initial-setup-v1:${nonce}`)
+    .update(`fa-ki-agent-initial-setup-v1:${nonce}`)
     .digest();
   // Twelve Crockford Base32 characters give 60 bits, grouped for manual entry.
   const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";

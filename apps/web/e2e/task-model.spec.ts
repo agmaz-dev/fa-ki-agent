@@ -39,7 +39,7 @@ function seedModels() {
 test("assign and clear a task model hidden from chat", async ({ page }) => {
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Task Model Admin");
-  await page.locator("#email").fill("task-model@overtchat-test.local");
+  await page.locator("#email").fill("task-model@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");

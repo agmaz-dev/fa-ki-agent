@@ -1,5 +1,5 @@
 import "server-only";
-import { clipText, markdownToPlainText } from "@overtchat/shared";
+import { clipText, markdownToPlainText } from "@fa-ki-agent/shared";
 import { awaitedChatTitle } from "@/lib/title";
 import { chatReplyPreview } from "./preview";
 import { sendPushNotification } from "./sender";

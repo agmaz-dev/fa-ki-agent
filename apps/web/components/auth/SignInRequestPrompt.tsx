@@ -5,7 +5,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldQuestion } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { SignInDecision, SignInRequest } from "@overtchat/shared";
+import type { SignInDecision, SignInRequest } from "@fa-ki-agent/shared";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import {

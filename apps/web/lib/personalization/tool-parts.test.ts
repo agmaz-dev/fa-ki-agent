@@ -6,8 +6,8 @@ import {
   isMemoryToolPart,
   memoryToolArtifactLabel,
   memoryToolStatusLabel,
-} from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+} from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 
 type Part = UIMessage["parts"][number];
 

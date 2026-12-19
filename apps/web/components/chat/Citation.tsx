@@ -10,7 +10,7 @@ import {
   buildWebCitationIndex,
   type CitationRefType,
   type ResolvedWebCitation,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 export type SourceLookup = (
   turn: number,

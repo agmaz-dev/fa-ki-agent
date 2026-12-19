@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
-import type { PersonalizationSnapshot } from "@overtchat/shared";
+import type { PersonalizationSnapshot } from "@fa-ki-agent/shared";
 import { Stack } from "expo-router";
 import {
   ActivityIndicator,

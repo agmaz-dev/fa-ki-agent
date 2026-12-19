@@ -494,7 +494,7 @@ export const chat: Translation["chat"] = {
     recordAgain: "重新录音",
     errors: {
       permission: "麦克风权限被拒绝。请在浏览器设置中允许访问以使用语音输入。",
-      insecureContext: "此地址需要通过 HTTPS 访问麦克风。请通过 HTTPS 打开 OvertChat，或在运行服务器的电脑上使用 localhost。",
+      insecureContext: "此地址需要通过 HTTPS 访问麦克风。请通过 HTTPS 打开 FA KI Agent，或在运行服务器的电脑上使用 localhost。",
       unsupported: "你的浏览器不支持录音。",
       empty: "未检测到语音，请重试。",
       disabled: "此服务器已关闭语音输入。",

@@ -16,7 +16,7 @@ async function setup(page: Page, url = endpoint, model = "queue-fixture") {
   fail = false;
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Queue Tester");
-  await page.locator("#email").fill("queue@overtchat-test.local");
+  await page.locator("#email").fill("queue@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -405,7 +405,7 @@ test("logout clears pending messages before signing back into the same chat", as
   await page.getByRole("menuitem", { name: "Log out" }).click();
   await page.waitForURL("**/login");
   pending[0]();
-  await page.locator("#email").fill("queue@overtchat-test.local");
+  await page.locator("#email").fill("queue@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL("**/");

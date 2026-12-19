@@ -1,6 +1,6 @@
 export const personalization = {
   title: "Personalization",
-  description: "Tell OvertChat about you and manage what it remembers between chats.",
+  description: "Tell FA KI Agent about you and manage what it remembers between chats.",
   loading: "Loading personalization…",
   loadError: "Unable to load personalization.",
   profile: {
@@ -14,7 +14,7 @@ export const personalization = {
     },
     preferredName: {
       title: "Preferred name",
-      description: "What should OvertChat call you?",
+      description: "What should FA KI Agent call you?",
     },
     occupation: {
       title: "Occupation",
@@ -38,14 +38,14 @@ export const personalization = {
     add: "Add memory",
     searchPlaceholder: "Search memories",
     emptyTitle: "Nothing remembered yet",
-    emptyDescription: "Ask OvertChat to remember something, or add it manually.",
+    emptyDescription: "Ask FA KI Agent to remember something, or add it manually.",
     noMatches: "No memories match <query>{{query}}</query>.",
     updated: "Updated {{date}}",
     editAriaLabel: "Edit {{key}}",
     editTitle: "Edit memory",
     dialog: {
       description: "Saved memories are included in future chats when personalization is on.",
-      valueLabel: "What should OvertChat remember?",
+      valueLabel: "What should FA KI Agent remember?",
       valueAriaLabel: "Memory value",
       valuePlaceholder: "Prefer concise answers.",
       keyLabel: "Label",
@@ -61,7 +61,7 @@ export const personalization = {
       ariaLabel: "Delete {{key}}",
       buttonTitle: "Delete memory",
       title: "Delete this memory?",
-      description: "OvertChat will no longer include it in future conversations.",
+      description: "FA KI Agent will no longer include it in future conversations.",
       deletedToast: "Memory deleted",
       error: "Failed to delete memory.",
     },

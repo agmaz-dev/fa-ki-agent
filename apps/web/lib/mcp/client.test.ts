@@ -53,14 +53,14 @@ describe("MCP clients", () => {
   });
 
   afterEach(() => {
-    delete process.env.OVERTCHAT_MCP_TEST_PARENT;
-    delete process.env.OVERTCHAT_MCP_TEST_TOKEN;
-    delete process.env.OVERTCHAT_MCP_HEADER_TOKEN;
+    delete process.env.FA_KI_AGENT_MCP_TEST_PARENT;
+    delete process.env.FA_KI_AGENT_MCP_TEST_TOKEN;
+    delete process.env.FA_KI_AGENT_MCP_HEADER_TOKEN;
     delete process.env.NPM_CONFIG_CACHE;
   });
 
   it("builds STDIO transports with explicit and passthrough environment", async () => {
-    process.env.OVERTCHAT_MCP_TEST_PARENT = "inherited";
+    process.env.FA_KI_AGENT_MCP_TEST_PARENT = "inherited";
     process.env.NPM_CONFIG_CACHE = "/app/npm-cache";
     const client = { close };
     mocks.createMCPClient.mockResolvedValue(client);
@@ -71,7 +71,7 @@ describe("MCP clients", () => {
         command: "npx",
         args: ["-y", "example-mcp"],
         env: { DIRECT: "configured" },
-        envPassthrough: ["OVERTCHAT_MCP_TEST_PARENT", "MISSING_VALUE"],
+        envPassthrough: ["FA_KI_AGENT_MCP_TEST_PARENT", "MISSING_VALUE"],
         cwd: "/app",
       }),
     ).resolves.toBe(client);
@@ -82,7 +82,7 @@ describe("MCP clients", () => {
         args: ["-y", "example-mcp"],
         env: {
           NPM_CONFIG_CACHE: "/app/npm-cache",
-          OVERTCHAT_MCP_TEST_PARENT: "inherited",
+          FA_KI_AGENT_MCP_TEST_PARENT: "inherited",
           DIRECT: "configured",
         },
         cwd: "/app",
@@ -136,19 +136,19 @@ describe("MCP clients", () => {
     expect(mocks.stdioTransports[0]?.close).toHaveBeenCalledWith(closeOptions);
   });
 
-  it("resolves bearer tokens from the OvertChat environment", async () => {
-    process.env.OVERTCHAT_MCP_TEST_TOKEN = "secret";
+  it("resolves bearer tokens from the FA KI Agent environment", async () => {
+    process.env.FA_KI_AGENT_MCP_TEST_TOKEN = "secret";
     mocks.createMCPClient.mockResolvedValue({ close });
 
     await createConfiguredMcpClient({
       transport: "http",
       url: "https://mcp.example.test/mcp",
       headers: { "X-Test": "value" },
-      bearerTokenEnvVar: "OVERTCHAT_MCP_TEST_TOKEN",
+      bearerTokenEnvVar: "FA_KI_AGENT_MCP_TEST_TOKEN",
     });
 
     expect(mocks.createMCPClient).toHaveBeenCalledWith({
-      clientName: "overtchat",
+      clientName: "fa-ki-agent",
       initializationOptions: { timeout: 30_000 },
       transport: {
         type: "http",
@@ -162,14 +162,14 @@ describe("MCP clients", () => {
   });
 
   it("resolves HTTP header values from environment variables", async () => {
-    process.env.OVERTCHAT_MCP_HEADER_TOKEN = "environment-secret";
+    process.env.FA_KI_AGENT_MCP_HEADER_TOKEN = "environment-secret";
     mocks.createMCPClient.mockResolvedValue({ close });
 
     await createConfiguredMcpClient({
       transport: "http",
       url: "https://mcp.example.test/mcp",
       headers: { "X-Literal": "literal" },
-      envHeaders: { "X-Secret": "OVERTCHAT_MCP_HEADER_TOKEN" },
+      envHeaders: { "X-Secret": "FA_KI_AGENT_MCP_HEADER_TOKEN" },
     });
 
     expect(mocks.createMCPClient).toHaveBeenCalledWith(

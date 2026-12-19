@@ -2,7 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-const CHANGE_EVENT = "overtchat:localstorage";
+const CHANGE_EVENT = "fa-ki-agent:localstorage";
 const parsedValues = new Map<string, { raw: string; value: unknown }>();
 const memoryValues = new Map<string, unknown>();
 

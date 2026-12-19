@@ -17,7 +17,7 @@ import {
   memoryToolStatusLabel,
   type MemoryToolDisplay,
   type MemoryToolPart,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { motionClasses } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 

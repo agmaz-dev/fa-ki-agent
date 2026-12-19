@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import {
   SIGN_IN_APPROVAL_ENDED,
   SIGN_IN_APPROVAL_METHOD,
@@ -12,7 +12,7 @@ import {
   twoFactorSignInExpired,
   waitForSignInApproval,
   type SignInApprovalState,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

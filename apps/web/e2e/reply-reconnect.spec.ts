@@ -155,7 +155,7 @@ async function openChat(browser: Browser, baseURL: string) {
   const page = await context.newPage();
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Dropout Tester");
-  await page.locator("#email").fill("dropout@overtchat-test.local");
+  await page.locator("#email").fill("dropout@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/", { timeout: 15_000 });

@@ -1,4 +1,4 @@
-import { modelBrandIconData, type ModelBrandIconId } from "@overtchat/shared";
+import { modelBrandIconData, type ModelBrandIconId } from "@fa-ki-agent/shared";
 import type { StyleProp, ViewStyle } from "react-native";
 import Svg, { Path } from "react-native-svg";
 

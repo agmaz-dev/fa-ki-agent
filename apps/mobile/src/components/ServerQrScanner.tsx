@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { i18n } from "@overtchat/shared/i18n";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -15,7 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   isLocalOnlyServer,
   parseMobileServerUrl,
-} from "@overtchat/shared/mobile-connection";
+} from "@fa-ki-agent/shared/mobile-connection";
 import { useTheme } from "@/lib/theme";
 
 export function ServerQrScanner({

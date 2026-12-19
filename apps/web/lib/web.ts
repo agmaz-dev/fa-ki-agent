@@ -20,7 +20,7 @@ export type { FetchedPage, WebSearchOutput, WebSearchResult } from "./web-client
 export { cleanDomain, faviconUrl } from "./web-client";
 
 const BUNDLED_SEARXNG_URL = "http://searxng:8080";
-const KEENABLE_CLIENT_TITLE = "OvertChat";
+const KEENABLE_CLIENT_TITLE = "FA KI Agent";
 const MAX_CONTENT_CHARS = 8_000;
 
 type FetchedWebPage = FetchedPage & { kind: "text" };
@@ -97,7 +97,7 @@ const desktopSearch: WebBasics = {
 };
 
 function configuredSearchClient(): WebBasics {
-  if (process.env.OVERTCHAT_DESKTOP_LOCAL === "1") return desktopSearch;
+  if (process.env.FA_KI_AGENT_DESKTOP_LOCAL === "1") return desktopSearch;
   const configuration = configuredSearch();
   if (
     activeSearchClient &&

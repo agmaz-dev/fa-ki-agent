@@ -381,7 +381,7 @@ test.beforeEach(async ({ page }) => {
   customEditSizes = false;
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Image Admin");
-  await page.locator("#email").fill("image@overtchat-test.local");
+  await page.locator("#email").fill("image@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -505,7 +505,7 @@ test("creates, persists, downloads and edits images with a text-only chat model"
   ).toBeEnabled();
   expect(requests[2].url).toBe("/v1/images/edits");
   await page.screenshot({
-    path: "/tmp/overtchat-images-chat.png",
+    path: "/tmp/fa-ki-agent-images-chat.png",
     fullPage: true,
   });
 
@@ -767,7 +767,7 @@ test("switches OpenAI to Gemini in Models, edits images, and removes tools when 
     0,
   );
   await page.screenshot({
-    path: "/tmp/overtchat-image-model-editor.png",
+    path: "/tmp/fa-ki-agent-image-model-editor.png",
     fullPage: true,
   });
   const saveGoogle = page.waitForResponse(
@@ -947,7 +947,7 @@ for (const responseFormat of ["b64_json", "url"] as const) {
     await page.locator("#p-price-input").fill("5");
     await page.locator("#p-price-output").fill("40");
     await page.screenshot({
-      path: `/tmp/overtchat-custom-image-settings-${responseFormat}.png`,
+      path: `/tmp/fa-ki-agent-custom-image-settings-${responseFormat}.png`,
       fullPage: true,
     });
     const save = page.waitForResponse(
@@ -1069,7 +1069,7 @@ for (const responseFormat of ["b64_json", "url"] as const) {
       JSON.stringify(await (await page.request.get("/api/library")).json()),
     ).toContain(imageUrl);
     await page.screenshot({
-      path: `/tmp/overtchat-custom-image-chat-${responseFormat}.png`,
+      path: `/tmp/fa-ki-agent-custom-image-chat-${responseFormat}.png`,
       fullPage: true,
     });
   });
@@ -1246,11 +1246,11 @@ test("custom editing size persists and routes generation and edits at different 
     }),
   });
   await imageSettings.screenshot({
-    path: "/tmp/overtchat-edit-size-desktop.png",
+    path: "/tmp/fa-ki-agent-edit-size-desktop.png",
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await imageSettings.screenshot({
-    path: "/tmp/overtchat-edit-size-mobile.png",
+    path: "/tmp/fa-ki-agent-edit-size-mobile.png",
   });
   expect(
     await page.evaluate(

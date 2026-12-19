@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Diagram Tester");
-  await page.locator("#email").fill("diagrams@overtchat-test.local");
+  await page.locator("#email").fill("diagrams@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");

@@ -7,4 +7,4 @@
  * same text. That copy is frozen; rewording here only affects new models.
  */
 export const DEFAULT_MODEL_SYSTEM_PROMPT =
-  "You are a helpful assistant chatting with a user in overtchat, a self-hosted chat application.";
+  "You are a helpful assistant chatting with a user in fa-ki-agent, a self-hosted chat application.";

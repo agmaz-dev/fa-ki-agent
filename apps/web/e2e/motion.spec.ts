@@ -49,7 +49,7 @@ test("interactive surfaces remain usable with reduced motion", async ({ page }) 
   await test.step("admin signup", async () => {
     await page.goto(await setupUrl());
     await page.locator("#name").fill("Motion Admin");
-    await page.locator("#email").fill("motion-admin@overtchat-test.local");
+    await page.locator("#email").fill("motion-admin@fa-ki-agent-test.local");
     await page.locator("#password").fill("test-password-123");
     await page.getByRole("button", { name: "Create account" }).click();
     await page.waitForURL("**/", { timeout: 15000 });
@@ -88,11 +88,11 @@ test("interactive surfaces remain usable with reduced motion", async ({ page }) 
     await page.getByRole("button", { name: "Add user" }).click();
     await expect(page.getByRole("dialog", { name: "Add user" })).toBeVisible();
     await page.locator("#new-name").fill("Motion Guest");
-    await page.locator("#new-email").fill("motion-guest@overtchat-test.local");
+    await page.locator("#new-email").fill("motion-guest@fa-ki-agent-test.local");
     await page.locator("#new-password").fill("test-password-123");
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await expect(
-      page.getByRole("cell", { name: "motion-guest@overtchat-test.local" }),
+      page.getByRole("cell", { name: "motion-guest@fa-ki-agent-test.local" }),
     ).toBeVisible();
 
     await page.getByRole("button", { name: "Delete" }).click();

@@ -1,4 +1,4 @@
-import type { ChatReasoningLevel } from "@overtchat/shared";
+import type { ChatReasoningLevel } from "@fa-ki-agent/shared";
 
 export function applyOpenAIReasoningLevel(
   options: Record<string, unknown>,

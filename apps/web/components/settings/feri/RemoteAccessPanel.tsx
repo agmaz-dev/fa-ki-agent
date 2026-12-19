@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { DesktopTunnelState } from "@overtchat/shared/desktop";
+import type { DesktopTunnelState } from "@fa-ki-agent/shared/desktop";
 import { Switch } from "@/components/ui/switch";
 import { SettingsNotice, SettingsPage, SettingsPageHeader, SettingsRow, SettingsSection } from "@/components/settings/SettingsRows";
 import { desktopBridge } from "@/lib/desktop";

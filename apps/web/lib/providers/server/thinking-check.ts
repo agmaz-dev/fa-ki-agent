@@ -1,5 +1,5 @@
 import "server-only";
-import type { ModelReasoningLevel } from "@overtchat/shared";
+import type { ModelReasoningLevel } from "@fa-ki-agent/shared";
 import {
   MODEL_REASONING_LEVELS,
   mergeRequestFields,

@@ -1,8 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type { ImageCapability } from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+import type { ImageCapability } from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import { apiUrl } from "@/lib/api-url";
 
 interface PublicCapabilitiesResponse {

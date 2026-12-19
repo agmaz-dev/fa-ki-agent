@@ -3,7 +3,7 @@ import type { UIMessage } from "ai";
 import {
   isComposedGmailEmailPart,
   type GmailEmailContent,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import {
   getGmailEmail,
   getGmailEmails,

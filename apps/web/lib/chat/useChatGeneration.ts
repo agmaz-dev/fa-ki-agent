@@ -13,7 +13,7 @@ import {
   ChatGenerationCoordinator,
   type ChatGenerationState,
   type ChatReplyTransport,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import type { UIMessage } from "ai";
 import { apiUrl } from "@/lib/api-url";
 

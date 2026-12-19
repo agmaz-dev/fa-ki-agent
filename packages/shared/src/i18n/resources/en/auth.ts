@@ -30,7 +30,7 @@ export const auth = {
     subtitle: "This becomes the admin account. Signup closes after this.",
     setupCode: "Setup code",
     setupCodeHint:
-      "Use the code from your installer, run overtchat status on the server, or check the app container's logs.",
+      "Use the code from your installer, run fa-ki-agent status on the server, or check the app container's logs.",
     passwordHint: "At least 8 characters.",
     submit: "Create account",
     failed: "Signup failed",
@@ -38,11 +38,11 @@ export const auth = {
   sso: {
     errors: {
       signupDisabled:
-        "Your {{provider}} account doesn't have an OvertChat account on this server. Ask your administrator to add you.",
+        "Your {{provider}} account doesn't have an FA KI Agent account on this server. Ask your administrator to add you.",
       accountNotLinked:
-        "Your {{provider}} account couldn't be matched to your OvertChat account. Ask your administrator for help.",
+        "Your {{provider}} account couldn't be matched to your FA KI Agent account. Ask your administrator for help.",
       emailMissing:
-        "{{provider}} didn't share your email address, so OvertChat can't tell who you are. Ask your administrator to check its setup.",
+        "{{provider}} didn't share your email address, so FA KI Agent can't tell who you are. Ask your administrator to check its setup.",
       banned: "Your account on this server is disabled. Ask your administrator for help.",
       cancelled: "Sign-in was cancelled.",
       expired: "That sign-in took too long. Try again.",
@@ -87,7 +87,7 @@ export const auth = {
     approval: {
       title: "Approve this sign-in",
       description:
-        "Open OvertChat on a phone or computer where you're signed in, and pick this number.",
+        "Open FA KI Agent on a phone or computer where you're signed in, and pick this number.",
       sendNewRequest: "Send a new request",
       sendingLabel: "Sending request",
       numberLabel: "Number {{number}}",
@@ -144,13 +144,13 @@ export const auth = {
   },
   mobile: {
     unexpectedSessionResponse:
-      "The server didn't answer like OvertChat. A proxy or Wi-Fi sign-in page may be in the way.",
+      "The server didn't answer like FA KI Agent. A proxy or Wi-Fi sign-in page may be in the way.",
     login: {
       approvalDescription:
-        "Open OvertChat on a computer or another device where you're signed in, and pick this number.",
+        "Open FA KI Agent on a computer or another device where you're signed in, and pick this number.",
       verifyFailed: "Could not verify the code.",
       recoveryAlertMessage:
-        "Contact your server administrator to reset your password. Another administrator can also help if you are an admin.\n\nIf all administrators are locked out, the server owner can run overtchat reset-password on the server, or overtchat reset-two-factor for a lost authenticator.",
+        "Contact your server administrator to reset your password. Another administrator can also help if you are an admin.\n\nIf all administrators are locked out, the server owner can run fa-ki-agent reset-password on the server, or fa-ki-agent reset-two-factor for a lost authenticator.",
       changeServerShort: "Change",
       serverLabel: "Server: {{origin}}",
     },

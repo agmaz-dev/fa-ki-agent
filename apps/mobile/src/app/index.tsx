@@ -13,7 +13,7 @@ export default function WelcomeScreen() {
       <View style={styles.content}>
         <View style={styles.brand}>
           {/* eslint-disable-next-line i18next/no-literal-string -- product name */}
-          <Text style={[styles.wordmark, { color: colors.foreground, fontFamily: fonts.serifSemiBold }]}>overtchat</Text>
+          <Text style={[styles.wordmark, { color: colors.foreground, fontFamily: fonts.serifSemiBold }]}>fa-ki-agent</Text>
           <Text
             style={[styles.tagline, { color: colors.mutedForeground, fontFamily: fonts.sansRegular }]}
           >

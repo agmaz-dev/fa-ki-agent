@@ -1,0 +1,31 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { migrateLegacyProfile } from "./profile-migration";
+
+test("moves existing data and only retires the app's old launch agents", (t) => {
+  const home = mkdtempSync(path.join(os.tmpdir(), "fa-ki-agent-migration-"));
+  t.after(() => rmSync(home, { force: true, recursive: true }));
+  const appData = path.join(home, "Library/Application Support");
+  const userData = path.join(appData, "FA KI Agent");
+  const previous = path.join(appData, "overtchat-feri");
+  const legacyServices = path.join(home, ".local/share/overtchat");
+  const launch = path.join(home, "Library/LaunchAgents");
+  const legacyAgent = "com.overtchat.speech.fe71.plist";
+  for (const directory of [previous, legacyServices, launch]) mkdirSync(directory, { recursive: true });
+  writeFileSync(path.join(previous, "chat.db"), "synthetic database");
+  writeFileSync(path.join(legacyServices, "settings.json"), "{}");
+  writeFileSync(path.join(launch, legacyAgent), "old agent");
+  writeFileSync(path.join(launch, "com.example.other.plist"), "unrelated");
+  migrateLegacyProfile(home, appData, userData, () => 1);
+  assert.equal(readFileSync(path.join(userData, "chat.db"), "utf8"), "synthetic database");
+  assert.ok(existsSync(path.join(home, ".local/share/fa-ki-agent/settings.json")));
+  assert.ok(!existsSync(previous) && !existsSync(legacyServices));
+  assert.deepEqual(readdirSync(launch), ["com.example.other.plist"]);
+  const backup = readdirSync(appData).find((name) => name.startsWith("FA KI Agent Migration-"));
+  assert.ok(backup);
+  assert.ok(existsSync(path.join(appData, backup, legacyAgent)));
+  migrateLegacyProfile(home, appData, userData, () => { throw new Error("Unnecessary migration"); });
+});

@@ -1,7 +1,7 @@
 import type { UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
-import { compactCount, readFileRangeLabel } from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+import { compactCount, readFileRangeLabel } from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 import {
   allocateTokenBudget,
   attachmentTokenBudget,

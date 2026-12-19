@@ -19,7 +19,7 @@ import {
   useWebSearchEnabled,
 } from "@/lib/toolPreferences";
 import { useSettingsQuery, useSettingsMutation } from "@/lib/queries/settings";
-import type { AvailableMcpServer } from "@overtchat/shared/admin-settings";
+import type { AvailableMcpServer } from "@fa-ki-agent/shared/admin-settings";
 
 export default function ChatSettings() {
   const { t } = useTranslation();

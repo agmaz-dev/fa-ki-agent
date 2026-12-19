@@ -66,7 +66,7 @@
  * `packages/shared/src/theme/tokens.ts`; the imported file is generated.
  * Run `npm run theme:generate -w packages/shared` after edits.
  */
-@import "@overtchat/shared/theme.css";
+@import "@fa-ki-agent/shared/theme.css";
 
 @layer base {
   :root {
@@ -194,7 +194,7 @@
   }
 
   /*
-   * Desktop app window chrome (see @overtchat/shared/desktop). The UI draws
+   * Desktop app window chrome (see @fa-ki-agent/shared/desktop). The UI draws
    * under the titlebar: header rows drag the window, their controls stay
    * clickable, and the leading edge clears the window controls.
    */

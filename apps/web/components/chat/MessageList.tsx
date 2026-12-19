@@ -11,7 +11,7 @@ import {
   collectOpenUIStates,
   replacedGmailEmailIds,
   type OpenUIAction,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import {
   ChevronDown,
   LoaderCircle,
@@ -26,7 +26,7 @@ import {
   isContextStatus,
   canContinueMessage,
   type ContextStatus,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import {
   formatInteger,
   formatTps,

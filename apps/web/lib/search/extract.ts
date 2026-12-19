@@ -8,7 +8,7 @@ import {
   openUIFallbackText,
   joinContinuationTextParts,
   type PersistedWebSearchOutput,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { stripCitationMarkers } from "@/lib/citations";
 
 type AnyPart = UIMessagePart<UIDataTypes, UITools>;

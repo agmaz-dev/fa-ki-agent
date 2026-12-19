@@ -1,5 +1,5 @@
 import "server-only";
-import type { ImageGenerationOptions } from "@overtchat/shared";
+import type { ImageGenerationOptions } from "@fa-ki-agent/shared";
 import {
   decodeImageData,
   imageMediaType,

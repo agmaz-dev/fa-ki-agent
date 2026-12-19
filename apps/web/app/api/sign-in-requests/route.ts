@@ -1,4 +1,4 @@
-import type { SignInRequest } from "@overtchat/shared";
+import type { SignInRequest } from "@fa-ki-agent/shared";
 import { auth } from "@/lib/auth/server";
 import { pendingSignInRequests } from "@/lib/db/signInApprovals";
 

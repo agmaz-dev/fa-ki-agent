@@ -12,7 +12,7 @@ import {
 export type ServerCapabilityRow = typeof serverCapabilities.$inferSelect;
 
 function installedCapabilityDefaults(): Set<string> {
-  const configured = process.env.OVERTCHAT_INSTALLED_CAPABILITIES;
+  const configured = process.env.FA_KI_AGENT_INSTALLED_CAPABILITIES;
   if (configured !== undefined) {
     return new Set(
       configured
@@ -89,7 +89,7 @@ function environmentDefault(id: CapabilityId): ServerCapabilityInput {
   const provider = process.env.STT_PROVIDER ??
     (process.env.STT_URL && process.env.STT_URL !== "http://127.0.0.1:5093"
       ? "openai-compatible"
-      : process.env.OVERTCHAT_INSTALLED_CAPABILITIES === undefined &&
+      : process.env.FA_KI_AGENT_INSTALLED_CAPABILITIES === undefined &&
           process.env.STT_URL
         ? "bundled"
         : "disabled");

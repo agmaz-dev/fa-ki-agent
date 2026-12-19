@@ -2,7 +2,7 @@ import {
   isGeneratedImage,
   type GeneratedImage,
   type ImageToolPart,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import type { FileUIPart } from "ai";
 import { Directory, File, Paths } from "expo-file-system";
 import { useState } from "react";

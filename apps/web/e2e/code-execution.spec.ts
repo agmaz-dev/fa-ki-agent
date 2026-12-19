@@ -273,7 +273,7 @@ test.beforeEach(async ({ page }) => {
   sandboxHealthy = true;
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Code Admin");
-  await page.locator("#email").fill("code@overtchat-test.local");
+  await page.locator("#email").fill("code@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");

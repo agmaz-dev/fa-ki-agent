@@ -14,7 +14,7 @@ import {
   type ScheduledTask,
   type ScheduledTaskDraft,
   type TaskScheduleFrequency,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { Button } from "@/components/ui/button";
 import {
   Combobox,

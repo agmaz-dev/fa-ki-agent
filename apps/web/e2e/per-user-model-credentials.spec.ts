@@ -77,7 +77,7 @@ test("a per-user model runs on each person's own key and endpoint, else the mode
   calls.length = 0;
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Credential Admin");
-  await page.locator("#email").fill("credential-admin@overtchat-test.local");
+  await page.locator("#email").fill("credential-admin@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/", { timeout: 15_000 });
@@ -85,7 +85,7 @@ test("a per-user model runs on each person's own key and endpoint, else the mode
   const created = await page.request.post("/api/auth/admin/create-user", {
     headers: { Origin: String(testInfo.project.use.baseURL) },
     data: {
-      email: "credential-member@overtchat-test.local",
+      email: "credential-member@fa-ki-agent-test.local",
       name: "Credential Member",
       password: "test-password-123",
       role: "user",
@@ -97,7 +97,7 @@ test("a per-user model runs on each person's own key and endpoint, else the mode
   try {
     const member = await memberContext.newPage();
     await member.goto("/login");
-    await member.locator("#email").fill("credential-member@overtchat-test.local");
+    await member.locator("#email").fill("credential-member@fa-ki-agent-test.local");
     await member.locator("#password").fill("test-password-123");
     await member.getByRole("button", { name: "Sign in", exact: true }).click();
     await member.waitForURL("**/");
@@ -119,7 +119,7 @@ test("a per-user model runs on each person's own key and endpoint, else the mode
       .filter({ has: page.getByRole("heading", { name: "People", exact: true }) });
     await expect(people).toContainText("Leave a field empty to use the model's own.");
     await expect(people).toContainText(
-      "credential-member@overtchat-test.local · Uses the model's key and endpoint",
+      "credential-member@fa-ki-agent-test.local · Uses the model's key and endpoint",
     );
     await people.getByRole("button", { name: "Set up credential for Credential Member" }).click();
     await expect(people.getByLabel("API key for Credential Member")).toHaveAttribute(

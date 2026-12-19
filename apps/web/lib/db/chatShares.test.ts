@@ -29,7 +29,7 @@ vi.mock("@/lib/auth/server", () => ({
   },
 }));
 
-const directory = mkdtempSync(path.join(os.tmpdir(), "overtchat-sharing-"));
+const directory = mkdtempSync(path.join(os.tmpdir(), "fa-ki-agent-sharing-"));
 vi.stubEnv("DATABASE_URL", path.join(directory, "test.db"));
 const raw = new Database(":memory:");
 raw.pragma("foreign_keys = ON");
@@ -387,7 +387,7 @@ describe("shared conversation persistence", () => {
 
 it("migrates an existing database without changing chats, messages or uploads", () => {
   const folder = mkdtempSync(
-    path.join(os.tmpdir(), "overtchat-before-sharing-"),
+    path.join(os.tmpdir(), "fa-ki-agent-before-sharing-"),
   );
   const previous = new Database(":memory:");
   previous.pragma("foreign_keys = ON");

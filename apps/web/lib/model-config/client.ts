@@ -6,7 +6,7 @@ import {
   type ModelCapabilities,
   type ModelReasoningLevel,
   type ReasoningEffort,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { useState } from "react";
 import { useModelPreferences } from "@/lib/queries/modelPreferences";
 import { useOptionalProject } from "@/lib/queries/projects";

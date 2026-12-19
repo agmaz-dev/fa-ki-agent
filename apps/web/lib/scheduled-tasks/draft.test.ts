@@ -7,8 +7,8 @@ import {
   taskDraftProblem,
   type ScheduledTask,
   type TaskSchedule,
-} from "@overtchat/shared";
-import { i18n } from "@overtchat/shared/i18n";
+} from "@fa-ki-agent/shared";
+import { i18n } from "@fa-ki-agent/shared/i18n";
 
 const NOW = new Date(2026, 10, 30, 22, 0);
 const task = (schedule: TaskSchedule): ScheduledTask => ({

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { resolveChatModelId } from "@overtchat/shared";
+import { resolveChatModelId } from "@fa-ki-agent/shared";
 import { useModelPreferences } from "@/lib/queries/modelPreferences";
 import { useOptionalProject } from "@/lib/queries/projects";
 

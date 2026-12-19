@@ -8,7 +8,7 @@ import { installStrayFileDropGuard } from "@/lib/chat/file-drop";
 import { createAppRouter } from "@/spa/router";
 
 /**
- * The OvertChat UI. Hosts render it inside `ThemeProvider`, so the theme can
+ * The FA KI Agent UI. Hosts render it inside `ThemeProvider`, so the theme can
  * be applied before the bundle loads.
  */
 export function App({ history }: { history?: RouterHistory }) {

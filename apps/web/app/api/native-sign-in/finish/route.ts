@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   const request = takeNativeSignInRequest(params.get("request") ?? "");
   if (!request) {
     return new Response(
-      "That sign-in took too long or was already used. Go back to the OvertChat app and try again.",
+      "That sign-in took too long or was already used. Go back to the FA KI Agent app and try again.",
       {
         status: 400,
         headers: {

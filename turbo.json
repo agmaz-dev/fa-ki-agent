@@ -5,24 +5,24 @@
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"]
     },
-    "@overtchat/mobile#build": {
+    "@fa-ki-agent/mobile#build": {
       "cache": false
     },
-    "@overtchat/web#build": {
+    "@fa-ki-agent/web#build": {
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"]
     },
-    "@overtchat/site#build": {
+    "@fa-ki-agent/site#build": {
       "env": ["GITHUB_TOKEN", "NEXT_PUBLIC_BASE_PATH", "NEXT_PUBLIC_SITE_ORIGIN"],
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**", "out/**"]
     },
-    "@overtchat/desktop#build": {
+    "@fa-ki-agent/desktop#build": {
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/{app,components,lib,spa,public}/**"],
       "outputs": ["out/**"]
     },
-    "@overtchat/connector#build": {
+    "@fa-ki-agent/connector#build": {
       "outputs": ["dist/**"]
     },
-    "@overtchat/cli#build": {
+    "@fa-ki-agent/cli#build": {
       "outputs": ["dist/**"]
     },
     "lint": {

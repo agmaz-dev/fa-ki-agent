@@ -18,7 +18,7 @@ export const services: Translation["services"] = {
   capabilities: {
     search: {
       title: "联网搜索",
-      description: "选择 OvertChat 优先尝试的服务商。",
+      description: "选择 FA KI Agent 优先尝试的服务商。",
       providerLabel: "联网搜索服务商",
       updatedTitle: "联网搜索已更新",
       updateErrorTitle: "无法更新联网搜索",
@@ -65,9 +65,9 @@ export const services: Translation["services"] = {
     keenableKeyConfiguredDescription:
       "已配置密钥。留空以保留现有密钥。在默认数据政策下，无论是否使用密钥，Keenable 都会记录查询、结果、服务器 IP 和用户代理，且未设定固定的保留期限。",
     keenableKeyOptionalDescription:
-      "可选。没有 keen_ 密钥时，OvertChat 使用 Keenable 的免密钥接口，该接口有速率限制。在默认数据政策下，无论是否使用密钥，Keenable 都会记录查询、结果、服务器 IP 和用户代理，且未设定固定的保留期限。",
+      "可选。没有 keen_ 密钥时，FA KI Agent 使用 Keenable 的免密钥接口，该接口有速率限制。在默认数据政策下，无论是否使用密钥，Keenable 都会记录查询、结果、服务器 IP 和用户代理，且未设定固定的保留期限。",
     searchOrderTitle: "搜索顺序",
-    searchOrderDescription: "如果首选服务商失败，OvertChat 会尝试免费搜索服务商。",
+    searchOrderDescription: "如果首选服务商失败，FA KI Agent 会尝试免费搜索服务商。",
     modelTitle: "模型",
     defaultVoiceTitle: "默认音色",
   },
@@ -99,7 +99,7 @@ export const services: Translation["services"] = {
       notInstalledDetail: "请重新安装 FA KI Agent 以安装此服务。",
       apiKeySavedHint: "已保存密钥。留空以保留现有密钥。",
       apiKeyEmptyHint: "请输入服务商密钥。",
-      searchFallbackNote: "当首选搜索服务商失败时，OvertChat 会尝试免费搜索服务商。",
+      searchFallbackNote: "当首选搜索服务商失败时，FA KI Agent 会尝试免费搜索服务商。",
       save: "保存服务",
       saved: "服务已保存",
     },

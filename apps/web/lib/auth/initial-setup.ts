@@ -6,7 +6,7 @@ import { createInitialAdmin, setupCodeMatches } from "@/lib/db/initialSetup";
 
 export function initialSetup() {
   return {
-    id: "overtchat-initial-setup",
+    id: "fa-ki-agent-initial-setup",
     endpoints: {
       setupAdmin: createAuthEndpoint("/setup-admin", {
         method: "POST",

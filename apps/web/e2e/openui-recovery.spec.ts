@@ -10,7 +10,7 @@ async function setup(page: Page, endpoint: string, model: string) {
   resetE2eDatabase();
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Recovery Tester");
-  await page.locator("#email").fill("recovery@overtchat-test.local");
+  await page.locator("#email").fill("recovery@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");
@@ -197,7 +197,7 @@ test("mobile bundle keeps upstream recovery when streaming finishes", async ({
       canAct: true,
     };
     await page.evaluate(
-      (payload) => window.overtchatOpenUI!.render(payload),
+      (payload) => window.faKiAgentOpenUI!.render(payload),
       payload,
     );
     const content = page.getByText(
@@ -205,7 +205,7 @@ test("mobile bundle keeps upstream recovery when streaming finishes", async ({
       { exact: true },
     );
     await expect(content).toBeVisible();
-    await page.evaluate((payload) => window.overtchatOpenUI!.render(payload), {
+    await page.evaluate((payload) => window.faKiAgentOpenUI!.render(payload), {
       ...payload,
       isStreaming: false,
     });

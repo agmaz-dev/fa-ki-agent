@@ -47,7 +47,7 @@ test("the mark sits on a whole word, else a word's start, else the first place",
 
 test("letters in order are found inside one word, only where allowed", () => {
   assert.deepEqual(marked("relnot", "release-notes notes", NAME), ["rel", "not"]);
-  assert.deepEqual(marked("ovc", "overtchat", NAME), ["ov", "c"]);
+  assert.deepEqual(marked("ovc", "fa-ki-agent", NAME), ["ov", "c"]);
   // The letters may not come from two words.
   assert.equal(textHasWord("labdes", "Label as Design", NAME), false);
   assert.equal(textHasWord("relnot", "release-notes notes", PROSE), false);

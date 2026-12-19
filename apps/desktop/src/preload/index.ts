@@ -4,7 +4,7 @@ import {
   DESKTOP_SHELL_ATTRIBUTE,
   DESKTOP_TITLEBAR_INSET_PROPERTY,
   type DesktopCommand,
-} from "@overtchat/shared/desktop";
+} from "@fa-ki-agent/shared/desktop";
 import { IPC, type DesktopShellBridge, type ShellWindowState } from "../shared/ipc";
 
 /** Where content may start after the traffic lights: their trailing edge (79pt) plus a gap. */
@@ -94,7 +94,7 @@ function exposeBridge(): void {
   });
   const bridge: DesktopShellBridge = {
     platform: process.platform,
-    localMode: process.argv.includes("--overtchat-local-mode"),
+    localMode: process.argv.includes("--fa-ki-agent-local-mode"),
     onCommand(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -111,7 +111,7 @@ function exposeBridge(): void {
       setEnabled: (enabled: boolean) => ipcRenderer.invoke(IPC.tunnelSet, enabled),
     },
   };
-  contextBridge.exposeInMainWorld("overtchatDesktop", bridge);
+  contextBridge.exposeInMainWorld("faKiAgentDesktop", bridge);
 }
 
 exposeBridge();

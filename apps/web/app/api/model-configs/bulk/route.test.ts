@@ -33,7 +33,7 @@ function request(modelConfigs: unknown): Request {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "X-OvertChat-Client": "web",
+      "X-FA-KI-Agent-Client": "web",
     },
     body: JSON.stringify({ modelConfigs }),
   });

@@ -1,4 +1,4 @@
-import { splitTextMatch, type TextMatchRange } from "@overtchat/shared/text-match";
+import { splitTextMatch, type TextMatchRange } from "@fa-ki-agent/shared/text-match";
 
 /**
  * Text with the words a search found in it marked, so a result shows why it is

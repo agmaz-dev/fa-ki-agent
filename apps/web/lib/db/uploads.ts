@@ -10,7 +10,7 @@ import { MAX_BYTES_IMAGE } from "@/lib/extract";
 import { allocateTokenBudget } from "@/lib/chat/chat-files";
 import { measureTokens, rangeEnd } from "@/lib/chat/document-text";
 import { assertFetchedImageContent } from "@/lib/image-content";
-import { SANDBOX_UPLOADS_DIR } from "@overtchat/shared";
+import { SANDBOX_UPLOADS_DIR } from "@fa-ki-agent/shared";
 
 type Part = UIMessagePart<UIDataTypes, UITools>;
 

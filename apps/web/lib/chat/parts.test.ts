@@ -6,7 +6,7 @@ import {
   imageOptionsFromMetadata,
   type CodeExecutionPart,
   type MessageSegment,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 
 type Part = UIMessage["parts"][number];
 

@@ -15,7 +15,7 @@ import type {
   ScheduledTaskListResponse,
   ScheduledTaskPatch,
   ScheduledTaskRun,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { apiUrl } from "@/lib/api-url";
 import { chatKeys, scheduledTaskKeys } from "@/lib/queries/keys";
 

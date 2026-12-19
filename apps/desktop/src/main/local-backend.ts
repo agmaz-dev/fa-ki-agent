@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { setServer, setSessionToken } from "./settings";
 
-const resources = () => path.join(process.resourcesPath, "overtchat-local");
+const resources = () => path.join(process.resourcesPath, "fa-ki-agent-local");
 const port = 14718;
 const origin = `http://127.0.0.1:${port}`;
 let backend: ChildProcess | undefined;
@@ -19,7 +19,7 @@ function speechEnvironment(): Record<string, string> {
   const agents = path.join(os.homedir(), "Library", "LaunchAgents");
   if (!existsSync(agents)) return {};
   for (const name of readdirSync(agents)) {
-    if (!/^com\.overtchat\.speech\.[a-f0-9]+\.plist$/.test(name)) continue;
+    if (!/^com\.fa-ki-agent\.speech\.[a-f0-9]+\.plist$/.test(name)) continue;
     try {
       const agent = JSON.parse(execFileSync("/usr/bin/plutil", ["-convert", "json", "-o", "-", path.join(agents, name)], {
         encoding: "utf8",
@@ -36,12 +36,12 @@ function speechEnvironment(): Record<string, string> {
       const url = `http://127.0.0.1:${config.port ?? 5093}`;
       const capabilities = config.capabilities ?? [];
       return {
-        OVERTCHAT_INSTALLED_CAPABILITIES: ["search", ...capabilities.filter((id) => id === "tts" || id === "stt")].join(","),
-        OVERTCHAT_BUNDLED_STT_URL: url,
-        OVERTCHAT_BUNDLED_TTS_URL: url,
+        FA_KI_AGENT_INSTALLED_CAPABILITIES: ["search", ...capabilities.filter((id) => id === "tts" || id === "stt")].join(","),
+        FA_KI_AGENT_BUNDLED_STT_URL: url,
+        FA_KI_AGENT_BUNDLED_TTS_URL: url,
         ...(capabilities.includes("stt") ? { STT_PROVIDER: "bundled" } : {}),
         ...(capabilities.includes("tts") ? { TTS_PROVIDER: "bundled" } : { TTS_PROVIDER: "disabled" }),
-        ...(config.token ? { OVERTCHAT_BUNDLED_SPEECH_TOKEN: config.token } : {}),
+        ...(config.token ? { FA_KI_AGENT_BUNDLED_SPEECH_TOKEN: config.token } : {}),
       };
     } catch (error) {
       console.error(`Could not read speech service ${name}`, error);
@@ -73,10 +73,10 @@ export async function startLocalBackend(userData: string): Promise<void> {
       MIGRATIONS_FOLDER: path.join(bundle, "apps/web/drizzle"),
       BETTER_AUTH_URL: origin,
       BETTER_AUTH_SECRET: randomBytes(32).toString("base64url"),
-      OVERTCHAT_DESKTOP_LOCAL: "1",
-      OVERTCHAT_DESKTOP_BOOTSTRAP: bootstrap,
-      FERI_LOCAL_AI_TOKEN_FILE: path.join(os.homedir(), ".local/share/overtchat/local-ai/token"),
-      FERI_MAC_TOOLS_TOKEN_FILE: path.join(os.homedir(), ".local/share/overtchat/mac-tools/token"),
+      FA_KI_AGENT_DESKTOP_LOCAL: "1",
+      FA_KI_AGENT_DESKTOP_BOOTSTRAP: bootstrap,
+      FERI_LOCAL_AI_TOKEN_FILE: path.join(os.homedir(), ".local/share/fa-ki-agent/local-ai/token"),
+      FERI_MAC_TOOLS_TOKEN_FILE: path.join(os.homedir(), ".local/share/fa-ki-agent/mac-tools/token"),
     },
   });
   backend = child;
@@ -91,7 +91,7 @@ export async function startLocalBackend(userData: string): Promise<void> {
       if (ready?.ok) {
         const response = await fetch(`${origin}/api/auth/desktop-local-session`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "x-overtchat-desktop-bootstrap": bootstrap },
+          headers: { "Content-Type": "application/json", "x-fa-ki-agent-desktop-bootstrap": bootstrap },
           body: "{}",
           signal: AbortSignal.timeout(5000),
           redirect: "error",

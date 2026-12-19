@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isLocalOnlyServer,
   parseMobileServerUrl,
-} from "@overtchat/shared/mobile-connection";
+} from "@fa-ki-agent/shared/mobile-connection";
 
 describe("mobile connection QR addresses", () => {
   it.each([

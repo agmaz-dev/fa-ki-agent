@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { resetE2eDatabase, setupUrl } from "./helpers/database";
-import { accentBackgrounds } from "@overtchat/shared/theme-backgrounds";
+import { accentBackgrounds } from "@fa-ki-agent/shared/theme-backgrounds";
 import {
   expectRandomUuidFallback,
   removeRandomUuid,
@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   resetE2eDatabase();
   await page.goto(await setupUrl());
   await page.getByLabel("Name", { exact: true }).fill("Settings Tester");
-  await page.getByLabel("Email").fill("settings@overtchat-test.local");
+  await page.getByLabel("Email").fill("settings@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");

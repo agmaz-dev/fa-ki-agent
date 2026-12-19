@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
-import { formatUpdatedAt } from "@overtchat/shared";
+import { formatUpdatedAt } from "@fa-ki-agent/shared";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useMemo, useRef, useState } from "react";
 import {

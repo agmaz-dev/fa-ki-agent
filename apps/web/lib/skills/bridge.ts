@@ -1,5 +1,5 @@
 import type { TextStreamPart, ToolSet, UIMessage } from "ai";
-import { CALL_TOOL_TOOL_NAME } from "@overtchat/shared";
+import { CALL_TOOL_TOOL_NAME } from "@fa-ki-agent/shared";
 
 /**
  * A model runs a skill's tools through `call_tool`, but everyone else sees

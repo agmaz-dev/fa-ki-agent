@@ -46,13 +46,13 @@ export default defineConfig({
       BETTER_AUTH_URL: baseURL,
       // An address a connector on another computer could dial; the loopback
       // one above only serves a connector on this computer.
-      EXTRA_TRUSTED_ORIGINS: "https://overtchat.e2e.test",
-      OVERTCHAT_E2E_DISABLE_AUTH_RATE_LIMIT: "1",
+      EXTRA_TRUSTED_ORIGINS: "https://fa-ki-agent.e2e.test",
+      FA_KI_AGENT_E2E_DISABLE_AUTH_RATE_LIMIT: "1",
       SANDBOX_URL: e2eSandboxUrl,
       SANDBOX_TOKEN: e2eSandboxToken,
-      OVERTCHAT_E2E_GOOGLE_ORIGIN: e2eGoogleOrigin,
+      FA_KI_AGENT_E2E_GOOGLE_ORIGIN: e2eGoogleOrigin,
       // Look for due scheduled tasks often, so a spec does not wait half a minute.
-      OVERTCHAT_SCHEDULED_TASKS_TICK_MS: "500",
+      FA_KI_AGENT_SCHEDULED_TASKS_TICK_MS: "500",
     },
   },
 });

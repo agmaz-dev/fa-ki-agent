@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
-import type { Memory, PersonalizationSnapshot } from "@overtchat/shared";
+import type { Memory, PersonalizationSnapshot } from "@fa-ki-agent/shared";
 import { useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useFormatLocale } from "@/components/I18nProvider";

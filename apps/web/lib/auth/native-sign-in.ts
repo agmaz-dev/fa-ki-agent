@@ -1,7 +1,7 @@
 import "server-only";
 import { APIError, createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
-import { NATIVE_SIGN_IN_EXCHANGE_PATH } from "@overtchat/shared";
+import { NATIVE_SIGN_IN_EXCHANGE_PATH } from "@fa-ki-agent/shared";
 import { z } from "zod";
 import { redeemNativeSignInCode } from "@/lib/db/nativeSignIn";
 
@@ -34,13 +34,13 @@ export const limitNativeSignInStart = createNativeSignInStartLimiter();
 
 /**
  * The last step of an app's sign-in through the system browser, described in
- * `@overtchat/shared/sign-in`: the app trades the code its redirect carried,
+ * `@fa-ki-agent/shared/sign-in`: the app trades the code its redirect carried,
  * and the secret it kept, for a session of its own. Better Auth creates the
  * session, so bans and the bearer and Expo plugins apply as for any sign-in.
  */
 export function nativeSignIn() {
   return {
-    id: "overtchat-native-sign-in",
+    id: "fa-ki-agent-native-sign-in",
     endpoints: {
       exchangeNativeSignIn: createAuthEndpoint(
         NATIVE_SIGN_IN_EXCHANGE_PATH,

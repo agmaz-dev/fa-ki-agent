@@ -775,7 +775,7 @@ describe("failures", () => {
     await expect(
       gmail.searchGmail("ada", { query: "in:inbox", limit: 5 }),
     ).rejects.toThrow(
-      "The Gmail sign-in has ended. Reconnect Gmail in the OvertChat web app under Settings → Tools → Connectors.",
+      "The Gmail sign-in has ended. Reconnect Gmail in the FA KI Agent web app under Settings → Tools → Connectors.",
     );
     expect(repository.getIntegrationConnection("ada", "gmail")?.status).toBe(
       "needs_reconnect",

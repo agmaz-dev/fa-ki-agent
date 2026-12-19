@@ -7,7 +7,7 @@ import {
 } from "better-auth/api";
 import type { twoFactor } from "better-auth/plugins";
 import { z } from "zod";
-import type { SignInApprovalState } from "@overtchat/shared";
+import type { SignInApprovalState } from "@fa-ki-agent/shared";
 import {
   challengeKey,
   createSignInApproval,
@@ -117,7 +117,7 @@ function signInApprovalError(
 
 export function signInApproval() {
   return {
-    id: "overtchat-sign-in-approval",
+    id: "fa-ki-agent-sign-in-approval",
     hooks: {
       before: [
         {

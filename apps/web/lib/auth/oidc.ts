@@ -1,6 +1,6 @@
 import "server-only";
 import { APIError, createAuthMiddleware } from "better-auth/api";
-import { SSO_PROVIDER_ID, type SignInMethods } from "@overtchat/shared";
+import { SSO_PROVIDER_ID, type SignInMethods } from "@fa-ki-agent/shared";
 
 /** The operator's OpenID Connect identity provider, from the environment. */
 export interface OidcConfig {
@@ -112,7 +112,7 @@ export function isOidcCallback(
  */
 export function passwordLoginGate() {
   return {
-    id: "overtchat-password-login",
+    id: "fa-ki-agent-password-login",
     hooks: {
       before: [
         {

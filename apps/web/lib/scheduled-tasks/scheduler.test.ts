@@ -144,7 +144,7 @@ describe("the scheduler", () => {
   it("closes runs the last process left open, then ticks on its own clock", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
-    vi.stubEnv("OVERTCHAT_SCHEDULED_TASKS_TICK_MS", "1000");
+    vi.stubEnv("FA_KI_AGENT_SCHEDULED_TASKS_TICK_MS", "1000");
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const task = make();
     const orphan = store.claimManualRun(task.id, "a", NOW);

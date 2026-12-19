@@ -49,7 +49,7 @@ test.beforeEach(resetE2eDatabase);
 async function preparePicker(page: Page) {
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Picker Admin");
-  await page.locator("#email").fill("picker-admin@overtchat-test.local");
+  await page.locator("#email").fill("picker-admin@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/", { timeout: 15_000 });
@@ -363,7 +363,7 @@ test("admin ordering persists, applies to other users, and supplies the fallback
       headers: { Origin: new URL(page.url()).origin },
       data: {
         name: "Other user",
-        email: "other@overtchat-test.local",
+        email: "other@fa-ki-agent-test.local",
         password: "test-password-123",
         role: "user",
       },
@@ -371,7 +371,7 @@ test("admin ordering persists, applies to other users, and supplies the fallback
     expect(response.ok()).toBe(true);
     const otherPage = await other.newPage();
     await otherPage.goto("/login");
-    await otherPage.locator("#email").fill("other@overtchat-test.local");
+    await otherPage.locator("#email").fill("other@fa-ki-agent-test.local");
     await otherPage.locator("#password").fill("test-password-123");
     await otherPage
       .getByRole("button", { name: "Sign in", exact: true })
@@ -432,7 +432,7 @@ test("model and thinking controls live together in the composer", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Composer Admin");
-  await page.locator("#email").fill("composer-admin@overtchat-test.local");
+  await page.locator("#email").fill("composer-admin@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/", { timeout: 15_000 });

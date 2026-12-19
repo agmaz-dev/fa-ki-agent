@@ -45,7 +45,7 @@ import { useAdminModelConfigs } from "@/lib/queries/modelConfigs";
 import { useLocalStorage } from "@/lib/useLocalStorage";
 import { ThinkButton } from "@/components/chat/ThinkButton";
 import { writeText as clipboardWriteText } from "clipboard-polyfill";
-import type { ModelReasoningControls, ModelReasoningLevel } from "@overtchat/shared";
+import type { ModelReasoningControls, ModelReasoningLevel } from "@fa-ki-agent/shared";
 import { cn } from "@/lib/utils";
 
 type Role = "l" | "h" | "o";

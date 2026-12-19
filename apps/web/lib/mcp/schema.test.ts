@@ -34,7 +34,7 @@ describe("MCP server configuration", () => {
       McpServerConfigSchema.parse({
         transport: "http",
         url: "https://mcp.example.test/mcp",
-        headers: { "X-Workspace": "overtchat" },
+        headers: { "X-Workspace": "fa-ki-agent" },
         envHeaders: { "X-Token": "MCP_HEADER_TOKEN" },
         bearerTokenEnvVar: "MCP_TOKEN",
       }),

@@ -2,7 +2,7 @@ import {
   CALL_TOOL_TOOL_NAME,
   VIEW_SKILL_TOOL_NAME,
   type ChatSkillId,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import type { ChatSkill } from "@/lib/skills/registry";
 
 /** Opens the text of a loaded skill, wherever it sits in the conversation. */

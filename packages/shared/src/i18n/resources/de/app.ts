@@ -97,7 +97,7 @@ export const app: Translation["app"] = {
       untrustedCertificate: "{{host}} nutzt ein Zertifikat, dem dieser Computer nicht vertraut.",
       timeout: "{{host}} hat zu lange nicht geantwortet.",
       noAnswer: "Unter {{host}} hat nichts geantwortet. Prüfe die Adresse und ob der Server läuft.",
-      notOvertchat: "{{host}} hat geantwortet, ist aber kein FA-KI-Agent-Server.",
+      notFaKiAgent: "{{host}} hat geantwortet, ist aber kein FA-KI-Agent-Server.",
       redirected: "{{host}} leitet auf eine andere Adresse weiter. Gib direkt die endgültige URL des Servers ein.",
       serverOutdatedVersion: "{{host}} nutzt FA KI Agent {{version}}. Aktualisiere den Server, um die Desktop-App zu nutzen.",
       serverOutdatedUnknown: "{{host}} nutzt eine ältere FA-KI-Agent-Version. Aktualisiere den Server, um die Desktop-App zu nutzen.",
@@ -232,7 +232,7 @@ export const app: Translation["app"] = {
         emptyUrl: "Gib eine Server-URL ein.",
         invalidUrl: "Gib eine gültige HTTP- oder HTTPS-Serveradresse ein.",
         httpStatus: "Der Server hat {{status}} zurückgegeben.",
-        notOvertChat: "Das sieht nicht nach einem FA-KI-Agent-Server aus.",
+        notFaKiAgent: "Das sieht nicht nach einem FA-KI-Agent-Server aus.",
         unreachable:
           "Dieser Server ist nicht erreichbar. Prüfe Adresse und Verbindung und versuch es erneut.",
       },

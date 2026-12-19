@@ -26,7 +26,7 @@ test("sidebar behavior stays consistent across desktop and mobile", async ({
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Sidebar Admin");
-  await page.locator("#email").fill("sidebar-admin@overtchat-test.local");
+  await page.locator("#email").fill("sidebar-admin@fa-ki-agent-test.local");
   await page.locator("#password").fill("test-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/");

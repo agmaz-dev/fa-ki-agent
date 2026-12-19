@@ -1,4 +1,4 @@
-import { codeFileLinkName } from "@overtchat/shared";
+import { codeFileLinkName } from "@fa-ki-agent/shared";
 import type { Node } from "unist";
 import type { Image, Link, Parent, PhrasingContent, Root } from "mdast";
 import { visit } from "unist-util-visit";

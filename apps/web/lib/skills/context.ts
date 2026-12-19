@@ -6,7 +6,7 @@ import {
   VIEW_SKILL_TOOL_NAME,
   viewedSkillId,
   type ChatSkillId,
-} from "@overtchat/shared";
+} from "@fa-ki-agent/shared";
 import { skillDocument, skillMarker } from "@/lib/skills/prompt";
 import type { ChatSkill } from "@/lib/skills/registry";
 

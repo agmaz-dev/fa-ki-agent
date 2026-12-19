@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq } from "drizzle-orm";
-import type { ChatKind } from "@overtchat/shared";
+import type { ChatKind } from "@fa-ki-agent/shared";
 import { db } from "@/lib/db/client";
 import { chats, memories, messages, userPersonalization } from "@/lib/db/schema";
 
@@ -24,7 +24,7 @@ export type ExportedChat = {
 };
 
 export type ExportPayload = {
-  format: "overtchat";
+  format: "fa-ki-agent";
   version: number;
   exportedAt: string;
   chats: ExportedChat[];
@@ -79,7 +79,7 @@ export async function exportChat(
   const chat = await loadOne(chatId, userId);
   if (!chat) return null;
   return {
-    format: "overtchat",
+    format: "fa-ki-agent",
     version: EXPORT_VERSION,
     exportedAt: new Date().toISOString(),
     chats: [chat],
@@ -122,7 +122,7 @@ export async function exportAllChats(userId: string): Promise<ExportPayload> {
   }
 
   return {
-    format: "overtchat",
+    format: "fa-ki-agent",
     version: EXPORT_VERSION,
     exportedAt: new Date().toISOString(),
     chats: out,

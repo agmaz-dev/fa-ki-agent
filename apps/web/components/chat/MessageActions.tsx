@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import { formatUpdatedAt } from "@overtchat/shared";
+import { formatUpdatedAt } from "@fa-ki-agent/shared";
 import { useFormatLocale } from "@/components/I18nProvider";
 import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";

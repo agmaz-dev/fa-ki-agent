@@ -1,5 +1,5 @@
 import "server-only";
-import type { ChatReasoningLevel } from "@overtchat/shared";
+import type { ChatReasoningLevel } from "@fa-ki-agent/shared";
 import { createOpenAICompatibleAdapter } from "@/lib/providers/server/adapters/openai-compatible";
 import { applyLocalReasoningLevel } from "@/lib/providers/server/adapters/local-reasoning";
 import type { ReasoningRequestFields } from "@/lib/model-config/reasoning-override";
