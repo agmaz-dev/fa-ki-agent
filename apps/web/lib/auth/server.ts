@@ -6,7 +6,6 @@ import { APIError } from "better-auth/api";
 import { SSO_PROVIDER_ID } from "@overtchat/shared";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
-import { claimManagedHostConnector } from "@/lib/db/hostConnectors";
 import { passwordRecovery } from "./password-recovery";
 import { initialSetup } from "./initial-setup";
 import { twoFactorRecovery } from "./two-factor";
@@ -115,11 +114,6 @@ export const auth = betterAuth({
           // create the account.
           if (oidc?.autoCreateUsers && isOidcCallback(ctx)) return { data };
           throw new APIError("BAD_REQUEST", { message: "Signup is closed." });
-        },
-        after: async (createdUser) => {
-          if (createdUser.role === "admin") {
-            claimManagedHostConnector(createdUser.id);
-          }
         },
       },
     },

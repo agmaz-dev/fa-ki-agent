@@ -60,7 +60,7 @@ import {
   type WebSearchResult,
 } from "@overtchat/shared";
 import { parseMcpToolName } from "@overtchat/shared";
-import { agentThoughtPreview } from "@overtchat/shared/agent-presentation";
+import { agentThoughtPreview } from "@overtchat/shared/thought-preview";
 import type { DynamicToolUIPart } from "ai";
 import { CodeRunFiles } from "./CodeExecutionFiles";
 import { CalendarLogo } from "@/components/CalendarLogo";

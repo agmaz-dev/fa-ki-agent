@@ -5,13 +5,12 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { MessagesSquare, SquareTerminal } from "lucide-react";
 import { useSidebar } from "@/components/sidebar-context";
-import type { AgentAttentionCounts } from "@/lib/agents/attention";
 import {
   isNeutralSidebarPath,
   SIDEBAR_MODE_HOME,
   sidebarModeForPath,
   type SidebarMode,
-} from "@/lib/agents/sidebarMode";
+} from "@/lib/feri/sidebarMode";
 import { cn } from "@/lib/utils";
 
 type SidebarModeMemory = {
@@ -93,13 +92,7 @@ const MODES: {
 ];
 
 /** Switches between chats and agents, returning to where each was left. */
-export function SidebarModeToggle({
-  mode,
-  agentCounts,
-}: {
-  mode: SidebarMode;
-  agentCounts: AgentAttentionCounts;
-}) {
+export function SidebarModeToggle({ mode }: { mode: SidebarMode }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { closeMobile } = useSidebar();
@@ -112,19 +105,12 @@ export function SidebarModeToggle({
       {MODES.map(({ mode: option, labelKey, icon: Icon }) => {
         const label = t(labelKey);
         const selected = mode === option;
-        const badge =
-          option === "agents" && !selected ? agentCounts : null;
-        const ariaLabel = badge?.needsYou
-          ? t("sidebar.mode.needsYou", { label, count: badge.needsYou })
-          : badge?.unread
-            ? t("sidebar.mode.unreadToReview", { label, count: badge.unread })
-            : label;
         return (
           <button
             key={option}
             type="button"
             aria-pressed={selected}
-            aria-label={ariaLabel}
+            aria-label={label}
             onClick={() => {
               if (selected) return;
               closeMobile();
@@ -140,16 +126,6 @@ export function SidebarModeToggle({
           >
             <Icon aria-hidden="true" className="size-3.5" />
             <span>{label}</span>
-            {badge && badge.needsYou > 0 ? (
-              <span
-                aria-hidden="true"
-                className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold tabular-nums text-white"
-              >
-                {badge.needsYou > 9 ? "9+" : badge.needsYou}
-              </span>
-            ) : badge && badge.unread > 0 ? (
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-green-600 dark:bg-green-500" />
-            ) : null}
           </button>
         );
       })}

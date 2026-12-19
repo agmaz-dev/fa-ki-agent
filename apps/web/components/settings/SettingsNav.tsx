@@ -44,7 +44,6 @@ type SettingsPath =
   | "/settings/finetuning"
   | "/settings/remote"
   | "/settings/services"
-  | "/settings/connections"
   | "/settings/users";
 
 type NavItemId =
@@ -98,12 +97,6 @@ const ADMIN_ITEMS: Item[] = [
     icon: ServerCog,
   },
   { id: "remote", href: "/settings/remote", icon: Cloud },
-  {
-    id: "agents",
-    href: "/settings/connections",
-    icon: Bot,
-    beta: true,
-  },
   { id: "users", href: "/settings/users", icon: Users },
 ];
 

@@ -18,13 +18,6 @@ export async function register() {
   ensureServerCapabilityConfigs();
 
   try {
-    const { terminalRelay } = await import("@/lib/agents/terminal/server");
-    await terminalRelay.start(Number(process.env.OVERTCHAT_TERMINAL_RELAY_PORT ?? 14717));
-  } catch (error) {
-    console.error("[terminal-relay] Workspace terminals unavailable:", error);
-  }
-
-  try {
     const { startScheduledTasks } = await import(
       "@/lib/scheduled-tasks/scheduler"
     );

@@ -3,8 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   changeUserRole: vi.fn(),
-  daemonRequest: vi.fn(),
-  listConnectors: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -13,12 +11,6 @@ vi.mock("@/lib/auth/server", () => ({
 }));
 vi.mock("@/lib/db/users", () => ({
   changeUserRole: mocks.changeUserRole,
-}));
-vi.mock("@/lib/agents/connector/broker", () => ({
-  hostConnectorBroker: { request: mocks.daemonRequest },
-}));
-vi.mock("@/lib/db/hostConnectors", () => ({
-  listHostConnectors: mocks.listConnectors,
 }));
 
 import { PATCH } from "./route";
@@ -48,7 +40,6 @@ describe("user role route", () => {
         role: "user",
       },
     });
-    mocks.listConnectors.mockReturnValue([{ id: "connector" }]);
   });
 
   it("requires an administrator", async () => {
@@ -60,7 +51,7 @@ describe("user role route", () => {
     expect(mocks.changeUserRole).not.toHaveBeenCalled();
   });
 
-  it("stops agent runtimes after demotion", async () => {
+  it("demotes a user", async () => {
     const response = await PATCH(request("user"), context);
 
     expect(response.status).toBe(200);
@@ -69,9 +60,6 @@ describe("user role route", () => {
       "target",
       "user",
     );
-    expect(mocks.daemonRequest).toHaveBeenCalledWith("connector", {
-      type: "stop_all",
-    });
   });
 
   it("surfaces role-change safeguards", async () => {
@@ -83,6 +71,5 @@ describe("user role route", () => {
     await expect(response.json()).resolves.toEqual({
       error: "At least one administrator is required.",
     });
-    expect(mocks.daemonRequest).not.toHaveBeenCalled();
   });
 });

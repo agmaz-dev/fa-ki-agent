@@ -7,14 +7,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { ChartColumn } from "lucide-react";
 import { TeamView } from "@/components/feri/TeamView";
-import {
-  isAgentProviderId,
-  type AgentConnectionListItem,
-} from "@overtchat/agent-bridge";
 import { SidebarToggle } from "@/components/SidebarToggle";
-import { agentSessionDisplayTitle } from "@/lib/agents/sidebar";
-import { agentHostLabel } from "@/lib/agents/workspaces";
-import { agentConnectionListQuery } from "@/lib/queries/agentConnections";
 import {
   ActivityPending,
   AppPending,
@@ -30,18 +23,6 @@ const ActivityProfile = lazyRouteComponent(
   () => import("@/components/activity/ActivityProfile"),
   "ActivityProfile",
 );
-const AgentSessionView = lazyRouteComponent(
-  () => import("@/components/agents/AgentSessionView"),
-  "AgentSessionView",
-);
-const NewAgentSessionView = lazyRouteComponent(
-  () => import("@/components/agents/NewAgentSessionView"),
-  "NewAgentSessionView",
-);
-const AgentHistoryView = lazyRouteComponent(
-  () => import("@/components/agents/AgentHistoryView"),
-  "AgentHistoryView",
-);
 const LibraryBrowser = lazyRouteComponent(
   () => import("@/components/library/LibraryBrowser"),
   "LibraryBrowser",
@@ -50,17 +31,13 @@ const ScheduledTasksPage = lazyRouteComponent(
   () => import("@/components/scheduled/ScheduledTasksPage"),
   "ScheduledTasksPage",
 );
-/** Opens a new session with the most recently used agent and workspace. */
+/** The agent team (FA KI Agent). */
 export const agentsHomeRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/agents",
   beforeLoad: ({ context }) => {
     if (!context.isAdmin) throw redirect({ to: "/" });
   },
-  // FA KI Agent: the Agents home is the team view.
-  loader: ({ context }) => context.queryClient.ensureQueryData(agentConnectionListQuery),
-  gcTime: 0,
-  pendingComponent: AppPending,
   component: function AgentsHomePage() {
     const { t } = useTranslation();
     return (
@@ -73,148 +50,6 @@ export const agentsHomeRoute = createRoute({
       </div>
     );
   },
-});
-
-/** Every agent session, searchable by title, message, machine, workspace and agent. */
-export const agentHistoryRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/agents/history",
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): {
-    q?: string;
-    host?: string;
-    workspace?: string;
-    provider?: string;
-    sort?: string;
-  } => ({
-    q: optionalString(search.q),
-    host: optionalString(search.host),
-    workspace: optionalString(search.workspace),
-    provider: optionalString(search.provider),
-    sort: optionalString(search.sort),
-  }),
-  beforeLoad: ({ context }) => {
-    if (!context.isAdmin) throw redirect({ to: "/" });
-  },
-  pendingComponent: AppPending,
-  component: function AgentHistoryPage() {
-    const search = agentHistoryRoute.useSearch();
-    return <AgentHistoryView search={search} />;
-  },
-});
-
-export const newAgentSessionRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/agents/new",
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): {
-    workspaceId?: string;
-    provider?: string;
-    fork?: string;
-    chooseWorkspace?: string;
-  } => ({
-    workspaceId: optionalString(search.workspaceId),
-    provider: optionalString(search.provider),
-    fork: optionalString(search.fork),
-    chooseWorkspace: optionalString(search.chooseWorkspace),
-  }),
-  beforeLoad: ({ context }) => {
-    if (!context.isAdmin) throw redirect({ to: "/" });
-  },
-  loaderDeps: ({ search: { workspaceId, provider } }) => ({ workspaceId, provider }),
-  loader: async ({ context, deps: { workspaceId, provider } }) => {
-    // An unknown setup falls back to the Agents home's choice.
-    if (!workspaceId || !provider || !isAgentProviderId(provider)) {
-      throw redirect({ to: "/agents", replace: true });
-    }
-    // The folder may be another agent's record: an agent the machine has
-    // starts from any record of the folder, and the server files the session
-    // under the agent's own.
-    const connection = await findInListQuery(
-      context.queryClient,
-      agentConnectionListQuery,
-      (item) => item.workspaces.some((workspace) => workspace.id === workspaceId),
-    );
-    const workspace = connection?.workspaces.find((item) => item.id === workspaceId);
-    if (!workspace) throw redirect({ to: "/agents", replace: true });
-    return { provider, workspace };
-  },
-  gcTime: 0,
-  pendingComponent: ChatPending,
-  component: withPages(
-    function NewAgentSessionPage() {
-      const { provider, workspace } = newAgentSessionRoute.useLoaderData();
-      const { fork, chooseWorkspace } = newAgentSessionRoute.useSearch();
-      return (
-        <NewAgentSessionView
-          key={`${workspace.id}:${provider}:${fork ?? ""}`}
-          provider={provider}
-          workspaceId={workspace.id}
-          workspaceName={workspace.name}
-          workspacePath={workspace.path}
-          forkId={fork ?? null}
-          chooseWorkspace={chooseWorkspace === "1"}
-        />
-      );
-    },
-    NewAgentSessionView,
-  ),
-});
-
-export const agentSessionRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/agents/$id",
-  beforeLoad: ({ context }) => {
-    if (!context.isAdmin) throw redirect({ to: "/" });
-  },
-  loader: async ({ context, params }) => {
-    const hasSession = (connection: AgentConnectionListItem) =>
-      connection.workspaces.some((workspace) =>
-        workspace.sessions.some((session) => session.id === params.id),
-      );
-    const connection = await findInListQuery(
-      context.queryClient,
-      agentConnectionListQuery,
-      hasSession,
-    );
-    const workspace = connection?.workspaces.find((item) =>
-      item.sessions.some((session) => session.id === params.id),
-    );
-    const session = workspace?.sessions.find((item) => item.id === params.id);
-    if (!connection || !workspace || !session) {
-      throw redirect({ to: "/agents", replace: true });
-    }
-    return {
-      provider: connection.provider,
-      host: connection.host,
-      workspace,
-      initialSessionName: agentSessionDisplayTitle(session) ?? "",
-    };
-  },
-  gcTime: 0,
-  pendingComponent: ChatPending,
-  component: withPages(
-    function AgentSessionPage() {
-      const { t } = useTranslation();
-      const { id } = agentSessionRoute.useParams();
-      const { provider, host, workspace, initialSessionName } =
-        agentSessionRoute.useLoaderData();
-      return (
-        <AgentSessionView
-          sessionId={id}
-          provider={provider}
-          hostLabel={agentHostLabel(host, t)}
-          workspaceId={workspace.id}
-          workspaceName={workspace.name}
-          workspacePath={workspace.path}
-          initialSessionName={initialSessionName}
-        />
-      );
-    },
-    AgentSessionView,
-  ),
 });
 
 export const libraryRoute = createRoute({

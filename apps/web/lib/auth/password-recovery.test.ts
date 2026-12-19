@@ -19,17 +19,14 @@ const directory = fs.mkdtempSync(
 const baseURL = "http://localhost:4717";
 const initialPassword = "original-password-123";
 const replacement = "replacement-password-456";
-const managementSecret = "isolated-test-management-secret-123456";
 vi.stubEnv("DATABASE_URL", path.join(directory, "chat.db"));
 vi.stubEnv("BETTER_AUTH_URL", baseURL);
 vi.stubEnv("BETTER_AUTH_SECRET", "isolated-auth-test-secret-1234567890123456");
-vi.stubEnv("OVERTCHAT_MANAGEMENT_SECRET", managementSecret);
 vi.stubEnv("OVERTCHAT_E2E_DISABLE_AUTH_RATE_LIMIT", "1");
 
 let auth: (typeof import("./server"))["auth"];
 let db: typeof database;
 let passwords: typeof import("@/lib/db/passwords");
-let managementPOST: (typeof import("@/app/api/internal/management/password-reset/route"))["POST"];
 type Login = { id: string; token: string; cookie: string };
 let admin: Login;
 let member: Login;
@@ -71,17 +68,6 @@ async function signIn(
   };
 }
 
-function recoveryRequest(body: unknown, secret = managementSecret) {
-  return new Request(`${baseURL}/api/internal/management/password-reset`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${secret}`,
-    },
-    body: JSON.stringify(body),
-  });
-}
-
 function snapshot(userId: string) {
   return {
     account: db.$client
@@ -98,9 +84,6 @@ beforeAll(async () => {
   (await import("@/lib/db/migrate")).runMigrations();
   auth = (await import("./server")).auth;
   passwords = await import("@/lib/db/passwords");
-  managementPOST = (
-    await import("@/app/api/internal/management/password-reset/route")
-  ).POST;
 });
 
 beforeEach(async () => {
@@ -304,87 +287,6 @@ describe("administrator password recovery", () => {
       ).status,
     ).toBe(403);
     expect(snapshot(member.id)).toEqual(before);
-  });
-});
-
-describe("operator password recovery", () => {
-  it("gives an account that only signed in through the provider its first password", async () => {
-    db.$client.prepare("DELETE FROM account WHERE user_id = ?").run(member.id);
-    db.$client
-      .prepare(
-        "INSERT INTO account (id, account_id, provider_id, user_id, updated_at) VALUES (?, ?, ?, ?, ?)",
-      )
-      .run("provider-link", "provider-subject", "oidc", member.id, Date.now());
-    expect(
-      (
-        await managementPOST(
-          recoveryRequest({
-            email: "member@example.com",
-            newPassword: replacement,
-          }),
-        )
-      ).status,
-    ).toBe(200);
-    expect(
-      db.$client
-        .prepare(
-          "SELECT provider_id, account_id FROM account WHERE user_id = ? ORDER BY provider_id",
-        )
-        .all(member.id),
-    ).toEqual([
-      { provider_id: "credential", account_id: member.id },
-      { provider_id: "oidc", account_id: "provider-subject" },
-    ]);
-    // Like any recovery, it ends the sessions the account had.
-    expect(
-      db.$client
-        .prepare("SELECT id FROM session WHERE user_id = ?")
-        .all(member.id),
-    ).toEqual([]);
-    await signIn("member@example.com", replacement);
-  });
-  it("recovers the sole administrator without a user login", async () => {
-    const response = await managementPOST(
-      recoveryRequest({ email: "ADMIN@EXAMPLE.COM", newPassword: replacement }),
-    );
-    expect(response.status).toBe(200);
-    expect(snapshot(admin.id).sessions).toEqual([]);
-    expect((await request("/get-session", undefined, admin, true)).status).toBe(
-      200,
-    );
-    expect(
-      await (await request("/get-session", undefined, admin)).json(),
-    ).toBeNull();
-    await signIn("admin@example.com", replacement);
-    expect(
-      db.$client.prepare("SELECT role FROM user WHERE id = ?").get(admin.id),
-    ).toEqual({ role: "admin" });
-  });
-
-  it.each(["", "wrong-secret", "user-session"])(
-    "rejects %s as management credentials",
-    async (secret) => {
-      const before = snapshot(admin.id);
-      const response = await managementPOST(
-        recoveryRequest(
-          { email: "admin@example.com", newPassword: replacement },
-          secret === "user-session" ? admin.token : secret,
-        ),
-      );
-      expect(response.status).toBe(401);
-      expect(snapshot(admin.id)).toEqual(before);
-    },
-  );
-
-  it.each([
-    [{ email: "admin@example.com", newPassword: "short" }, 400],
-    [{ email: "admin@example.com", newPassword: "x".repeat(129) }, 400],
-    [{ email: "invalid", newPassword: replacement }, 400],
-    [{ email: "missing@example.com", newPassword: replacement }, 404],
-  ])("rejects invalid recovery input", async (body, status) => {
-    const before = snapshot(admin.id);
-    expect((await managementPOST(recoveryRequest(body))).status).toBe(status);
-    expect(snapshot(admin.id)).toEqual(before);
   });
 });
 

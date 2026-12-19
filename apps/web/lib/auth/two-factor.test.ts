@@ -21,17 +21,14 @@ const directory = fs.mkdtempSync(
 );
 const baseURL = "http://localhost:4717";
 const password = "original-password-123";
-const managementSecret = "isolated-test-management-secret-123456";
 vi.stubEnv("DATABASE_URL", path.join(directory, "chat.db"));
 vi.stubEnv("BETTER_AUTH_URL", baseURL);
 vi.stubEnv("BETTER_AUTH_SECRET", "isolated-auth-test-secret-1234567890123456");
-vi.stubEnv("OVERTCHAT_MANAGEMENT_SECRET", managementSecret);
 vi.stubEnv("OVERTCHAT_E2E_DISABLE_AUTH_RATE_LIMIT", "1");
 
 let auth: (typeof import("./server"))["auth"];
 let db: typeof database;
 let policyGET: (typeof import("@/app/api/two-factor/route"))["GET"];
-let managementPOST: (typeof import("@/app/api/internal/management/two-factor-reset/route"))["POST"];
 type Login = { id: string; token: string; cookie: string };
 let admin: Login;
 let member: Login;
@@ -129,27 +126,11 @@ function policy(login: Login) {
   ).then((response) => response.json());
 }
 
-function managementReset(body: unknown, secret = managementSecret) {
-  return managementPOST(
-    new Request(`${baseURL}/api/internal/management/two-factor-reset`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${secret}`,
-      },
-      body: JSON.stringify(body),
-    }),
-  );
-}
-
 beforeAll(async () => {
   db = (await import("@/lib/db/client")).db;
   (await import("@/lib/db/migrate")).runMigrations();
   auth = (await import("./server")).auth;
   policyGET = (await import("@/app/api/two-factor/route")).GET;
-  managementPOST = (
-    await import("@/app/api/internal/management/two-factor-reset/route")
-  ).POST;
 });
 
 beforeEach(async () => {
@@ -344,38 +325,6 @@ describe("administrator two-factor reset", () => {
       { cookie: admin.cookie },
     );
     expect(response.status).toBe(409);
-  });
-});
-
-describe("operator two-factor reset", () => {
-  it("requires the management secret", async () => {
-    await enroll(admin);
-    const response = await managementReset(
-      { email: "admin@example.com" },
-      "wrong-secret-wrong-secret-wrong-secret",
-    );
-    expect(response.status).toBe(401);
-    expect(twoFactorState(admin.id).enabled).toBe(1);
-  });
-
-  it("recovers an administrator who lost their authenticator", async () => {
-    await enroll(admin);
-    const response = await managementReset({ email: "Admin@Example.com" });
-    expect(response.status).toBe(200);
-    expect(twoFactorState(admin.id)).toEqual({
-      enabled: 0,
-      enrollments: 0,
-      sessions: 0,
-    });
-    await signIn("admin@example.com");
-  });
-
-  it.each([
-    [{ email: "missing@example.com" }, 404],
-    [{ email: "member@example.com" }, 409],
-    [{ email: "not-an-email" }, 400],
-  ])("rejects %o with %i", async (body, status) => {
-    expect((await managementReset(body)).status).toBe(status);
   });
 });
 

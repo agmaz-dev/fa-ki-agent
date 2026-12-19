@@ -27,7 +27,6 @@ let repository: typeof import("@/lib/db/pushNotifications");
 let sender: typeof import("./sender");
 let chat: typeof import("./chat");
 let route: typeof import("@/app/api/push-devices/route");
-let presence: typeof import("./presence");
 const id = "00000000-0000-4000-8000-000000000001";
 const input = {
   id,
@@ -52,25 +51,6 @@ function send() {
     { type: "text", text: "The answer" },
   ]);
 }
-const finished = {
-  sessionId: "agent",
-  reason: "completed" as const,
-  eventId: "agent:2",
-  turn: { outcome: "completed" as const, startedAt: 1, endedAt: 2, preview: "Done." },
-};
-const asked = {
-  sessionId: "agent",
-  reason: "approval" as const,
-  eventId: "request",
-  attention: {
-    kind: "approval" as const,
-    id: "request",
-    requestedAt: 1,
-    title: "Allow Bash",
-    detail: "npm ci",
-  },
-};
-
 beforeAll(async () => {
   ({ db } = await import("@/lib/db/client"));
   schema = await import("@/lib/db/schema");
@@ -79,7 +59,6 @@ beforeAll(async () => {
   sender = await import("./sender");
   chat = await import("./chat");
   route = await import("@/app/api/push-devices/route");
-  presence = await import("./presence");
 });
 beforeEach(() => {
   vi.useFakeTimers();
@@ -116,48 +95,6 @@ beforeEach(() => {
       .run();
   }
   db.insert(schema.chats).values({ id: "chat", userId: "alice" }).run();
-  db.insert(schema.hostConnectors)
-    .values({
-      id: "connector",
-      userId: "alice",
-      name: "Host",
-      tokenHash: "hash",
-    })
-    .run();
-  db.insert(schema.agentHosts)
-    .values({
-      id: "host",
-      connectorId: "connector",
-      userId: "alice",
-      name: "Host",
-      transport: "local",
-    })
-    .run();
-  db.insert(schema.agentConnections)
-    .values({
-      id: "connection",
-      hostId: "host",
-      provider: "codex",
-      executable: "codex",
-    })
-    .run();
-  db.insert(schema.agentWorkspaces)
-    .values({
-      id: "workspace",
-      connectionId: "connection",
-      path: "/tmp",
-      name: "Project",
-    })
-    .run();
-  db.insert(schema.agentSessions)
-    .values({
-      id: "agent",
-      workspaceId: "workspace",
-      providerSessionId: "p",
-      providerSessionPath: "/p",
-      name: "Fix tests",
-    })
-    .run();
   auth.getSession.mockResolvedValue({
     user: { id: "alice" },
     session: { id: "login-alice" },
@@ -287,8 +224,6 @@ describe("push registration and delivery through the production migration", () =
       .where(eq(schema.chats.id, "chat"))
       .run();
     await send();
-    await sender.notifyAgentAttention(finished);
-    await sender.notifyAgentAttention(asked);
     expect(
       fetchMock.mock.calls.map((call) => {
         const { title, body } = JSON.parse(call[1].body)[0];
@@ -296,8 +231,6 @@ describe("push registration and delivery through the production migration", () =
       }),
     ).toEqual([
       "Your response is ready / Tap to view your response.",
-      "An agent finished / Tap to view the session.",
-      "An agent needs approval / Tap to review the request.",
     ]);
   });
   it.each(["logout", "expired", "disabled", "deleted", "banned"])(
@@ -421,80 +354,6 @@ describe("push registration and delivery through the production migration", () =
       warning.mockRestore();
     }
   });
-  it("names the session and what it needs", async () => {
-    register();
-    await sender.notifyAgentAttention(asked);
-    await sender.notifyAgentAttention(finished);
-    await sender.notifyAgentAttention({
-      sessionId: "agent",
-      reason: "failed",
-      eventId: "agent:3",
-      turn: { outcome: "failed", startedAt: 2, endedAt: 3 },
-    });
-    const sent = fetchMock.mock.calls.map((call) => JSON.parse(call[1].body)[0]);
-    expect(sent[0]).toMatchObject({
-      title: "Needs approval: Fix tests",
-      body: "Allow Bash · npm ci",
-      channelId: "agent-idle",
-      data: { kind: "agent", targetId: "agent", reason: "approval" },
-    });
-    expect(sent[1]).toMatchObject({
-      title: "Finished: Fix tests",
-      body: "Done.",
-      channelId: "agent-idle",
-      data: { reason: "completed" },
-    });
-    // Without an error to show, the body says where the session runs.
-    expect(sent[2]).toMatchObject({ title: "Failed: Fix tests", body: "Project · Host" });
-  });
-  it("tells a present client instead of the phone, and nobody who is looking", async () => {
-    register();
-    const sink = vi.fn();
-    const registry = presence.agentClientRegistry;
-    registry.record("alice", { clientId: "tab-00000001", visible: true, viewing: null, notify: true });
-    const detach = registry.subscribe("alice", "tab-00000001", sink);
-    await sender.notifyAgentAttention(finished);
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(sink).toHaveBeenCalledExactlyOnceWith({
-      sessionId: "agent",
-      reason: "completed",
-      eventId: "agent:2",
-      title: "Finished: Fix tests",
-      body: "Done.",
-      provider: "codex",
-    });
-    registry.record("alice", { clientId: "tab-00000001", visible: true, viewing: "agent", notify: true });
-    await sender.notifyAgentAttention(asked);
-    expect(sink).toHaveBeenCalledTimes(1);
-    expect(fetchMock).not.toHaveBeenCalled();
-    // A client that does not want alerts leaves them to the phone.
-    registry.record("alice", { clientId: "tab-00000001", visible: true, viewing: null, notify: false });
-    await sender.notifyAgentAttention(asked);
-    expect(sink).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    // A client nobody has used for a while leaves it to the phone.
-    registry.record("alice", {
-      clientId: "tab-00000001",
-      visible: false,
-      viewing: null,
-      notify: true,
-      idleMs: presence.AGENT_PRESENCE_WINDOW_MS + 1,
-    });
-    await sender.notifyAgentAttention(asked);
-    expect(sink).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    detach();
-  });
-  it("does not submit agent notifications after admin access is revoked", async () => {
-    register();
-    db.update(schema.user)
-      .set({ role: "user" })
-      .where(eq(schema.user.id, "alice"))
-      .run();
-    await sender.notifyAgentAttention(finished);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
   it("stores sign-in approval as off for apps that don't send it", async () => {
     const older: Partial<typeof input> = { ...input };
     delete older.signIns;

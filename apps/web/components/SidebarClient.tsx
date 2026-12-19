@@ -2,53 +2,26 @@
 
 import { desktopBridge } from "@/lib/desktop";
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Menu } from "@base-ui/react/menu";
 import {
   Activity,
   CalendarClock,
-  Check,
-  CheckCheck,
-  ChevronRight,
-  ListFilter,
-  GripVertical,
   FolderPlus,
-  History,
   Library,
-  MoreHorizontal,
   PanelLeft,
   Pencil,
-  RefreshCw,
   Search,
-  SquarePen,
 } from "lucide-react";
-import type {
-  AgentConnectionListItem,
-  AgentProviderId,
-} from "@overtchat/agent-bridge";
-import { agentProviderMetadata } from "@overtchat/agent-bridge";
 import { SidebarChatList, SidebarItem } from "@/components/SidebarChatList";
 import {
   SidebarProjects,
   CreateProjectDialog,
 } from "@/components/SidebarProjects";
-import { SidebarAgentWorkspaces } from "@/components/SidebarAgentWorkspaces";
-import { SidebarAgentStatusList } from "@/components/SidebarAgentStatusList";
-import {
-  useAgentSidebarGrouping,
-  type AgentSidebarGrouping,
-} from "@/components/agents/useAgentSidebarGrouping";
 import {
   SidebarModeToggle,
   useSidebarMode,
 } from "@/components/SidebarModeToggle";
-import {
-  agentAttentionCounts,
-  agentAttentionSections,
-} from "@/lib/agents/attention";
-import { groupAgentWorkspaces } from "@/lib/agents/workspaces";
-import { useSetAgentSessionRead } from "@/lib/queries/agentSessionRead";
 import { useSidebar } from "@/components/sidebar-context";
 import {
   useScheduledTaskRunActivity,
@@ -58,16 +31,9 @@ import { unreadRunChatIds } from "@overtchat/shared";
 import { useActiveChatIds, useChats } from "@/lib/queries/chats";
 import { usePublicCapabilities } from "@/lib/queries/capabilities";
 import { useProjects } from "@/lib/queries/projects";
-import {
-  useAgentConnections,
-  useRefreshAllAgentWorkspaces,
-} from "@/lib/queries/agentConnections";
 import { LinkPendingIndicator } from "@/components/ui/link-pending-indicator";
-import { toast } from "@/components/ui/toast";
 import { TeamChatList } from "@/components/feri/TeamChatList";
-import { motionClasses } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 
 export function SidebarClient({ isAdmin }: { isAdmin: boolean }) {
   const { t } = useTranslation();
@@ -322,411 +288,16 @@ export function SidebarClient({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
-/** Admins switch between chats and agents; agent state shows in both. */
+/** Admins switch between chats and the agent team. */
 function AdminSidebarBody({ chat }: { chat: React.ReactNode }) {
   const mode = useSidebarMode();
-  const { data: connections = [], isPending } = useAgentConnections();
-  const agentCounts = useMemo(
-    () => agentAttentionCounts(connections),
-    [connections],
-  );
   return (
     <>
-      <SidebarModeToggle mode={mode} agentCounts={agentCounts} />
+      <SidebarModeToggle mode={mode} />
       <div className="flex-1 overflow-y-auto px-2 pb-2">
-        {mode === "agents" ? (
-          <>
-            <TeamChatList />
-            <AgentsSidebar connections={connections} isPending={isPending} />
-          </>
-        ) : (
-          chat
-        )}
+        {mode === "agents" ? <TeamChatList /> : chat}
       </div>
     </>
-  );
-}
-
-function AgentsSidebar({
-  connections,
-  isPending,
-}: {
-  connections: AgentConnectionListItem[];
-  isPending: boolean;
-}) {
-  const { t } = useTranslation();
-  const { closeMobile, openPalette } = useSidebar();
-  const pathname = useLocation({ select: (location) => location.pathname });
-  return (
-    <>
-      <nav aria-label={t("sidebar.nav.agentsNavLabel")} className="flex flex-col gap-0.5 py-1">
-        <Link
-          to="/agents"
-          onClick={closeMobile}
-          className="group flex items-center gap-2 rounded-md px-2 py-1.5 text-sm motion-colors hover:bg-sidebar-accent"
-        >
-          <SquarePen className="size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate">{t("sidebar.nav.newAgent")}</span>
-          <LinkPendingIndicator to="/agents" />
-        </Link>
-        <button
-          type="button"
-          onClick={() => {
-            closeMobile();
-            openPalette();
-          }}
-          className="group flex items-center gap-2 rounded-md px-2 py-1.5 text-sm motion-colors hover:bg-sidebar-accent"
-        >
-          <Search className="size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate text-left">{t("sidebar.nav.searchAgents")}</span>
-          <Shortcut keys={["Ctrl", "K"]} />
-        </button>
-        <Link
-          to="/agents/history"
-          onClick={closeMobile}
-          aria-current={pathname === "/agents/history" ? "page" : undefined}
-          className={cn(
-            "group flex items-center gap-2 rounded-md px-2 py-1.5 text-sm motion-colors hover:bg-sidebar-accent",
-            pathname === "/agents/history" && "bg-sidebar-accent",
-          )}
-        >
-          <History className="size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate">{t("sidebar.nav.history")}</span>
-          <LinkPendingIndicator to="/agents/history" />
-        </Link>
-      </nav>
-      <AgentSessionList connections={connections} isPending={isPending} />
-    </>
-  );
-}
-
-/** The agent sessions, grouped by status or by workspace. */
-function AgentSessionList({
-  connections,
-  isPending,
-}: {
-  connections: AgentConnectionListItem[];
-  isPending: boolean;
-}) {
-  const [grouping, setGrouping] = useAgentSidebarGrouping();
-  const refresh = useRefreshAllAgentWorkspaces();
-  const [organizing, setOrganizing] = useState(false);
-  const doneRef = useRef<HTMLButtonElement>(null);
-  const optionsRef = useRef<HTMLButtonElement>(null);
-  const previousOrganizing = useRef(organizing);
-  useEffect(() => {
-    if (previousOrganizing.current === organizing) return;
-    previousOrganizing.current = organizing;
-    (organizing ? doneRef : optionsRef).current?.focus();
-  }, [organizing]);
-  const { t } = useTranslation();
-  const { closeMobile, drawerRef } = useSidebar();
-  const [providerFilter, setProviderFilter] = useState<AgentProviderId | null>(
-    null,
-  );
-  const hasWorkspaces = connections.some(
-    (connection) => connection.workspaces.length > 0,
-  );
-  const providers = useMemo(
-    () =>
-      [
-        ...new Set(
-          connections
-            .filter((connection) => connection.workspaces.length > 0)
-            .map((connection) => connection.provider),
-        ),
-      ].sort(),
-    [connections],
-  );
-  const activeProviderFilter =
-    providerFilter && providers.includes(providerFilter)
-      ? providerFilter
-      : null;
-  const setRead = useSetAgentSessionRead();
-  const readySessionIds = useMemo(
-    () =>
-      agentAttentionSections(
-        groupAgentWorkspaces(connections),
-        activeProviderFilter,
-      ).ready.map(({ item }) => item.session.id),
-    [connections, activeProviderFilter],
-  );
-
-  if (!hasWorkspaces) {
-    return (
-      <>
-        <AgentListLabel>{t("sidebar.agents.workspacesHeading")}</AgentListLabel>
-        {isPending ? (
-          <p className="px-2 py-1.5 text-xs text-muted-foreground">
-            {t("sidebar.agents.loadingWorkspaces")}
-          </p>
-        ) : (
-          <>
-            <p className="px-2 py-1 text-xs text-muted-foreground">
-              {t("sidebar.agents.emptyWorkspaces")}
-            </p>
-            <Link
-              to="/settings/connections"
-              search={{ add: "1" }}
-              onClick={closeMobile}
-              className="flex min-h-8 items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground motion-colors hover:bg-sidebar-accent hover:text-foreground max-md:min-h-11"
-            >
-              <FolderPlus aria-hidden="true" className="size-4 shrink-0" />
-              <span>{t("sidebar.agents.addWorkspace")}</span>
-            </Link>
-          </>
-        )}
-      </>
-    );
-  }
-
-  async function refreshSessions() {
-    try {
-      const result = await refresh.mutateAsync();
-      const synced = result.created + result.refreshed;
-      if (synced === 0) {
-        toast.error({
-          title: t("agents.refresh.failedTitle"),
-          description: result.failures[0]?.message,
-        });
-      } else if (result.failures.length > 0) {
-        toast.warning({
-          title: t("agents.refresh.partialTitle"),
-          description: t("agents.refresh.syncedWithFailures", {
-            count: synced,
-            failed: result.failures.length,
-          }),
-        });
-      } else {
-        toast.success({
-          title: t("agents.refresh.successTitle"),
-          description: t("agents.refresh.synced", { count: synced }),
-        });
-      }
-    } catch (error) {
-      toast.error({
-        title: t("agents.refresh.failedTitle"),
-        description:
-          error instanceof Error
-            ? error.message
-            : t("agents.refresh.failedFallback"),
-      });
-    }
-  }
-
-  return (
-    <>
-      <AgentListLabel
-        action={
-          organizing ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-6 px-2 text-xs normal-case tracking-normal"
-              ref={doneRef}
-              onClick={() => setOrganizing(false)}
-            >
-              {t("common.actions.done")}
-            </Button>
-          ) : (
-            <span className="flex items-center gap-0.5">
-              <Menu.Root>
-                <Menu.Trigger
-                  ref={optionsRef}
-                  aria-label={
-                    activeProviderFilter
-                      ? t("sidebar.agents.listOptionsFilteredLabel", {
-                          provider: agentProviderMetadata(activeProviderFilter).label,
-                        })
-                      : t("sidebar.agents.listOptionsLabel")
-                  }
-                  title={
-                    activeProviderFilter
-                      ? t("sidebar.agents.listOptionsFilteredTitle", {
-                          provider: agentProviderMetadata(activeProviderFilter).label,
-                        })
-                      : t("sidebar.agents.listOptionsTitle")
-                  }
-                  className={cn(
-                    "relative flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground motion-colors hover:bg-sidebar-accent hover:text-foreground",
-                    activeProviderFilter && "bg-sidebar-accent text-foreground",
-                  )}
-                >
-                  <MoreHorizontal aria-hidden="true" className="size-3.5" />
-                  {activeProviderFilter && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-primary"
-                    />
-                  )}
-                </Menu.Trigger>
-                <Menu.Portal container={drawerRef}>
-                  <Menu.Positioner side="bottom" align="end" sideOffset={6}>
-                    <Menu.Popup
-                      className={cn(
-                        "z-50 w-48 rounded-lg border bg-popover p-1 text-sm text-popover-foreground shadow-md outline-none",
-                        motionClasses.popup,
-                      )}
-                    >
-                      <Menu.RadioGroup
-                        value={grouping}
-                        onValueChange={(value) =>
-                          setGrouping(value as AgentSidebarGrouping)
-                        }
-                      >
-                        <Menu.GroupLabel className="px-2 pt-1 pb-0.5 text-xs text-muted-foreground">
-                          {t("sidebar.agents.groupBy")}
-                        </Menu.GroupLabel>
-                        <RadioMenuItem value="status" label={t("sidebar.agents.groupByStatus")} />
-                        <RadioMenuItem
-                          value="workspace"
-                          label={t("sidebar.agents.groupByWorkspace")}
-                        />
-                      </Menu.RadioGroup>
-                      {providers.length > 1 && (
-                        <Menu.SubmenuRoot>
-                          <Menu.SubmenuTrigger className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 outline-none motion-colors data-[highlighted]:bg-accent data-[popup-open]:bg-accent">
-                            <ListFilter className="size-3.5 text-muted-foreground" />
-                            <span>{t("sidebar.agents.filterByAgent")}</span>
-                            <ChevronRight className="ml-auto size-3.5 text-muted-foreground" />
-                          </Menu.SubmenuTrigger>
-                          <Menu.Portal container={drawerRef}>
-                            <Menu.Positioner
-                              side="right"
-                              align="start"
-                              sideOffset={6}
-                            >
-                              <Menu.Popup
-                                className={cn(
-                                  "z-50 w-48 rounded-lg border bg-popover p-1 text-sm text-popover-foreground shadow-md outline-none",
-                                  motionClasses.popup,
-                                )}
-                              >
-                                <Menu.RadioGroup
-                                  value={activeProviderFilter ?? "all"}
-                                  onValueChange={(value) =>
-                                    setProviderFilter(
-                                      value === "all"
-                                        ? null
-                                        : (value as AgentProviderId),
-                                    )
-                                  }
-                                >
-                                  <RadioMenuItem
-                                    value="all"
-                                    label={t("sidebar.agents.allAgents")}
-                                  />
-                                  {providers.map((provider) => (
-                                    <RadioMenuItem
-                                      key={provider}
-                                      value={provider}
-                                      label={
-                                        agentProviderMetadata(provider).label
-                                      }
-                                    />
-                                  ))}
-                                </Menu.RadioGroup>
-                              </Menu.Popup>
-                            </Menu.Positioner>
-                          </Menu.Portal>
-                        </Menu.SubmenuRoot>
-                      )}
-                      <Menu.Separator className="mx-1 my-1 h-px bg-border" />
-                      {readySessionIds.length > 0 && (
-                        <Menu.Item
-                          onClick={() => {
-                            for (const sessionId of readySessionIds) {
-                              setRead.mutate({ sessionId, read: true });
-                            }
-                          }}
-                          className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 outline-none motion-colors data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
-                        >
-                          <CheckCheck className="size-3.5 text-muted-foreground" />
-                          <span>{t("sidebar.agents.markAllAsRead")}</span>
-                        </Menu.Item>
-                      )}
-                      {grouping === "workspace" && (
-                        <Menu.Item
-                          onClick={() => setOrganizing(true)}
-                          className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 outline-none motion-colors data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
-                        >
-                          <GripVertical className="size-3.5 text-muted-foreground" />
-                          <span>{t("sidebar.agents.organizeWorkspaces")}</span>
-                        </Menu.Item>
-                      )}
-                      <Menu.Item
-                        render={
-                          <Link
-                            to="/settings/connections"
-                            search={{ add: "1" }}
-                            onClick={closeMobile}
-                          />
-                        }
-                        className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 outline-none motion-colors data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
-                      >
-                        <FolderPlus className="size-3.5 text-muted-foreground" />
-                        <span>{t("sidebar.agents.addWorkspaceEllipsis")}</span>
-                      </Menu.Item>
-                      <Menu.Item
-                        disabled={refresh.isPending}
-                        onClick={() => void refreshSessions()}
-                        className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 outline-none motion-colors data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
-                      >
-                        <RefreshCw
-                          className={cn(
-                            "size-3.5 shrink-0 text-muted-foreground",
-                            refresh.isPending &&
-                              "animate-spin motion-reduce:animate-none",
-                          )}
-                        />
-                        <span>{t("sidebar.agents.refreshSessions")}</span>
-                      </Menu.Item>
-                    </Menu.Popup>
-                  </Menu.Positioner>
-                </Menu.Portal>
-              </Menu.Root>
-            </span>
-          )
-        }
-      >
-        {grouping === "workspace" ? t("sidebar.agents.workspacesHeading") : t("sidebar.agents.sessionsHeading")}
-      </AgentListLabel>
-      {grouping === "workspace" ? (
-        <SidebarAgentWorkspaces
-          connections={connections}
-          providerFilter={activeProviderFilter}
-          organizing={organizing}
-        />
-      ) : (
-        <SidebarAgentStatusList
-          connections={connections}
-          providerFilter={activeProviderFilter}
-        />
-      )}
-    </>
-  );
-}
-
-function RadioMenuItem({
-  value,
-  label,
-}: {
-  value: string;
-  label: string;
-}) {
-  return (
-    <Menu.RadioItem
-      value={value}
-      closeOnClick
-      className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 outline-none motion-colors data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
-    >
-      <span>{label}</span>
-      <span className="ml-auto flex size-4 items-center justify-center">
-        <Menu.RadioItemIndicator>
-          <Check className="size-3.5" />
-        </Menu.RadioItemIndicator>
-      </span>
-    </Menu.RadioItem>
   );
 }
 
@@ -747,23 +318,6 @@ function SectionLabel({
         </span>
         {badge}
       </div>
-      {action}
-    </div>
-  );
-}
-
-function AgentListLabel({
-  children,
-  action,
-}: {
-  children: React.ReactNode;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="mt-3 mb-0.5 flex min-h-6 items-center gap-2 px-2">
-      <h2 className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-        {children}
-      </h2>
       {action}
     </div>
   );

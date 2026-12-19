@@ -8,8 +8,6 @@ import {
 } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { AppShell } from "@/components/AppShell";
-import { AgentLiveState } from "@/components/agents/AgentAlerts";
-import { AgentSessionRenameHost } from "@/components/agents/AgentSessionRowMenu";
 import { AppError } from "@/components/AppError";
 import { AuthFrame } from "@/components/auth/AuthFrame";
 import { TwoFactorPrompt } from "@/components/auth/TwoFactorPrompt";
@@ -21,7 +19,6 @@ import { desktopBridge } from "@/lib/desktop";
 import { LocalModelRegistration } from "@/lib/feri/LocalModelRegistration";
 import { activeChatIdsQuery, chatListQuery } from "@/lib/queries/chats";
 import { projectListQuery } from "@/lib/queries/projects";
-import { agentConnectionListQuery } from "@/lib/queries/agentConnections";
 import { sessionQuery, twoFactorQuery } from "@/lib/queries/auth";
 
 export type RouterContext = { queryClient: QueryClient };
@@ -61,9 +58,6 @@ export const appRoute = createRoute({
       context.queryClient.ensureQueryData(chatListQuery),
       context.queryClient.ensureQueryData(activeChatIdsQuery),
       context.queryClient.ensureQueryData(projectListQuery),
-      context.isAdmin
-        ? context.queryClient.ensureQueryData(agentConnectionListQuery)
-        : undefined,
     ]),
   component: AppLayout,
 });
@@ -85,8 +79,6 @@ function AppLayout() {
       <SignInRequestPrompt key={`sign-in-${session.user.id}`} />
       <ScheduledTaskActivity />
       {isAdmin && desktopBridge()?.localMode && <LocalModelRegistration />}
-      {isAdmin && <AgentLiveState />}
-      {isAdmin && <AgentSessionRenameHost />}
     </AppShell>
   );
 }

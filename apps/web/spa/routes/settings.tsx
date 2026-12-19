@@ -10,7 +10,6 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SidebarToggle } from "@/components/SidebarToggle";
 import { SettingsNav } from "@/components/settings/SettingsNav";
-import { agentConnectionListQuery } from "@/lib/queries/agentConnections";
 import {
   availableMcpServersQuery,
   mcpServersQuery,
@@ -29,10 +28,6 @@ import { optionalString } from "@/spa/search";
 const AccountForm = lazyRouteComponent(
   () => import("@/components/settings/account/AccountForm"),
   "AccountForm",
-);
-const ConnectionsPanel = lazyRouteComponent(
-  () => import("@/components/settings/connections/ConnectionsPanel"),
-  "ConnectionsPanel",
 );
 const ModelEditor = lazyRouteComponent(
   () => import("@/components/settings/models/ModelEditor"),
@@ -169,30 +164,6 @@ export const dataSettingsRoute = createRoute({
   component: lazyRouteComponent(
     () => import("@/components/settings/data/DataForm"),
     "DataForm",
-  ),
-});
-
-export const connectionsSettingsRoute = createRoute({
-  ...settingsPage,
-  path: "connections",
-  validateSearch: (search: Record<string, unknown>): { add?: string } => ({
-    add: optionalString(search.add),
-  }),
-  beforeLoad: requireAdmin,
-  loader: ({ context }) =>
-    context.queryClient.ensureQueryData(agentConnectionListQuery),
-  component: withPages(
-    function ConnectionsPage() {
-      const { add } = connectionsSettingsRoute.useSearch();
-      const initialAddOpen = add === "1";
-      return (
-        <ConnectionsPanel
-          key={initialAddOpen ? "add-agent-workspace" : "agents"}
-          initialAddOpen={initialAddOpen}
-        />
-      );
-    },
-    ConnectionsPanel,
   ),
 });
 

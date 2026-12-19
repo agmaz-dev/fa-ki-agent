@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "./client";
-import { account, hostConnectors, initialSetup, user } from "./schema";
+import { account, initialSetup, user } from "./schema";
 
 // Deriving from a private server secret lets the CLI retrieve the same code after
 // a restart without storing the code itself. Discarding the nonce consumes it.
@@ -80,10 +80,6 @@ export function createInitialAdmin(input: {
         createdAt: now,
         updatedAt: now,
       }).run();
-    tx.update(hostConnectors)
-      .set({ userId: created.id, updatedAt: now })
-      .where(and(eq(hostConnectors.managed, true), isNull(hostConnectors.userId)))
-      .run();
     tx.update(initialSetup)
       .set({ nonce: null })
       .where(eq(initialSetup.id, 1))

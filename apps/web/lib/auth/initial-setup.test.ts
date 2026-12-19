@@ -6,16 +6,13 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "overtchat-setup-"));
 const baseURL = "http://localhost:4717";
-const secret = "setup-test-management-secret-1234567890";
 vi.stubEnv("DATABASE_URL", path.join(directory, "chat.db"));
 vi.stubEnv("BETTER_AUTH_URL", baseURL);
 vi.stubEnv("BETTER_AUTH_SECRET", "setup-test-auth-secret-1234567890123456");
-vi.stubEnv("OVERTCHAT_MANAGEMENT_SECRET", secret);
 vi.stubEnv("OVERTCHAT_E2E_DISABLE_AUTH_RATE_LIMIT", "1");
 let auth: (typeof import("./server"))["auth"];
 let db: (typeof import("@/lib/db/client"))["db"];
 let setup: typeof import("@/lib/db/initialSetup");
-let management: typeof import("@/app/api/internal/management/setup/route");
 let publicSetup: typeof import("@/app/api/setup/route");
 const body = { name: "Owner", email: "owner@example.com", password: "test-password-123" };
 
@@ -27,21 +24,15 @@ function request(endpoint: string, data: unknown, token?: string) {
     }, body: JSON.stringify(data),
   }));
 }
-function operator(token = secret) {
-  return management.GET(new Request(`${baseURL}/api/internal/management/setup`, {
-    headers: { Authorization: `Bearer ${token}` },
-  }));
-}
 beforeAll(async () => {
   db = (await import("@/lib/db/client")).db;
   (await import("@/lib/db/migrate")).runMigrations();
   setup = await import("@/lib/db/initialSetup");
   auth = (await import("./server")).auth;
-  management = await import("@/app/api/internal/management/setup/route");
   publicSetup = await import("@/app/api/setup/route");
 });
 beforeEach(() => {
-  db.$client.exec("DELETE FROM host_connectors; DELETE FROM user; DELETE FROM initial_setup;");
+  db.$client.exec("DELETE FROM user; DELETE FROM initial_setup;");
 });
 afterAll(() => {
   db?.$client.close();
@@ -49,18 +40,9 @@ afterAll(() => {
   vi.unstubAllEnvs();
 });
 
-it("exposes only setup state publicly and requires the management credential for retrieval", async () => {
-  expect((await operator("")).status).toBe(401);
-  expect((await operator("a-user-session-token")).status).toBe(401);
-  const response = await operator();
-  expect(response.headers.get("cache-control")).toBe("no-store");
-  const result = await response.json();
-  expect(result).toEqual({ required: true, code: setup.getSetupCode() });
-  expect(result.code).toMatch(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){2}$/);
+it("exposes only setup state publicly", async () => {
+  expect(setup.getSetupCode()).toMatch(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){2}$/);
   expect(await (await publicSetup.GET()).json()).toEqual({ required: true });
-  vi.stubEnv("OVERTCHAT_MANAGEMENT_SECRET", "");
-  expect((await operator()).status).toBe(401);
-  vi.stubEnv("OVERTCHAT_MANAGEMENT_SECRET", secret);
 });
 
 it("keeps the code stable across module/database reopen without storing it", async () => {
@@ -80,8 +62,7 @@ it("rejects missing/wrong codes and the old public signup path", async () => {
   expect(db.$client.prepare("SELECT count(*) AS n FROM user").get()).toEqual({ n: 0 });
 });
 
-it("claims the connector, signs in, closes setup, and preserves admin-created users", async () => {
-  db.$client.prepare("INSERT INTO host_connectors (id, name, token_hash, managed, created_at, updated_at) VALUES ('managed', 'Host', 'hash', 1, 1, 1)").run();
+it("signs in, closes setup, and preserves admin-created users", async () => {
   const code = setup.getSetupCode()!;
   const response = await request("/setup-admin", { ...body, code: code.toLowerCase().replaceAll("-", " ") });
   expect(response.status).toBe(200);
@@ -94,8 +75,7 @@ it("claims the connector, signs in, closes setup, and preserves admin-created us
     headers: { Authorization: `Bearer ${desktopToken}` },
   }));
   expect((await desktopSession.json()).user.id).toBe(result.user.id);
-  expect(db.$client.prepare("SELECT user_id FROM host_connectors").get()).toEqual({ user_id: result.user.id });
-  expect(await (await operator()).json()).toEqual({ required: false, code: null });
+  expect(setup.getSetupCode()).toBeNull();
   expect(await (await publicSetup.GET()).json()).toEqual({ required: false });
   expect((await request("/setup-admin", { ...body, email: "second@example.com", code })).status).toBe(400);
   expect((await request("/sign-in/email", body)).status).toBe(200);

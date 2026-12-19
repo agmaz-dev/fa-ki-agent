@@ -1,28 +1,16 @@
-import { agentHostLabel } from "@/lib/agents/workspaces";
 import "server-only";
 import { createHash } from "node:crypto";
-import type { AgentProviderId } from "@overtchat/agent-bridge";
-import { i18n } from "@overtchat/shared/i18n";
 import {
-  agentNotificationSession,
   notificationDevices,
   removeInvalidPushDevice,
   signInRequestDevices,
 } from "@/lib/db/pushNotifications";
 import type { pushDevices } from "@/lib/db/schema";
-import {
-  agentNotificationText,
-  type AgentAttentionEvent,
-  type AgentNotification,
-  type AgentNotificationReason,
-} from "./agentNotification";
-import { agentClientRegistry, planAgentNotification } from "./presence";
-import { resolveInitialAgentSessionTitle } from "@/lib/agents/sessionTitle";
 
 type PushDevice = typeof pushDevices.$inferSelect;
 export type PushNotification = {
   userId: string;
-  kind: "chat" | "agent";
+  kind: "chat";
   targetId: string;
   eventId: string;
   /** What every device gets. */
@@ -157,59 +145,5 @@ export async function notifySignInRequest(request: {
       priority: "high",
       ttl,
     };
-  });
-}
-
-/** What a phone shows when the device keeps previews off. */
-const PLAIN_PUSH: Record<AgentNotificationReason, { title: string; body: string }> = {
-  approval: { title: "An agent needs approval", body: "Tap to review the request." },
-  question: { title: "An agent has a question", body: "Tap to answer." },
-  completed: { title: "An agent finished", body: "Tap to view the session." },
-  failed: { title: "An agent failed", body: "Tap to view the session." },
-};
-
-/**
- * Tells the owner about a request or a finished turn: the web or desktop
- * client they used most recently if one is present, otherwise their phones.
- */
-export async function notifyAgentAttention(event: AgentAttentionEvent) {
-  const session = agentNotificationSession(event.sessionId);
-  if (!session) return;
-  const text = agentNotificationText(event, {
-    title: resolveInitialAgentSessionTitle(session) ?? "New session",
-    workspaceName: session.workspaceName,
-    hostName: agentHostLabel({ name: session.hostName, sshAlias: session.hostSshAlias }, i18n.t),
-  });
-  const notification: AgentNotification = {
-    sessionId: event.sessionId,
-    reason: event.reason,
-    eventId: event.eventId,
-    ...text,
-    provider: session.provider as AgentProviderId,
-  };
-  const now = Date.now();
-  const plan = planAgentNotification(
-    agentClientRegistry.clients(session.userId, now),
-    event.sessionId,
-    now,
-  );
-  if (
-    plan.recipient &&
-    agentClientRegistry.deliver(session.userId, plan.recipient, notification)
-  ) {
-    return;
-  }
-  // A client whose stream dropped since the plan leaves the phones to it.
-  if (!plan.recipient && !plan.push) return;
-  await sendPushNotification({
-    userId: session.userId,
-    kind: "agent",
-    targetId: event.sessionId,
-    eventId: event.eventId,
-    ...PLAIN_PUSH[event.reason],
-    preview: text,
-    // One channel for every agent alert: phones predating this still show it.
-    channelId: "agent-idle",
-    data: { reason: event.reason },
   });
 }

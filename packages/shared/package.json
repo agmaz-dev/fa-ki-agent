@@ -6,20 +6,12 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
+    "./thought-preview": "./src/thought-preview.ts",
     ".": "./src/index.ts",
     "./theme.css": "./src/theme.css",
     "./theme.rn": "./src/theme.rn.ts",
     "./theme-backgrounds": "./src/theme.backgrounds.ts",
-    "./agent-presentation": "./src/agent-presentation.ts",
-    "./agent-history": "./src/agent-history.ts",
-    "./agent-creation": "./src/agent-creation.ts",
-    "./agent-attention": "./src/agent-attention.ts",
-    "./agent-session-search": "./src/agent-session-search.ts",
     "./text-match": "./src/text-match.ts",
-    "./agent-tool-details": "./src/agent-tool-details.ts",
-    "./agent-turn-changes": "./src/agent-turn-changes.ts",
-    "./agent-interaction": "./src/agent-interaction.ts",
-    "./agent-usage": "./src/agent-usage.ts",
     "./context-meter": "./src/context-meter.ts",
     "./mobile-connection": "./src/mobile-connection.ts",
     "./desktop": "./src/desktop.ts",
@@ -35,7 +27,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@overtchat/agent-bridge": "*",
     "ai": "^7.0.84",
     "i18next": "^27.2.9"
   },

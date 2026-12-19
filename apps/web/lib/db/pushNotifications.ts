@@ -2,10 +2,6 @@ import "server-only";
 import { and, eq, gt, isNull, ne } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import {
-  agentConnections,
-  agentHosts,
-  agentSessions,
-  agentWorkspaces,
   chats,
   pushDevices,
   session,
@@ -48,46 +44,18 @@ export function unregisterPushDevice(userId: string, id: string) {
     .run();
 }
 
-/** The session an alert is about, with the names an alert shows. */
-export function agentNotificationSession(id: string) {
-  return db
-    .select({
-      userId: agentHosts.userId,
-      name: agentSessions.name,
-      firstMessage: agentSessions.firstMessage,
-      workspaceName: agentWorkspaces.name,
-      hostName: agentHosts.name,
-      hostSshAlias: agentHosts.sshAlias,
-      provider: agentConnections.provider,
-    })
-    .from(agentSessions)
-    .innerJoin(
-      agentWorkspaces,
-      eq(agentWorkspaces.id, agentSessions.workspaceId),
-    )
-    .innerJoin(
-      agentConnections,
-      eq(agentConnections.id, agentWorkspaces.connectionId),
-    )
-    .innerJoin(agentHosts, eq(agentHosts.id, agentConnections.hostId))
-    .where(eq(agentSessions.id, id))
-    .get();
-}
-
 // Resolve access and device preferences immediately before submitting a push.
 export function notificationDevices(
   userId: string,
-  kind: "chat" | "agent",
+  kind: "chat",
   targetId: string,
 ) {
-  const owner =
-    kind === "chat"
-      ? db
-          .select({ userId: chats.userId })
-          .from(chats)
-          .where(eq(chats.id, targetId))
-          .get()
-      : agentNotificationSession(targetId);
+  void kind;
+  const owner = db
+    .select({ userId: chats.userId })
+    .from(chats)
+    .where(eq(chats.id, targetId))
+    .get();
   if (owner?.userId !== userId) return [];
   return db
     .select({ device: pushDevices, banned: user.banned, role: user.role })
@@ -104,11 +72,11 @@ export function notificationDevices(
       and(
         eq(pushDevices.userId, userId),
         gt(session.expiresAt, new Date()),
-        eq(kind === "chat" ? pushDevices.chats : pushDevices.agents, true),
+        eq(pushDevices.chats, true),
       ),
     )
     .all()
-    .filter((row) => !row.banned && (kind !== "agent" || row.role === "admin"))
+    .filter((row) => !row.banned)
     .map((row) => row.device);
 }
 

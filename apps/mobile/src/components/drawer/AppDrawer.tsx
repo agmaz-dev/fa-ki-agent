@@ -18,15 +18,9 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { agentAttentionCounts } from "@overtchat/shared/agent-attention";
 import { unreadRunChatIds } from "@overtchat/shared";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { useMeasuredPopoverAnchor } from "@/components/ui/useMeasuredPopoverAnchor";
-import {
-  sidebarModeHref,
-  useSidebarMode,
-  type SidebarMode,
-} from "@/lib/agents/sidebarMode";
 import { getApiBase } from "@/lib/api";
 import { getAuthClient } from "@/lib/auth/client";
 import { useChatSession } from "@/lib/chat/session";
@@ -37,7 +31,6 @@ import {
   useProjects,
   type ProjectListItem,
 } from "@/lib/queries/projects";
-import { useAgentConnections } from "@/lib/queries/agents";
 import { useCapabilities } from "@/lib/queries/capabilities";
 import {
   useScheduledTaskActivity,
@@ -46,10 +39,8 @@ import {
 import { useTheme } from "@/lib/theme";
 import { toastError } from "@/lib/toast";
 import { useChatActions } from "@/components/chat/useChatActions";
-import { AgentsDrawer } from "./AgentsDrawer";
 import { ChatRowMenu } from "./ChatRowMenu";
 import { CreateProjectSheet } from "./CreateProjectSheet";
-import { DrawerModeToggle } from "./DrawerModeToggle";
 
 type ListEntry =
   | { kind: "section"; key: string; label: string }
@@ -81,27 +72,6 @@ export function AppDrawer(props: DrawerContentComponentProps) {
   const unreadChats = useMemo(() => unreadRunChatIds(scheduledRuns), [scheduledRuns]);
   const session = getAuthClient().useSession();
   const user = session.data?.user;
-  // Agents are an administrator's feature, as on the web; everyone else keeps
-  // the chat drawer alone.
-  const isAdmin =
-    (user as { role?: string | null } | undefined)?.role === "admin";
-  // Each account on each server returns to its own screens.
-  const sidebarMode = useSidebarMode(user ? `${getApiBase()}:${user.id}` : null);
-  const mode: SidebarMode = isAdmin ? sidebarMode : "chat";
-  // The list is only read while the drawer is open, where the toggle's count
-  // and the Agents half show it.
-  const open = useDrawerStatus() === "open";
-  const agentConnections = useAgentConnections({ enabled: isAdmin && open });
-  const agentCounts = useMemo(
-    () => agentAttentionCounts(agentConnections.data ?? []),
-    [agentConnections.data],
-  );
-  function switchMode(next: SidebarMode) {
-    if (next === mode) return;
-    props.navigation.closeDrawer();
-    // Each half returns to the screen it was left on, or its home.
-    router.navigate(sidebarModeHref(next));
-  }
 
   const createProjectMutation = useCreateProject();
   const createProjectSheetRef = useRef<BottomSheetModal>(null);
@@ -274,17 +244,6 @@ export function AppDrawer(props: DrawerContentComponentProps) {
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={[styles.root, { backgroundColor: colors.card }]}>
-      {isAdmin && (
-        <DrawerModeToggle mode={mode} agentCounts={agentCounts} onSelect={switchMode} />
-      )}
-      {mode === "agents" ? (
-        <AgentsDrawer
-          connections={agentConnections}
-          pathname={pathname}
-          onNavigate={() => props.navigation.closeDrawer()}
-        />
-      ) : (
-        <>
           <View style={styles.header}>
             <Pressable
               accessibilityRole="button"
@@ -492,8 +451,6 @@ export function AppDrawer(props: DrawerContentComponentProps) {
               }}
             />
           </View>
-        </>
-      )}
 
       <View style={[styles.footer, { borderTopColor: colors.border }]}>
         <UserAvatar name={user?.name} email={user?.email} image={user?.image} />
