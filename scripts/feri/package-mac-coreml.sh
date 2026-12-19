@@ -154,10 +154,11 @@ codesign --verify --deep --strict "$app"
 staging="$build_dir/dmg"
 rm -rf "$staging" "$build_dir/FA-KI-Agent-Mac.dmg"
 mkdir -p "$staging"
-ditto "$app" "$staging/FA KI Agent.app"
+mv "$app" "$staging/FA KI Agent.app"
 ln -s /Applications "$staging/Programme"
 hdiutil create -volname "FA KI Agent" -srcfolder "$staging" -fs APFS -format UDZO \
   "$build_dir/FA-KI-Agent-Mac.dmg"
+rm -rf "$staging"
 if [[ $(stat -f %z "$build_dir/FA-KI-Agent-Mac.dmg") -ge 2147483648 ]]; then
   echo "Die DMG überschreitet das GitHub-Release-Limit pro Datei (2 GiB)." >&2
   exit 1
