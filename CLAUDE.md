@@ -271,4 +271,4 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - Abkürzung am Satzende behält den Punkt („inkl. MwSt.“).
 - Live-Gespräch (`apps/web/lib/feri/speech-text.ts`): kein Satzende mehr nach „19.“, „2.“ usw., wenn Monat, Ordnungs-Nomen, Kleinwort oder Zahl folgt.
 - Tests: Sprachdienst 18, Vitest speech-text 9. Installiert als VERSION `<hash>-fa10`.
-- Offen: Feridun's eigene Stimme hallt (Raumhall aus der Aufnahme). Vorschlag: Aufnahme mit Resemble Enhance verbessern oder neu, nah am Mikrofon in einem Raum mit vielen Stoffen aufnehmen; dann neue `eigene.wav`/`.json` erzeugen.
+- Eigene Stimme verbessert: Die Aufnahme hallte. Sie wurde einmalig lokal mit Resemble Enhance (MIT, Modell `ResembleAI/resemble-enhance` enhancer_stage2, Denoise + Enhance, nfe 64, lambd 0,9) bereinigt; Feridun wählte diese Fassung. Neue `~/.local/share/overtchat/apple-speech/voices/eigene.wav` (gleicher Ausschnitt und Text). Das Werkzeug wurde danach wieder gelöscht und gehört nicht zur App.
