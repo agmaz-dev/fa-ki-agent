@@ -39,10 +39,32 @@ install_antigravity() {
   ); then return 0; else return 1; fi
 }
 
+ensure_git() {
+  local git_home="$agent_home/git"
+  if [[ ! -x "$git_home/bin/git" ]]; then
+    if /usr/bin/xcode-select -p >/dev/null 2>&1; then return 0; fi
+    local stage
+    stage=$(mktemp -d "$agent_home/git.XXXXXX") || return 1
+    (
+      trap 'rm -rf "$stage"' EXIT
+      curl -fsSL --retry 3 -o "$stage/git.tar.gz" \
+        "https://github.com/desktop/dugite-native/releases/download/v2.56.1-1/dugite-native-v2.56.1-43cd244-macOS-arm64.tar.gz" || exit 1
+      printf '%s  %s\n' 50d3cc0c2370304a137f52083912607b458fd05b2e1fed323379a8d264b5582a \
+        "$stage/git.tar.gz" | shasum -a 256 -c - || exit 1
+      mkdir "$stage/git" || exit 1
+      tar -xzf "$stage/git.tar.gz" -C "$stage/git" || exit 1
+      "$stage/git/bin/git" --version || exit 1
+      mv "$stage/git" "$git_home"
+    ) || return 1
+  fi
+  export PATH="$git_home/bin:$PATH"
+}
+
 install_hermes() {
   if [[ -x "$HOME/.local/bin/hermes" || -x "$HOME/.hermes/hermes-agent/venv/bin/hermes" ]]; then
     return 0
   fi
+  ensure_git || return 1
   local installer="$agent_home/hermes-installer.sh"
   curl -fsSL --retry 3 -o "$installer" \
     "https://raw.githubusercontent.com/NousResearch/hermes-agent/98ad153988c9e506a2c05dffac9c24e4d0107b7b/scripts/install.sh" || return 1
