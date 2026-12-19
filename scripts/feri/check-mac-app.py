@@ -2,7 +2,6 @@
 
 import contextlib
 import json
-import os
 from pathlib import Path
 import socket
 import subprocess
@@ -12,7 +11,11 @@ import time
 import httpx
 from playwright.sync_api import sync_playwright
 
-app, model = (Path(arg) for arg in sys.argv[1:])
+app, model_fixture = (Path(arg) for arg in sys.argv[1:])
+home = Path.home()
+model_root = home / "KI-Modelle"
+agent_paths = [home / p for p in (".local/share/fa-ki-agent/agents", ".hermes", ".local/bin",
+                                 ".gemini", ".opencode")]
 executable = app / "Contents/MacOS/FA KI Agent"
 
 with socket.socket() as reservation:
@@ -22,7 +25,6 @@ with socket.socket() as reservation:
 debug_url = f"http://127.0.0.1:{debug_port}"
 child = subprocess.Popen(
     [executable, f"--remote-debugging-port={debug_port}", "--remote-debugging-address=127.0.0.1"],
-    env={**os.environ, "FA_KI_AGENT_SKIP_AGENT_SETUP": "1"},
 )
 try:
     with httpx.Client(timeout=2, trust_env=False) as http:
@@ -46,6 +48,29 @@ try:
             "() => Boolean(window.faKiAgentDesktop?.localMode && document.body?.innerText.trim())",
             timeout=90000,
         )
+        api = "http://127.0.0.1:14718/api/feri/local-ai"
+        page.wait_for_function(
+            "async url => { try { return (await fetch(url + '/models')).ok; } catch { return false; } }",
+            arg=api, timeout=60000,
+        )
+        initial = page.evaluate("async url => (await fetch(url + '/models')).json()", api)
+        assert not initial["models"] and not initial["downloads"], initial
+        assert not model_root.exists(), "The app created the user's model directory at startup"
+        assert not any(path.exists() for path in agent_paths), "Agent setup started automatically"
+        print("Erststart ohne Chatmodell-Download oder Agenteninstallation.", flush=True)
+
+        claude = home / ".local/bin/claude"
+        claude.parent.mkdir(parents=True)
+        claude.write_text("#!/bin/sh\nprintf 'Claude Code 9.8.7\\n'\n")
+        claude.chmod(0o700)
+        agents = page.evaluate("async url => (await fetch(url + '/agents?fresh=1')).json()", api)
+        found = next(agent for agent in agents["agents"] if agent["id"] == "cc")
+        assert Path(found["path"]).resolve() == claude.resolve() and found["version"] == "9.8.7", found
+        print("Selbst installiertes Agentenprogramm wurde erkannt.", flush=True)
+
+        model = model_root / "Modelle/CI-Qwen3" / model_fixture.name
+        model.parent.mkdir(parents=True)
+        model.symlink_to(model_fixture)
         result = page.evaluate("""
           async (model) => {
             const api = "http://127.0.0.1:14718";

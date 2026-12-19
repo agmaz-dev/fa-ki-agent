@@ -16,7 +16,7 @@ class EngineTest(unittest.TestCase):
         with patch.dict(os.environ, HOME=temp.name, LOCAL_AI_MODELS_DIR=temp.name):
             spec.loader.exec_module(self.s)
         self.model = self.s.MODELS_DIR / "org__Qwen4-8bit"
-        self.model.mkdir()
+        self.model.mkdir(parents=True)
 
     def test_settings(self):
         s = self.s
@@ -94,7 +94,7 @@ class ContextTest(unittest.TestCase):
         with patch.dict(os.environ, HOME=temp.name, LOCAL_AI_MODELS_DIR=temp.name):
             spec.loader.exec_module(self.s)
         self.model = self.s.MODELS_DIR / "org__Qwen4-35B"
-        self.model.mkdir()
+        self.model.mkdir(parents=True)
         (self.model / "config.json").write_text('{"text_config":{"max_position_embeddings":1048576,"num_experts":256}}')
 
     def test_limits_up_to_one_million(self):

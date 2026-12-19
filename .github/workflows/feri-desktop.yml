@@ -96,16 +96,43 @@ jobs:
           Bei einer macOS-Nachfrage die App unter „Systemeinstellungen → Datenschutz & Sicherheit“ bestätigen.
           Sohee und „Eigene Stimme“ sind enthalten. Qwen lädt das Stimmenmodell beim ersten Start automatisch.
           EOF
-          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-              --title "FA KI Agent Mac (${GITHUB_SHA::8})" --notes-file notes.md --draft
+          repo="repos/$GITHUB_REPOSITORY"
+          dmg_releases=$(gh api --paginate "$repo/releases?per_page=100" \
+            --jq '.[] | select(any(.assets[]; .name | ascii_downcase | endswith(".dmg"))) | [.id, .tag_name] | @tsv')
+          read -r release_id previous_tag <<< "$dmg_releases"
+          if [[ -z "$release_id" ]]; then
+            if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+                --title "FA KI Agent Mac" --notes-file notes.md --draft
+            fi
+            previous_tag="$tag"
+            release_id=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)
           fi
-          if [[ $(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft') == true ]]; then
-            gh release upload "$tag" "$dmg" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
-          fi
+
           expected="sha256:$(sha256sum "$dmg" | cut -d' ' -f1)"
-          actual=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" \
-            --jq '.assets[] | select(.name == "FA-KI-Agent-Mac.dmg") | .digest')
-          test "$actual" = "$expected"
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')" = "$GITHUB_SHA"
+          staged="FA-KI-Agent-Mac-$GITHUB_SHA.dmg"
+          ln "$dmg" "$staged"
+          gh release upload "$previous_tag" "$staged" --repo "$GITHUB_REPOSITORY" --clobber
+          assets=$(gh api --paginate --slurp "$repo/releases/$release_id/assets?per_page=100")
+          staged_id=$(jq -er --arg name "$staged" --arg digest "$expected" \
+            'flatten[] | select(.name == $name and .digest == $digest and .state == "uploaded") | .id' <<< "$assets")
+          for old_asset_id in $(jq -r --arg name "$staged" \
+            'flatten[] | select(.name != $name and (.name | ascii_downcase | endswith(".dmg"))) | .id' <<< "$assets"); do
+            gh api --method DELETE "$repo/releases/assets/$old_asset_id"
+          done
+          gh api --method PATCH "$repo/releases/assets/$staged_id" -f name="$dmg" >/dev/null
+
+          if ! gh api "$repo/git/ref/tags/$tag" >/dev/null 2>&1; then
+            gh api "$repo/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" >/dev/null
+          fi
+          test "$(gh api "$repo/git/ref/tags/$tag" --jq '.object.sha')" = "$GITHUB_SHA"
+          gh release edit "$previous_tag" --repo "$GITHUB_REPOSITORY" --tag "$tag" \
+            --notes-file notes.md --draft=false --latest
+          test "$(gh api "$repo/releases/tags/$tag" --jq '.id')" = "$release_id"
+          test "$(gh api "$repo/releases/assets/$staged_id" --jq '.digest')" = "$expected"
+
+          while read -r old_id _; do
+            if [[ -n "$old_id" && "$old_id" != "$release_id" ]]; then
+              gh api --method DELETE "$repo/releases/$old_id"
+            fi
+          done <<< "$dmg_releases"
