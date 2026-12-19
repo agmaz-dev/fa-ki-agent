@@ -236,3 +236,8 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - Bleibt: eigene Agenten-Seite (`TeamView`, `TeamChatList`, Dienst `local-ai`) und der Umschalter Chat/Agenten (`lib/feri/sidebarMode.ts`).
 - Ebenfalls raus: CLI-Verwaltungsschnittstelle `/api/internal/management/*` (für das gelöschte `overtchat`-Programm), `scripts/dev.mjs` (Docker + Connector), `scripts/install-connector.sh`, `.env.example`, 40 Upstream-Skripte in `.github/scripts` (nur `check-mobile-push` und `check-single-instance-deps` bleiben), `AGENTS.md`-Hinweise auf den neuen Stand gebracht.
 - Tests: Web 2.001, Mobile 298, Shared 50, Desktop 38, Python grün, Typprüfung 4/4. Bekannt und älter: ein Test in `check-mobile-push.test.mjs` (Android-Archiv) und 7 Lint-Fehler in `LiveMatrixVoice`/`MatrixVoiceAvatar`/`FinetuningPanel`.
+
+## Sprachdienst verkleinert (19.12.2026, auf dem Mac umgesetzt)
+- `~/.local/share/overtchat/apple-speech` von 5,1 GB auf ~2,5 GB: Kokoro-Modell und seine geteilten Dateien (`models/hub/blobs`, 340 MB) sowie das ungenutzte Parakeet-MLX-Modell (896 MB) gelöscht. Das Diktat läuft über die CoreML-Version in der App.
+- Python-Umgebung von 2,0 GB auf 0,6 GB: 80 Pakete entfernt, die nur Kokoro/misaki/parakeet-mlx brauchten (torch, spacy, japanische/chinesische Wörterbücher, librosa, numba usw.). `parakeet-mlx` aus `requirements.in` entfernt, `mlx` 0.33.0, `av` 18.1.1 (18.1.0 zurückgezogen). `requirements.lock` neu erzeugt und auf die geprüften Versionen festgelegt (51 Pakete, `MACOSX_DEPLOYMENT_TARGET=15.0`, weil mlx 0.33 Wheels erst ab macOS 15 hat).
+- Geprüft: Sohee spricht (WAV und MP3), Parakeet erkennt die Sätze wortgetreu, Sprachdienst-Tests grün.

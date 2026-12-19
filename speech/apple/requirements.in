@@ -1,10 +1,9 @@
-# Regenerate with the command in docs/development.md (Apple speech).
+# Regenerate: uv pip compile speech/apple/requirements.in --python-version 3.12 --python-platform aarch64-apple-darwin --generate-hashes --output-file speech/apple/requirements.lock
 fastapi==0.141.1
 uvicorn==0.53.0
 python-multipart==0.0.32
 numpy==2.4.6
-parakeet-mlx==0.5.2
-mlx==0.32.2
+mlx==0.33.0
 imageio-ffmpeg==0.6.0
-av==18.1.0
+av==18.1.1
 mlx-audio==0.6.12
