@@ -249,3 +249,8 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - Repo: Bau-Zwischendateien (`apps/web/.next/types`, `.turbo`-Log, `tsconfig.tsbuildinfo`), alte Sprachdateien `apps/web/public/voice`, `docs/vorschau` und `scripts/feri/import-local-chats.sh` (einmaliger Docker-Import) entfernt.
 - Mac: alte App-Sicherungen (`~/Applications-Sicherung`, `.backup-20261218-omlx`), alter oMLX-Speicher `~/.omlx`, alte DMG mit Schlüsseln und Bauordner gelöscht (~14 GB frei).
 - Tests: Web 1.991, Mobile 298, Shared 50, Desktop 10, Python grün, Typprüfung 4/4. Installiert als VERSION `<hash>-fa5`.
+
+## Eigenes App-Symbol (19.12.2026, gebaut und installiert)
+- Das „O“ des Originals ist ersetzt durch Feridun's FA-KI-Logo (F, K, A mit lila verlaufendem I auf dunklem Quadrat). Das Logo lag nur in 128 px vor und wurde dafür als Vektor in 1024 px nachgezeichnet.
+- Dateien: `apps/desktop/build/icon.png` (Mac-App), `apps/web/public/faki-icon.png` (Browser-/Apple-Symbol über `lib/icon-font.ts`, vorher `overtchat-icon.png`), `apps/web/public/faki-logo.png` (Kontomenü/Seitenleiste, jetzt 256 px).
+- Offen: Die Handy-App (`apps/mobile/assets`) hat noch die alten Symbole.
