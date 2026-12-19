@@ -241,3 +241,11 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - `~/.local/share/overtchat/apple-speech` von 5,1 GB auf ~2,5 GB: Kokoro-Modell und seine geteilten Dateien (`models/hub/blobs`, 340 MB) sowie das ungenutzte Parakeet-MLX-Modell (896 MB) gelöscht. Das Diktat läuft über die CoreML-Version in der App.
 - Python-Umgebung von 2,0 GB auf 0,6 GB: 80 Pakete entfernt, die nur Kokoro/misaki/parakeet-mlx brauchten (torch, spacy, japanische/chinesische Wörterbücher, librosa, numba usw.). `parakeet-mlx` aus `requirements.in` entfernt, `mlx` 0.33.0, `av` 18.1.1 (18.1.0 zurückgezogen). `requirements.lock` neu erzeugt und auf die geprüften Versionen festgelegt (51 Pakete, `MACOSX_DEPLOYMENT_TARGET=15.0`, weil mlx 0.33 Wheels erst ab macOS 15 hat).
 - Geprüft: Sohee spricht (WAV und MP3), Parakeet erkennt die Sätze wortgetreu, Sprachdienst-Tests grün.
+
+## Letzte Original-Reste entfernt (19.12.2026, gebaut und installiert)
+- Desktop: Update-System des Originals (electron-updater, updates.overtchat.com, Menüpunkt „Nach Updates suchen“), Server-Verbindungsbildschirm und „Server wechseln“, Anmeldung über Browser, Suche nach Servern im Netz, Hilfe-Menü mit Original-Links, Windows-/Linux-Bauteile (Configs, Fensterknöpfe, Startcode) und die Dock-Zahl des alten Agentensystems entfernt. Die App verbindet sich nur noch mit ihrem eigenen lokalen Server.
+- Web: Update-Hinweis und -Dialog (`/api/app-update`, `overtchat update`/Compose-Befehle), Handy-App-Dialog mit Store-Links, Links auf overtchat.com (Versionshinweise, Datenschutz), `DesktopServer`, Instanz-Kennung und Management-Geheimnis der CLI, Redis-/Host-Connector-Einstellungen, Docker-Hinweise.
+- Texte: „overtchat setup“-/Docker-Hinweise in en/fr/zh ersetzt („FA KI Agent neu installieren“), 22 ungenutzte Textgruppen in allen Sprachen gelöscht.
+- Repo: Bau-Zwischendateien (`apps/web/.next/types`, `.turbo`-Log, `tsconfig.tsbuildinfo`), alte Sprachdateien `apps/web/public/voice`, `docs/vorschau` und `scripts/feri/import-local-chats.sh` (einmaliger Docker-Import) entfernt.
+- Mac: alte App-Sicherungen (`~/Applications-Sicherung`, `.backup-20261218-omlx`), alter oMLX-Speicher `~/.omlx`, alte DMG mit Schlüsseln und Bauordner gelöscht (~14 GB frei).
+- Tests: Web 1.991, Mobile 298, Shared 50, Desktop 10, Python grün, Typprüfung 4/4. Installiert als VERSION `<hash>-fa5`.

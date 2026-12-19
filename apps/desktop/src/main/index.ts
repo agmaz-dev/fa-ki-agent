@@ -9,7 +9,6 @@ import { configurePermissions, requestNotificationAccess } from "./permissions";
 import { handleAppScheme, registerAppScheme } from "./protocol";
 import { flushSettings, loadSettings } from "./settings";
 import { getMainWindow, openMainWindow } from "./window";
-import { startUpdates } from "./updates";
 import { startSpeechService, stopSpeechService } from "./speech";
 import { installBundledServices } from "./bundled-services";
 import { switchTunnelOffAtStart } from "./tunnel";
@@ -17,14 +16,6 @@ import { hasLocalBackend, startLocalBackend, stopLocalBackend } from "./local-ba
 import { watchSideBrowserRequests } from "./side-browser";
 
 app.setName("FA KI Agent");
-if (process.platform === "win32") app.setAppUserModelId("com.overtchat.desktop");
-// AppImage launchers can inject this switch when namespaces are unavailable.
-// Refuse it before creating any renderer; sandbox:true cannot override it.
-if (process.platform === "linux" && app.commandLine.hasSwitch("no-sandbox")) {
-  dialog.showErrorBox("Cannot start OvertChat",
-    "OvertChat requires the Linux sandbox. Install the .deb or .rpm package, or use a system with working unprivileged user namespaces. See OvertChat's Linux installation instructions.");
-  app.exit(1);
-}
 // Development builds keep their own server, sign-in, and window state.
 app.setPath(
   "userData",
@@ -66,7 +57,6 @@ if (!app.requestSingleInstanceLock()) {
       applicationName: "FA KI Agent",
       applicationVersion: app.getVersion(),
       copyright: i18n.t("app.desktopNative.aboutTagline"),
-      website: "https://overtchat.com",
     });
     handleAppScheme();
     configureServerAuth();
@@ -75,7 +65,6 @@ if (!app.requestSingleInstanceLock()) {
     installMenu();
     openMainWindow();
     requestNotificationAccess();
-    startUpdates();
     startSpeechService();
     if (!local) switchTunnelOffAtStart();
     watchSideBrowserRequests(getMainWindow);

@@ -3,7 +3,6 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import {
-  Bot,
   Brain,
   Cloud,
   Cpu,

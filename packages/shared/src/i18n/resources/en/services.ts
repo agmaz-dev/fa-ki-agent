@@ -10,7 +10,7 @@ export const services = {
   page: {
     title: "Services",
     description:
-      "Manage search and speech providers for this server. Local services are installed with overtchat setup.",
+      "Manage search and speech providers for this server.",
     loading: "Loading services…",
     loadError: "Could not load server services.",
   },
@@ -56,7 +56,7 @@ export const services = {
   },
   fields: {
     providerTitle: "Provider",
-    bundledMissingDescription: "{{provider}} is not installed on this server. Run: overtchat setup",
+    bundledMissingDescription: "{{provider}} is not installed. Reinstall FA KI Agent.",
     providerOptionNotInstalled: "{{provider}} — Not installed",
     apiBaseUrlTitle: "API base URL",
     apiKeyTitle: "API key",
@@ -96,7 +96,7 @@ export const services = {
       fallbackTitle: "Service",
       notFound: "Service not found.",
       providerDescription: "Changes affect everyone on this server.",
-      notInstalledDetail: "Run overtchat setup on the server to install this service.",
+      notInstalledDetail: "Reinstall FA KI Agent to install this service.",
       apiKeySavedHint: "A key is saved. Leave blank to keep it.",
       apiKeyEmptyHint: "Enter your provider key.",
       searchFallbackNote:

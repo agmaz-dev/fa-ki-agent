@@ -12,7 +12,7 @@ export const services: Translation["services"] = {
   page: {
     title: "Services",
     description:
-      "Gérez les fournisseurs de recherche et de services vocaux de ce serveur. Les services locaux sont installés avec overtchat setup.",
+      "Gérez les fournisseurs de recherche et de services vocaux de ce serveur.",
     loading: "Chargement des services…",
     loadError: "Impossible de charger les services du serveur.",
   },
@@ -61,7 +61,7 @@ export const services: Translation["services"] = {
   fields: {
     providerTitle: "Fournisseur",
     bundledMissingDescription:
-      "{{provider}} n’est pas installé sur ce serveur. Exécutez : overtchat setup",
+      "{{provider}} n’est pas installé. Réinstallez FA KI Agent.",
     providerOptionNotInstalled: "{{provider}} — Non installé",
     apiBaseUrlTitle: "URL de base de l’API",
     apiKeyTitle: "Clé API",
@@ -105,7 +105,7 @@ export const services: Translation["services"] = {
       providerDescription:
         "Les modifications affectent tout le monde sur ce serveur.",
       notInstalledDetail:
-        "Exécutez overtchat setup sur le serveur pour installer ce service.",
+        "Réinstallez FA KI Agent pour installer ce service.",
       apiKeySavedHint:
         "Une clé est enregistrée. Laissez vide pour la conserver.",
       apiKeyEmptyHint: "Saisissez la clé de votre fournisseur.",

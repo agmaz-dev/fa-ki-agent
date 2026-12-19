@@ -174,7 +174,7 @@ export const models = {
     },
     endpointTitle: "Endpoint",
     endpointLocalDescription:
-      "Base URL for the model API. If OvertChat runs in Docker, use host.docker.internal instead of localhost.",
+      "Base URL for the model API.",
     endpointDescription: "Base URL for the model API.",
     apiKeyTitle: "API key",
     apiKeyOptionalDescription:

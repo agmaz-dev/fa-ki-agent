@@ -3,9 +3,7 @@ import {
   DESKTOP_COMMANDS,
   DESKTOP_SHELL_ATTRIBUTE,
   DESKTOP_TITLEBAR_INSET_PROPERTY,
-  type DesktopBadge,
   type DesktopCommand,
-  type DesktopUpdateState,
 } from "@overtchat/shared/desktop";
 import { IPC, type DesktopShellBridge, type ShellWindowState } from "../shared/ipc";
 
@@ -34,7 +32,6 @@ function integrateTitlebar(): void {
     if (!root) return;
     const inset = fullscreen || process.platform !== "darwin" ? 0 : TRAFFIC_LIGHTS_INSET / webFrame.getZoomFactor();
     root.setAttribute(DESKTOP_SHELL_ATTRIBUTE, process.platform);
-    root.style.setProperty("--desktop-window-controls-width", !fullscreen && process.platform === "win32" ? "138px" : "0px");
     root.style.setProperty(DESKTOP_TITLEBAR_INSET_PROPERTY, `${Math.round(inset)}px`);
   };
   withRoot(update);
@@ -98,42 +95,15 @@ function exposeBridge(): void {
   const bridge: DesktopShellBridge = {
     platform: process.platform,
     localMode: process.argv.includes("--overtchat-local-mode"),
-    ...(process.platform === "win32" ? {
-      windowControls: {
-        getState: () => ipcRenderer.invoke(IPC.windowState),
-        onState(listener: (state: ShellWindowState) => void) {
-          const onState = (_event: Electron.IpcRendererEvent, state: ShellWindowState) => listener(state);
-          ipcRenderer.on(IPC.windowStateChanged, onState);
-          return () => { ipcRenderer.removeListener(IPC.windowStateChanged, onState); };
-        },
-        minimize: () => ipcRenderer.invoke(IPC.minimize),
-        toggleMaximize: () => ipcRenderer.invoke(IPC.toggleMaximize),
-        close: () => ipcRenderer.invoke(IPC.close),
-      },
-    } : {}),
     onCommand(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     boot: () => ipcRenderer.invoke(IPC.boot),
-    discoverLocalServers: () => ipcRenderer.invoke(IPC.discoverLocalServers),
-    connect: (address) => ipcRenderer.invoke(IPC.connect, address),
-    changeServer: () => ipcRenderer.invoke(IPC.changeServer),
-    getUpdateState: () => ipcRenderer.invoke(IPC.updateState),
-    checkForUpdates: () => ipcRenderer.invoke(IPC.checkForUpdates),
-    downloadUpdate: () => ipcRenderer.invoke(IPC.downloadUpdate),
-    installUpdate: () => ipcRenderer.invoke(IPC.installUpdate),
-    onUpdateState(listener) {
-      const onState = (_event: Electron.IpcRendererEvent, state: DesktopUpdateState) => listener(state);
-      ipcRenderer.on(IPC.updateStateChanged, onState);
-      return () => { ipcRenderer.removeListener(IPC.updateStateChanged, onState); };
-    },
-    setBadge: (badge: DesktopBadge) => ipcRenderer.invoke(IPC.setBadge, badge),
     revealWindow: () => ipcRenderer.invoke(IPC.revealWindow),
     browserHome: (url) => ipcRenderer.invoke(IPC.browserHome, url),
     toggleBrowser: () => ipcRenderer.invoke(IPC.toggleBrowser),
     getSystemIdleSeconds: () => ipcRenderer.invoke(IPC.systemIdle),
-    signInWithProvider: () => ipcRenderer.invoke(IPC.signInWithProvider),
     previewHtmlInBrowser: (source: string) => ipcRenderer.invoke(IPC.previewHtmlInBrowser, source),
     openInBrowser: (url: string) => ipcRenderer.invoke(IPC.openInBrowser, url),
     tunnel: {
@@ -147,4 +117,4 @@ function exposeBridge(): void {
 exposeBridge();
 reportColorScheme();
 reportLanguage();
-if (process.platform === "darwin" || process.platform === "win32") integrateTitlebar();
+if (process.platform === "darwin") integrateTitlebar();

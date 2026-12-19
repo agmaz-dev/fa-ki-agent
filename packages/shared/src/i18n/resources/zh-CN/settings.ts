@@ -117,7 +117,7 @@ export const settings: Translation["settings"] = {
       openBrowserFailed: "无法打开浏览器",
       adminRequired: "需要管理员权限。",
       settingUnavailable: "此设置不可用。请检查服务器版本。",
-      serviceNotInstalled: "此服务未安装。请在服务器上运行 overtchat setup。",
+      serviceNotInstalled: "此服务未安装。请重新安装 FA KI Agent。",
     },
     index: {
       yourProfile: "你的个人资料",

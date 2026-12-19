@@ -3,7 +3,6 @@ import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
 import { createHashHistory } from "@tanstack/react-router";
-import { DesktopWindowControls } from "@/components/DesktopWindowControls";
 import { AuthFrame } from "@/components/auth/AuthFrame";
 import { AppError } from "@/components/AppError";
 import { I18nProvider } from "@/components/I18nProvider";
@@ -12,7 +11,6 @@ import { ACCENT_STORAGE_KEY, applyAccent } from "@/lib/accent";
 import { setApiOrigin } from "@/lib/api-url";
 import { FONT_STORAGE_KEY, fontCssValueById } from "@/lib/fonts";
 import { SIDEBAR_COLLAPSED_ATTRIBUTE, SIDEBAR_COLLAPSED_STORAGE_KEY } from "@/lib/sidebar";
-import { ConnectScreen } from "./ConnectScreen";
 import { ServerProblemScreen } from "./ServerProblemScreen";
 import { shell } from "./shell";
 
@@ -59,8 +57,6 @@ function render(children: ReactNode): void {
         {/* The window controls sit outside the app, so translations start here. */}
         <I18nProvider>
           {children}
-          {/* Electron applies native drag exclusions in DOM order, not z-index order. */}
-          <DesktopWindowControls />
         </I18nProvider>
       </ThemeProvider>
     </StrictMode>,
@@ -71,15 +67,8 @@ async function start(): Promise<void> {
   applyStoredPreferences();
   // Keep window controls available while the saved server is being checked.
   render(<AuthFrame><Connecting /></AuthFrame>);
-  const { server, lastAddress } = await shell.boot();
-  if (!server) {
-    render(
-      <AuthFrame>
-        <ConnectScreen lastAddress={lastAddress} />
-      </AuthFrame>,
-    );
-    return;
-  }
+  const { server } = await shell.boot();
+  if (!server) throw new Error("Der lokale Server der App wurde nicht gefunden.");
   if (server.problem) {
     render(
       <AuthFrame>

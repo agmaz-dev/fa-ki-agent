@@ -10,10 +10,6 @@ export const auth: Translation["auth"] = {
     signOut: "Abmelden",
     signingOut: "Wird abgemeldet…",
   },
-  desktopServer: {
-    connectedTo: "Verbunden mit <host>{{host}}</host>",
-    changeServer: "Server wechseln",
-  },
   login: {
     title: "Willkommen zurück",
     subtitle: "Melde dich an, um fortzufahren.",

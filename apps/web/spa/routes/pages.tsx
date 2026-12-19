@@ -8,15 +8,9 @@ import { useTranslation } from "react-i18next";
 import { ChartColumn } from "lucide-react";
 import { TeamView } from "@/components/feri/TeamView";
 import { SidebarToggle } from "@/components/SidebarToggle";
-import {
-  ActivityPending,
-  AppPending,
-  ChatPending,
-} from "@/spa/pending";
+import { ActivityPending, AppPending } from "@/spa/pending";
 import { withPages } from "@/spa/lazy";
-import { findInListQuery } from "@/spa/loaders";
 import { appRoute } from "@/spa/routes/root";
-import { optionalString } from "@/spa/search";
 
 // Each page's code downloads when it is first opened.
 const ActivityProfile = lazyRouteComponent(

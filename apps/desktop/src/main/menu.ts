@@ -1,8 +1,5 @@
-import { app, dialog, Menu, shell, type MenuItemConstructorOptions } from "electron";
+import { app, Menu, type MenuItemConstructorOptions } from "electron";
 import { i18n } from "@overtchat/shared/i18n";
-import { clearServer } from "./settings";
-import { hasLocalBackend } from "./local-backend";
-import { checkDesktopUpdates, downloadDesktopUpdate, installDesktopUpdate, setUpdateOrigin } from "./updates";
 import {
   changeZoom,
   navigateHistory,
@@ -12,44 +9,6 @@ import {
 } from "./window";
 
 const isMac = process.platform === "darwin";
-
-function changeServer(): void {
-  clearServer();
-  setUpdateOrigin(null);
-  restartUi();
-}
-
-async function checkUpdates(): Promise<void> {
-  const state = await checkDesktopUpdates();
-  const ready = state.status === "ready";
-  const available = state.status === "available";
-  const t = i18n.t;
-  const version = state.availableVersion;
-  const { response } = await dialog.showMessageBox({
-    type: state.status === "error" ? "error" : "info",
-    title: t("app.desktopNative.updates.title"),
-    message: ready ? t("app.desktopNative.updates.ready", { version })
-      : available ? t("app.desktopNative.updates.available", { version })
-      : state.status === "downloading" ? t("app.desktopNative.updates.downloading", { version })
-        : state.message ?? t("app.desktopNative.updates.none"),
-    detail: t("app.desktopNative.updates.installed", { version: state.currentVersion }),
-    buttons: ready
-      ? [t("app.desktopNative.updates.later"), t("app.desktopNative.updates.restart")]
-      : available
-        ? [t("app.desktopNative.updates.later"), t("app.desktopNative.updates.download")]
-        : [t("app.desktopNative.updates.ok")],
-    defaultId: 0,
-    cancelId: 0,
-  });
-  if ((ready || available) && response === 1) {
-    try {
-      if (ready) await installDesktopUpdate();
-      else await downloadDesktopUpdate();
-    } catch (error) {
-      dialog.showErrorBox(t("app.desktopNative.updates.failedTitle"), error instanceof Error ? error.message : t("app.desktopNative.updates.failedDetail"));
-    }
-  }
-}
 
 /** Builds the menus in the active language; called again when it changes. */
 export function installMenu(): void {
@@ -61,10 +20,8 @@ export function installMenu(): void {
           label: app.name,
           submenu: [
             { role: "about", label: t("app.desktopNative.menu.about", { name }) },
-            { label: t("app.desktopNative.menu.checkForUpdates"), click: () => { void checkUpdates(); } },
             { type: "separator" },
             { label: t("app.desktopNative.menu.settingsMac"), accelerator: "Cmd+,", click: () => sendCommand("open-settings") },
-            ...(hasLocalBackend() ? [] : [{ label: t("app.desktopNative.menu.changeServer"), click: changeServer }]),
             { type: "separator" },
             { role: "services", label: t("app.desktopNative.menu.services") },
             { type: "separator" },
@@ -89,7 +46,6 @@ export function installMenu(): void {
           ? []
           : ([
               { label: t("app.desktopNative.menu.settings"), accelerator: "Ctrl+,", click: () => sendCommand("open-settings") },
-              { label: t("app.desktopNative.menu.changeServer"), click: changeServer },
               { type: "separator" },
             ] satisfies MenuItemConstructorOptions[])),
         isMac
@@ -175,18 +131,6 @@ export function installMenu(): void {
             { role: "minimize", label: t("app.desktopNative.menu.minimize") },
             { role: "close", label: t("app.desktopNative.menu.closeWindow") },
           ],
-    },
-    {
-      role: "help",
-      label: t("app.desktopNative.menu.help"),
-      submenu: [
-        ...(!isMac ? [{ label: t("app.desktopNative.menu.checkForUpdates"), click: () => { void checkUpdates(); } }] : []),
-        { label: t("app.desktopNative.menu.website"), click: () => void shell.openExternal("https://overtchat.com") },
-        {
-          label: t("app.desktopNative.menu.reportIssue"),
-          click: () => void shell.openExternal("https://github.com/yoloyash/overtchat/issues"),
-        },
-      ],
     },
   ];
 

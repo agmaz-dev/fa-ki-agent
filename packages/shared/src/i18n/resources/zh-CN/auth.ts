@@ -10,10 +10,6 @@ export const auth: Translation["auth"] = {
     signOut: "退出登录",
     signingOut: "正在退出登录…",
   },
-  desktopServer: {
-    connectedTo: "已连接到 <host>{{host}}</host>",
-    changeServer: "更换服务器",
-  },
   login: {
     title: "欢迎回来",
     subtitle: "请登录以继续。",

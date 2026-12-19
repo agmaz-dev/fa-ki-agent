@@ -11,7 +11,7 @@ export const services: Translation["services"] = {
   },
   page: {
     title: "服务",
-    description: "管理此服务器的搜索和语音服务商。本地服务可通过 overtchat setup 安装。",
+    description: "管理此服务器的搜索和语音服务商。",
     loading: "正在加载服务…",
     loadError: "无法加载服务器服务。",
   },
@@ -57,7 +57,7 @@ export const services: Translation["services"] = {
   },
   fields: {
     providerTitle: "服务商",
-    bundledMissingDescription: "此服务器未安装 {{provider}}。请运行：overtchat setup",
+    bundledMissingDescription: "未安装 {{provider}}。请重新安装 FA KI Agent。",
     providerOptionNotInstalled: "{{provider}} — 未安装",
     apiBaseUrlTitle: "API 基础 URL",
     apiKeyTitle: "API 密钥",
@@ -96,7 +96,7 @@ export const services: Translation["services"] = {
       fallbackTitle: "服务",
       notFound: "未找到该服务。",
       providerDescription: "更改会影响此服务器上的所有人。",
-      notInstalledDetail: "请在服务器上运行 overtchat setup 以安装此服务。",
+      notInstalledDetail: "请重新安装 FA KI Agent 以安装此服务。",
       apiKeySavedHint: "已保存密钥。留空以保留现有密钥。",
       apiKeyEmptyHint: "请输入服务商密钥。",
       searchFallbackNote: "当首选搜索服务商失败时，OvertChat 会尝试免费搜索服务商。",

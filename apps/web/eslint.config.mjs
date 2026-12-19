@@ -26,7 +26,6 @@ const TRANSLATED = [
   "components/*.{ts,tsx}",
   "components/ui/**",
   "spa/**",
-  "lib/useDesktopUpdate.ts",
   "components/agents/**",
   "components/chat/**",
 ];

@@ -37,7 +37,7 @@ export async function PUT(
   if (parsed.data.provider === "bundled" && !current.bundledInstalled) {
     return Response.json(
       {
-        error: `${id} is not installed on this server. Run: overtchat setup`,
+        error: `${id} is not installed. Reinstall FA KI Agent.`,
         code: "not_installed",
       },
       { status: 409 },

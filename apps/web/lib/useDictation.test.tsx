@@ -85,9 +85,6 @@ it.each([
     expect(result).not.toHaveBeenCalled();
     expect(dictation.error).not.toBeNull();
     expect(dictationErrorMessage(dictation.error!, true, i18n.t)).toContain(message);
-    expect(dictationErrorMessage(dictation.error!, true, i18n.t)).not.toContain(
-      "overtchat setup",
-    );
     await act(async () => dictation.clearError());
     expect(dictation.error).toBeNull();
   },

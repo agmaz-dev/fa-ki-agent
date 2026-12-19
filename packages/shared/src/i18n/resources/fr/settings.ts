@@ -129,7 +129,7 @@ export const settings: Translation["settings"] = {
       settingUnavailable:
         "Ce paramètre est indisponible. Vérifiez la version de votre serveur.",
       serviceNotInstalled:
-        "Ce service n’est pas installé. Exécutez overtchat setup sur le serveur.",
+        "Ce service n’est pas installé. Réinstallez FA KI Agent.",
     },
     index: {
       yourProfile: "Votre profil",

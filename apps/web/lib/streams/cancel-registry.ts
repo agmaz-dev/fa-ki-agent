@@ -1,10 +1,8 @@
 import "server-only";
 
 // Process-local map of streamId -> AbortController for in-flight chat
-// generation. The AbortController is a live JS object, so this can't move to Redis;
-// cancel only works in the process that originated the stream. Correct under
-// single-replica deploy. Multi-replica would need Redis pub/sub to fan the
-// abort out to whichever process holds the controller.
+// generation. The AbortController is a live JS object, so cancel only works in
+// the process that originated the stream (the app runs a single server).
 //
 // The map hangs off globalThis because the server's startup code is built
 // apart from its routes: a generation the scheduler starts must be one the

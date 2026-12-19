@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { DesktopUpdateAction } from "@/components/DesktopUpdateAction";
 import type { ServerProblem } from "../shared/ipc";
 import { failureText } from "./failure-reason";
 import { hostOf, shell } from "./shell";
@@ -75,14 +74,8 @@ export function ServerProblemScreen({
         <p className="mt-1 text-sm text-muted-foreground">{message}</p>
       </header>
       <div className="flex flex-col gap-2">
-        {problem.kind === "app-outdated" && (
-          <DesktopUpdateAction alwaysVisible />
-        )}
         <Button disabled={checking} onClick={() => void retry()} className="w-full">
           {checking ? t("app.desktopShell.problem.checking") : t("app.desktopShell.problem.tryAgain")}
-        </Button>
-        <Button variant="outline" onClick={() => void shell.changeServer()} className="w-full">
-          {t("app.desktopShell.problem.changeServer")}
         </Button>
       </div>
     </section>

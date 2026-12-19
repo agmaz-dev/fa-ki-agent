@@ -216,15 +216,6 @@
     -webkit-app-region: no-drag;
   }
 
-  /* Windows controls share the existing header; they never add a second row. */
-  html[data-desktop-shell="win32"] main [data-titlebar] {
-    padding-right: calc(var(--desktop-window-controls-width, 0px) + 0.75rem);
-  }
-
-  html[data-desktop-shell="win32"] [data-titlebar-interior] {
-    --desktop-window-controls-width: 0px;
-  }
-
   /*
    * Glass sidebar (Feri): on macOS the desktop window uses native vibrancy,
    * so the shell is transparent and only the sidebar lets the desktop through.
@@ -242,10 +233,6 @@
   html[data-desktop-shell="darwin"] [data-desktop-sidebar] aside.bg-sidebar {
     background: color-mix(in oklch, var(--sidebar) 38%, transparent);
     border-right-color: oklch(1 0 0 / 14%);
-  }
-
-  .desktop-window-controls {
-    -webkit-app-region: no-drag;
   }
 
   html[data-desktop-shell] [data-titlebar-inset] {

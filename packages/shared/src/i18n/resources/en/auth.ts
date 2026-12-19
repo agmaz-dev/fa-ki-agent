@@ -8,10 +8,6 @@ export const auth = {
     signOut: "Sign out",
     signingOut: "Signing out…",
   },
-  desktopServer: {
-    connectedTo: "Connected to <host>{{host}}</host>",
-    changeServer: "Change server",
-  },
   login: {
     title: "Welcome back",
     subtitle: "Sign in to continue.",

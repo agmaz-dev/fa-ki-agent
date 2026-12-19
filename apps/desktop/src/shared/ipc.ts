@@ -3,28 +3,15 @@ import type { DesktopBridge, DesktopWindowState } from "@overtchat/shared/deskto
 /** IPC channel names shared by main and preload. */
 export const IPC = {
   boot: "desktop:boot",
-  connect: "desktop:connect",
-  discoverLocalServers: "desktop:discover-local-servers",
-  changeServer: "desktop:change-server",
   windowState: "desktop:window-state",
   windowStateChanged: "desktop:window-state-changed",
-  minimize: "desktop:minimize",
-  toggleMaximize: "desktop:toggle-maximize",
-  close: "desktop:close",
   theme: "desktop:theme",
   language: "desktop:language",
   command: "desktop:command",
-  updateState: "desktop:update-state",
-  updateStateChanged: "desktop:update-state-changed",
-  checkForUpdates: "desktop:check-for-updates",
-  downloadUpdate: "desktop:download-update",
-  installUpdate: "desktop:install-update",
-  setBadge: "desktop:set-badge",
   revealWindow: "desktop:reveal-window",
   browserHome: "desktop:browser-home",
   toggleBrowser: "desktop:toggle-browser",
   systemIdle: "desktop:system-idle",
-  signInWithProvider: "desktop:sign-in-with-provider",
   previewHtmlInBrowser: "feri:preview-html-in-browser",
   openInBrowser: "feri:open-in-browser",
   tunnelState: "feri:tunnel-state",
@@ -66,16 +53,6 @@ export interface BootState {
   lastAddress: string;
 }
 
-export interface LocalServer {
-  origin: string;
-  version: string | null;
-  problem: ServerProblem | null;
-}
-
-export type ConnectResult =
-  | { ok: true }
-  | { ok: false; message: string; reason?: ConnectFailureReason };
-
 export type ShellWindowState = DesktopWindowState;
 
 /** `window.overtchatDesktop` in the desktop app: the UI bridge plus the launcher API. */
@@ -83,8 +60,4 @@ export interface DesktopShellBridge extends DesktopBridge {
   platform: string;
   /** Checks the saved server and reports what the window should show. */
   boot(): Promise<BootState>;
-  /** Finds local servers without selecting one or changing the session. */
-  discoverLocalServers(): Promise<LocalServer[]>;
-  /** Saves a reachable, compatible server as the active one. The UI reloads after. */
-  connect(address: string): Promise<ConnectResult>;
 }

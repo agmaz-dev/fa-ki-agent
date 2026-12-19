@@ -3,7 +3,6 @@ import { hasLocalBackend } from "./local-backend";
 import path from "node:path";
 import type { DesktopCommand } from "@overtchat/shared/desktop";
 import { IPC, type ShellWindowState } from "../shared/ipc";
-import { clearBadge } from "./badge";
 import { attachContextMenu } from "./context-menu";
 import { APP_ORIGIN, APP_URL, originOf } from "./protocol";
 import {
@@ -194,7 +193,7 @@ function createWindow(): BrowserWindow {
             y: Math.round((TITLEBAR_HEIGHT - TRAFFIC_LIGHTS_HEIGHT) / 2),
           },
         }
-      : process.platform === "win32" ? { frame: false, autoHideMenuBar: true } : {}),
+      : {}),
     webPreferences: secureWebPreferences(true),
   });
   if (bounds.maximized) win.maximize();
@@ -250,7 +249,6 @@ export function openMainWindow(): void {
 
 /** Starts the UI over, e.g. after the server changes. */
 export function restartUi(): void {
-  clearBadge();
   getMainWindow()?.loadURL(APP_URL);
 }
 

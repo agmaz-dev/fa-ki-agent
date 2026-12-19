@@ -6,7 +6,6 @@ import {
   index,
   primaryKey,
   uniqueIndex,
-  type AnySQLiteColumn,
 } from "drizzle-orm/sqlite-core";
 import type { UIMessage, UIMessagePart, UIDataTypes, UITools } from "ai";
 import {
@@ -322,7 +321,7 @@ export const chats = sqliteTable(
 
 /**
  * Durable identity and lifecycle for a model generation. Stream chunks remain
- * ephemeral (Redis when configured); SQLite is the authority for whether a
+ * ephemeral (in memory); SQLite is the authority for whether a
  * user intent is already running or has reached a terminal state.
  */
 export const chatGenerations = sqliteTable(

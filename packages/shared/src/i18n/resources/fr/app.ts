@@ -24,10 +24,6 @@ export const app: Translation["app"] = {
     description:
       "Vérifiez votre connexion et que le serveur fonctionne, puis réessayez.",
     server: "Serveur : {{origin}}",
-    changeServer: "Changer de serveur",
-    changingServer: "Changement de serveur…",
-    changeServerError:
-      "Impossible de changer de serveur. Réessayez ou redémarrez l’application.",
     details: "Détails de l’erreur",
   },
   notFound: {
@@ -69,30 +65,11 @@ export const app: Translation["app"] = {
     loadFailed: "Impossible de charger le chat partagé.",
   },
   accountMenu: {
-    serverUpdateAvailable: "Mise à jour du serveur disponible",
     profile: "Profil",
-    getMobileApp: "Obtenir l’app mobile",
     administration: "Administration",
-    releaseNotes: "Notes de version",
-    privacy: "Confidentialité",
     logOut: "Se déconnecter",
     logOutErrorTitle: "Échec de la déconnexion",
     logOutErrorFallback: "Réessayez dans un instant.",
-    versionTooltip: "Application de bureau v{{desktopVersion}}",
-    versionTooltipWithServer:
-      "Application de bureau v{{desktopVersion}} · Serveur v{{serverVersion}}",
-    updateDialog: {
-      descriptionCompose:
-        "Le serveur v{{version}} est disponible. Si votre fichier Compose épingle l’image de l’application, remplacez son tag par {{version}}. Exécutez ensuite ceci dans le répertoire Compose, avec podman compose si vous utilisez Podman.",
-      descriptionHost:
-        "Le serveur v{{version}} est disponible. Exécutez ceci sur l’hôte OvertChat.",
-      commandLabel: "Commande de mise à jour d’OvertChat",
-      copyCommand: "Copier la commande de mise à jour",
-      commandCopied: "Commande de mise à jour copiée",
-      copyErrorTitle: "Impossible de copier la commande de mise à jour",
-      copyErrorFallback: "Copiez la commande manuellement.",
-      viewReleaseNotes: "Voir les notes de version",
-    },
   },
   desktopUpdate: {
     checking: "Vérification…",
@@ -115,43 +92,8 @@ export const app: Translation["app"] = {
     later: "Plus tard",
     updateAndRestart: "Mettre à jour et redémarrer",
   },
-  windowControls: {
-    groupLabel: "Contrôles de la fenêtre",
-    minimizeLabel: "Réduire la fenêtre",
-    minimizeTitle: "Réduire",
-    maximizeLabel: "Agrandir la fenêtre",
-    maximizeTitle: "Agrandir",
-    restoreLabel: "Restaurer la fenêtre",
-    restoreTitle: "Restaurer",
-    closeLabel: "Fermer la fenêtre",
-    closeTitle: "Fermer",
-  },
   desktopShell: {
     connecting: "Connexion…",
-    connect: {
-      title: "Connectez-vous à votre serveur",
-      description:
-        "Saisissez l’adresse à laquelle vous ouvrez OvertChat dans votre navigateur.",
-      localRegionLabel: "Serveurs sur cet ordinateur",
-      localTitle: "Sur cet ordinateur",
-      checkAgain: "Vérifier à nouveau",
-      looking: "Recherche d’OvertChat…",
-      noneFound:
-        "Aucun serveur local trouvé. Vous pouvez saisir une adresse ci-dessous.",
-      found: "OvertChat trouvé sur cet ordinateur.",
-      serverVersion: "OvertChat {{version}}",
-      serverUpdateRequired: "Mise à jour du serveur requise",
-      desktopUpdateRequired: "Mise à jour de l’application de bureau requise",
-      connectAction: "Se connecter",
-      addressLabel: "Adresse du serveur",
-      continue: "Continuer",
-      noServerYet:
-        "Vous n’avez pas encore de serveur ? <setup>Installez-en un</setup>",
-      errors: {
-        connectFailed: "Impossible de se connecter au serveur. Réessayez.",
-        addressRequired: "Saisissez l’adresse de votre serveur.",
-      },
-    },
     reasons: {
       addressRequired:
         "Saisissez une adresse de serveur, par exemple chat.example.com.",
@@ -189,16 +131,13 @@ export const app: Translation["app"] = {
         "Impossible de vérifier le serveur. Réessayez ou changez l’adresse.",
       checking: "Vérification…",
       tryAgain: "Réessayer",
-      changeServer: "Changer de serveur",
     },
   },
   desktopNative: {
     menu: {
       about: "À propos de {{name}}",
-      checkForUpdates: "Rechercher les mises à jour…",
       settingsMac: "Réglages…",
       settings: "Paramètres",
-      changeServer: "Changer de serveur…",
       services: "Services",
       hide: "Masquer {{name}}",
       hideOthers: "Masquer les autres",
@@ -238,60 +177,8 @@ export const app: Translation["app"] = {
       minimize: "Réduire",
       zoom: "Zoom",
       bringAllToFront: "Tout ramener au premier plan",
-      help: "Aide",
-      website: "Site web d’OvertChat",
-      reportIssue: "Signaler un problème",
-    },
-    updates: {
-      title: "Mises à jour de l’application de bureau",
-      ready: "La version de l’application de bureau v{{version}} est prête à être installée.",
-      available: "La version de l’application de bureau v{{version}} est disponible.",
-      downloading:
-        "Téléchargement de la version de l’application de bureau v{{version}} en arrière-plan.",
-      none: "Aucune mise à jour compatible de l’application de bureau n’est disponible.",
-      installed: "Version de l’application de bureau installée : v{{version}}",
-      later: "Plus tard",
-      restart: "Redémarrer pour mettre à jour",
-      download: "Télécharger la mise à jour",
-      ok: "OK",
-      failedTitle: "Impossible de mettre à jour l’application de bureau",
-      failedDetail: "Essayez de rechercher à nouveau les mises à jour.",
-      failed: "Impossible de mettre à jour l’application de bureau. Réessayez.",
-      needsNewerServer:
-        "Cette mise à jour de l’application de bureau nécessite un serveur plus récent. Mettez d’abord à jour votre serveur OvertChat, ou demandez à son administrateur, puis recherchez à nouveau les mises à jour de l’application de bureau.",
-      serverNotSupportedYet:
-        "La dernière version de l’application de bureau ne prend pas encore en charge ce serveur. Réessayez lorsqu’une version compatible de l’application de bureau sera disponible.",
-    },
-    signIn: {
-      doneTitle: "Vous êtes connecté",
-      doneDetail: "Vous pouvez fermer cet onglet et revenir à OvertChat.",
-      failedTitle: "La connexion ne s’est pas terminée",
-      failedDetail:
-        "Revenez à OvertChat pour voir ce qui s’est passé et réessayez.",
     },
     aboutTagline: "Chat auto-hébergé pour modèles locaux et hébergés.",
-  },
-  mobileAppDialog: {
-    title: "OvertChat sur votre téléphone",
-    description: "Obtenez l’application ou connectez-vous sur votre téléphone.",
-    closeLabel: "Fermer la fenêtre de l’application mobile",
-    tabsLabel: "Application mobile",
-    getAppTab: "Obtenir l’application",
-    connectTab: "Connecter votre téléphone",
-    platformLabel: "Plateforme du téléphone",
-    downloadQrLabel: "Code QR de téléchargement {{store}}",
-    getItOn: "Disponible sur {{store}}",
-    scanWithCamera: "Scannez avec l’appareil photo de votre téléphone.",
-    serverAddress: "Adresse du serveur",
-    copyServerAddress: "Copier l’adresse du serveur",
-    serverAddressCopied: "Adresse du serveur copiée",
-    copyErrorTitle: "Impossible de copier l’adresse",
-    copyErrorDescription:
-      "Sélectionnez et copiez manuellement l’adresse du serveur.",
-    localOnlyHint:
-      "Pour utiliser OvertChat sur d’autres appareils, exécutez <code>overtchat setup</code> et choisissez <emphasis>Sur mon réseau domestique</emphasis>. Ouvrez ensuite l’adresse réseau affichée.",
-    serverQrLabel: "Code QR de connexion au serveur",
-    scanWithApp: "Scannez avec OvertChat.",
   },
   onboarding: {
     title: "Bienvenue dans OvertChat",
@@ -388,7 +275,7 @@ export const app: Translation["app"] = {
         notServerAddress:
           "Ce code n’est pas une adresse de serveur. Ouvrez Connecter votre téléphone dans la fenêtre mobile de l’application web et scannez ce code.",
         localOnly:
-          "Cette adresse ne fonctionne que sur le serveur. Exécutez overtchat setup et choisissez « Sur mon réseau domestique », puis ouvrez l’adresse réseau pour scanner à nouveau.",
+          "Cette adresse ne fonctionne que sur le Mac lui-même. Ouvrez l’adresse réseau du Mac et scannez à nouveau.",
         cameraMount:
           "Impossible de démarrer la caméra. Réessayez ou saisissez l’adresse du serveur manuellement.",
         openPermissions:

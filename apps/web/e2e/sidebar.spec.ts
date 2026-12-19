@@ -22,22 +22,8 @@ test("sidebar behavior stays consistent across desktop and mobile", async ({
   page,
 }) => {
   test.setTimeout(60_000);
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 1280, height: 720 });
-  const mockAppUpdate = (updateMethod?: "compose") =>
-    page.route("**/api/app-update", async (route) => {
-      await route.fulfill({
-        contentType: "application/json",
-        body: JSON.stringify({
-          currentVersion: "0.16.0",
-          latestVersion: "99.0.0",
-          updateAvailable: true,
-          ...(updateMethod ? { updateMethod } : {}),
-        }),
-      });
-    });
-  await mockAppUpdate();
   await page.goto(await setupUrl());
   await page.locator("#name").fill("Sidebar Admin");
   await page.locator("#email").fill("sidebar-admin@overtchat-test.local");
@@ -55,51 +41,6 @@ test("sidebar behavior stays consistent across desktop and mobile", async ({
   await expect(
     page.getByRole("menuitem", { name: "Administration" }),
   ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Server update available", exact: true }).click();
-  const updateDialog = page.getByRole("dialog", { name: "Server update available" });
-  await expect(updateDialog).toBeVisible();
-  await expect(updateDialog).toContainText(
-    "Server v99.0.0 is available. Run this on the OvertChat host.",
-  );
-  await expect(
-    updateDialog.getByLabel("OvertChat update command"),
-  ).toHaveText("overtchat update");
-  await updateDialog
-    .getByRole("button", { name: "Copy update command" })
-    .click();
-  await expect(
-    updateDialog.getByRole("button", { name: "Update command copied" }),
-  ).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-    .toBe("overtchat update");
-  await expect(
-    updateDialog.getByRole("link", { name: "View release notes" }),
-  ).toHaveAttribute("href", "https://overtchat.com/releases/");
-  await updateDialog.getByRole("button", { name: "Close" }).click();
-
-  await page.unroute("**/api/app-update");
-  await mockAppUpdate("compose");
-  await page.reload();
-  await page.getByRole("button", { name: "Server update available", exact: true }).click();
-  await expect(updateDialog).toContainText(
-    "If your Compose file pins the app image, change its tag to 99.0.0.",
-  );
-  await expect(
-    updateDialog.getByLabel("OvertChat update command"),
-  ).toHaveText("docker compose pull && docker compose up -d");
-  await updateDialog.getByRole("button", { name: "Close" }).click();
-  await page.unroute("**/api/app-update");
-  await mockAppUpdate();
-  await page.reload();
-
-  await accountButton.click();
-  await expect(page.getByRole("menuitem", { name: "Privacy" })).toHaveAttribute(
-    "href",
-    "https://overtchat.com/privacy/",
-  );
-  await expect(page.getByText(/^OvertChat v\d+\.\d+\.\d+$/)).toBeVisible();
   await page.keyboard.press("Escape");
 
   const desktopSidebar = page.locator("[data-desktop-sidebar]");
@@ -164,12 +105,6 @@ test("sidebar behavior stays consistent across desktop and mobile", async ({
     name: "Sidebar Admin",
   });
   await expect(mobileAccountButton).toBeVisible();
-  await drawer.getByRole("button", { name: "Server update available", exact: true }).click();
-  await expect(updateDialog).toBeVisible();
-  await expect(
-    updateDialog.getByLabel("OvertChat update command"),
-  ).toHaveText("overtchat update");
-  await updateDialog.getByRole("button", { name: "Close" }).click();
   await expect(drawer).toBeVisible();
 
   await drawer.getByRole("link", { name: "Sidebar Project", exact: true }).click();

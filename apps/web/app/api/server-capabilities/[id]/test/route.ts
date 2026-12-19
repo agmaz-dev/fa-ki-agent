@@ -66,7 +66,7 @@ export async function POST(
   const current = getServerCapability(id);
   if (draft.provider === "bundled" && !current.bundledInstalled) {
     return Response.json(
-      { error: `${id} is not installed on this server. Run: overtchat setup` },
+      { error: `${id} is not installed. Reinstall FA KI Agent.` },
       { status: 409 },
     );
   }

@@ -83,7 +83,7 @@ it("registers and updates the local Mac MCP server when its token file is presen
       .prepare("UPDATE mcp_servers SET config = ? WHERE name = 'Mac'")
       .run(JSON.stringify({
         transport: "http",
-        url: "http://host.docker.internal:5094/mcp",
+        url: "http://localhost:5094/mcp",
         headers: { Authorization: "Bearer old-token" },
       }));
     writeFileSync(tokenFile, "mac-tools-token-2\n");

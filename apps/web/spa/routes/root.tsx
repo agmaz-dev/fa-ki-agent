@@ -12,7 +12,6 @@ import { AppError } from "@/components/AppError";
 import { AuthFrame } from "@/components/auth/AuthFrame";
 import { TwoFactorPrompt } from "@/components/auth/TwoFactorPrompt";
 import { SignInRequestPrompt } from "@/components/auth/SignInRequestPrompt";
-import { DesktopServer } from "@/components/auth/DesktopServer";
 import { ScheduledTaskActivity } from "@/components/scheduled/ScheduledTaskActivity";
 import { Sidebar } from "@/components/Sidebar";
 import { desktopBridge } from "@/lib/desktop";
@@ -64,7 +63,7 @@ export const appRoute = createRoute({
 
 function AuthLayout() {
   return (
-    <AuthFrame footer={<DesktopServer />}>
+    <AuthFrame>
       <Outlet />
     </AuthFrame>
   );

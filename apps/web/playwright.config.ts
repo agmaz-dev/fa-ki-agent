@@ -28,7 +28,7 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    // Run the standalone server so CI exercises the same artifact the Docker image ships.
+    // Run the standalone server so CI exercises the same artifact the Mac app ships.
     // Static assets aren't bundled into the standalone tree, so copy them in first.
     command: isCI
       ? "mkdir -p .next/standalone/apps/web/.next .next/standalone/apps/web/public && cp -r .next/static .next/standalone/apps/web/.next/static && cp -r public/. .next/standalone/apps/web/public && node .next/standalone/apps/web/server.js"
@@ -37,8 +37,7 @@ export default defineConfig({
     reuseExistingServer: !isCI,
     timeout: 180 * 1000,
     env: {
-      // The standalone server binds to HOSTNAME, which Docker sets to the
-      // container ID. Listen everywhere, as the app image does.
+      // The standalone server binds to HOSTNAME; listen everywhere.
       HOSTNAME: "0.0.0.0",
       PORT: port,
       DATABASE_URL: path.resolve(__dirname, "data/test.db"),
@@ -49,7 +48,6 @@ export default defineConfig({
       // one above only serves a connector on this computer.
       EXTRA_TRUSTED_ORIGINS: "https://overtchat.e2e.test",
       OVERTCHAT_E2E_DISABLE_AUTH_RATE_LIMIT: "1",
-      OVERTCHAT_MANAGEMENT_SECRET: "e2e-management-secret-1234567890123456",
       SANDBOX_URL: e2eSandboxUrl,
       SANDBOX_TOKEN: e2eSandboxToken,
       OVERTCHAT_E2E_GOOGLE_ORIGIN: e2eGoogleOrigin,

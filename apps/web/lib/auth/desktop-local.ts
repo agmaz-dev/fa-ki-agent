@@ -43,7 +43,7 @@ function ensureLocalMacToolsMcp(): void {
   }
   if (
     existing.config.transport === "http" &&
-    /^http:\/\/(host\.docker\.internal|127\.0\.0\.1|localhost):5094\/mcp\/?$/.test(existing.config.url)
+    /^http:\/\/(127\.0\.0\.1|localhost):5094\/mcp\/?$/.test(existing.config.url)
   ) {
     const nextAuth = `Bearer ${token}`;
     if (

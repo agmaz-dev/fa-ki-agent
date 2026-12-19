@@ -459,20 +459,8 @@ test("runs code on an attachment, returns its files, and reuses them in a later 
   await handle.dblclick();
   await expect.poll(width).toBe(before);
 
-  // In the Windows app the window controls sit over the panel's corner, and
-  // the panel's own buttons stay clear of them.
-  await page.evaluate(() => {
-    document.documentElement.setAttribute("data-desktop-shell", "win32");
-    document.documentElement.style.setProperty("--desktop-window-controls-width", "138px");
-  });
-  const closeFile = (await panel.getByRole("button", { name: "Close file" }).boundingBox())!;
-  expect(closeFile.x + closeFile.width).toBeLessThanOrEqual(page.viewportSize()!.width - 138);
-  const chatHeader = page.locator("header[data-titlebar]:not([data-side-panel-header])");
-  await expect(chatHeader).toHaveCSS("padding-right", "12px");
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
-  await expect(chatHeader).toHaveCSS("padding-right", "150px");
-  await page.evaluate(() => document.documentElement.removeAttribute("data-desktop-shell"));
 
   // Everything survives a reload, and the files are in the library.
   await page.reload();

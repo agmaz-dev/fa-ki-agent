@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AuthFrame } from "@/components/auth/AuthFrame";
 import { Button } from "@/components/ui/button";
@@ -12,21 +11,6 @@ export function AppError({ error }: { error: unknown }) {
   const { t } = useTranslation();
   const bridge = desktopBridge();
   const origin = getApiOrigin();
-  const [changing, setChanging] = useState(false);
-  const [changeError, setChangeError] = useState("");
-
-  async function changeServer() {
-    setChanging(true);
-    setChangeError("");
-    try {
-      await bridge?.changeServer();
-    } catch {
-      setChangeError(t("app.error.changeServerError"));
-    } finally {
-      setChanging(false);
-    }
-  }
-
   return (
     <AuthFrame>
       <section className="space-y-5" aria-labelledby="app-error-title">
@@ -40,13 +24,7 @@ export function AppError({ error }: { error: unknown }) {
         <div className="flex flex-col gap-2">
           {/* A full reload also reruns the desktop's compatibility/connection check. */}
           <Button onClick={() => window.location.reload()}>{t("common.actions.tryAgain")}</Button>
-          {bridge && (
-            <Button variant="outline" disabled={changing} onClick={() => void changeServer()}>
-              {changing ? t("app.error.changingServer") : t("app.error.changeServer")}
-            </Button>
-          )}
         </div>
-        {changeError && <p role="alert" className="text-sm text-destructive">{changeError}</p>}
         {error instanceof Error && (
           <details className="text-sm text-muted-foreground">
             <summary className="cursor-pointer">{t("app.error.details")}</summary>

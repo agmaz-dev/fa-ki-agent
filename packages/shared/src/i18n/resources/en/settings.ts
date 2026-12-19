@@ -120,7 +120,7 @@ export const settings = {
       openBrowserFailed: "Couldn’t open browser",
       adminRequired: "Administrator access is required.",
       settingUnavailable: "This setting is unavailable. Check your server version.",
-      serviceNotInstalled: "This service is not installed. Run overtchat setup on the server.",
+      serviceNotInstalled: "This service is not installed. Reinstall FA KI Agent.",
     },
     index: {
       yourProfile: "Your profile",

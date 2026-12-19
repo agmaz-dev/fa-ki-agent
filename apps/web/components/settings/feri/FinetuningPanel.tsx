@@ -3,18 +3,24 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Brain, Check, FileText, Info, Plus, Trash2, X } from "lucide-react";
+import {
+  Brain,
+  FileText,
+  Info,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { SettingsChoiceGroup } from "@/components/settings/SettingsChoiceGroup";
-import { SettingsPage, SettingsPageHeader, SettingsRow, SettingsSection } from "@/components/settings/SettingsRows";
+import { SettingsPage, SettingsPageHeader } from "@/components/settings/SettingsRows";
 import { apiUrl } from "@/lib/api-url";
 import { chatListQuery } from "@/lib/queries/chats";
 import { useLocalStorage } from "@/lib/useLocalStorage";
 import {
-  type LocalModel,
   type TrainingState,
   type TunedModel,
   formatGb,

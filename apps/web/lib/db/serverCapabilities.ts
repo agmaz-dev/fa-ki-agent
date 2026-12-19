@@ -21,7 +21,7 @@ function installedCapabilityDefaults(): Set<string> {
         .filter(Boolean),
     );
   }
-  // Compatibility with the original Compose stack, where these were bundled.
+  // Defaults when no capability list is configured.
   return new Set([
     "search",
     "tts",
