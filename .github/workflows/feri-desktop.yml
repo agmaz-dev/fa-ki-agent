@@ -1,8 +1,7 @@
 name: FA KI Agent Desktop (Mac)
 
 # Baut die eigenständige Mac-App (Server, lokale KI, Sprache, Mac-Werkzeuge) als DMG
-# und legt sie im Release "desktop-aktuell" ab. Läuft auf jedem Mac mit Apple Silicon,
-# ohne Homebrew und ohne Docker.
+# und veröffentlicht sie für den genauen Commit auf main.
 
 on:
   workflow_dispatch:
@@ -86,19 +85,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           dmg="FA-KI-Agent-Mac.dmg"
-          ls -lh "$dmg"
+          tag="mac-$GITHUB_SHA"
+          test "$(stat -c %s "$dmg")" -lt 2147483648
           cat > notes.md <<EOF
-          Automatisch gebaut aus ${GITHUB_SHA::8}. Mac mit Apple Silicon, ab macOS 15.
+          Automatisch gebaut aus dem Commit $GITHUB_SHA auf main.
+          Für Apple Silicon ab macOS 15.
 
-          Installation: DMG öffnen, „FA KI Agent“ in „Programme“ ziehen, App öffnen.
-          Beim ersten Öffnen meldet macOS, dass die App nicht geprüft werden kann:
-          Systemeinstellungen → Datenschutz & Sicherheit → „Trotzdem öffnen“.
-          Die Dienste (lokale KI, Diktat, Mac-Werkzeuge) richtet die App beim Start selbst ein.
+          Installation: DMG öffnen, „FA KI Agent“ in „Programme“ ziehen und starten.
+          Bei einer macOS-Nachfrage die App unter „Systemeinstellungen → Datenschutz & Sicherheit“ bestätigen.
+          Sohee und „Eigene Stimme“ sind enthalten. Qwen lädt das Stimmenmodell beim ersten Start automatisch.
           EOF
-          if gh release view desktop-aktuell --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload desktop-aktuell "$dmg" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit desktop-aktuell --repo "$GITHUB_REPOSITORY" --notes-file notes.md
-          else
-            gh release create desktop-aktuell "$dmg" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-              --title "FA KI Agent Mac (aktuell)" --notes-file notes.md --latest=false
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "FA KI Agent Mac (${GITHUB_SHA::8})" --notes-file notes.md --draft
           fi
+          if [[ $(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft') == true ]]; then
+            gh release upload "$tag" "$dmg" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          fi
+          expected="sha256:$(sha256sum "$dmg" | cut -d' ' -f1)"
+          actual=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" \
+            --jq '.assets[] | select(.name == "FA-KI-Agent-Mac.dmg") | .digest')
+          test "$actual" = "$expected"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')" = "$GITHUB_SHA"

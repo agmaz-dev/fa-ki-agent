@@ -12,9 +12,13 @@ Eine eigenständige Mac-App (Apple Silicon, ab macOS 15) für KI-Chats, lokale M
 
 ## Installation
 
+[FA-KI-Agent-Mac.dmg herunterladen](https://github.com/agmaz-dev/fa-ki-agent/releases/latest/download/FA-KI-Agent-Mac.dmg)
+
 1. DMG öffnen und „FA KI Agent“ in „Programme“ ziehen.
-2. Beim ersten Mal per Rechtsklick → „Öffnen“ starten (die App ist nicht von Apple beglaubigt).
+2. App öffnen. Falls macOS eine Bestätigung verlangt, findest du sie unter „Systemeinstellungen → Datenschutz & Sicherheit“.
 3. Eigene Zugänge in den Einstellungen eintragen (OpenRouter, Hugging Face usw.). Für die Agenten die jeweiligen Programme (Claude Code, Codex …) selbst anmelden.
+
+Sohee und „Eigene Stimme“ sind in der DMG enthalten. Qwen lädt das Stimmenmodell beim ersten Start automatisch.
 
 KI-Modelle werden in der App unter „Lokale Modelle“ geladen und liegen in `~/KI-Modelle`.
 

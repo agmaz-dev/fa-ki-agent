@@ -102,9 +102,9 @@ env -i HOME="$HOME" PYTHONDONTWRITEBYTECODE=1 "$service_python" -m unittest disc
 PLAYWRIGHT_BROWSERS_PATH="$services/browser" "$service_python" -m playwright install --only-shell chromium
 
 # Use the official oMLX Sequoia release for the portable engine and Python layers.
+omlx_version=0.8.5
 omlx_source=${OVERTCHAT_OMLX_SOURCE:-}
 if [[ -z $omlx_source ]]; then
-  omlx_version=0.8.5
   omlx_sha256=ff087eba871e4394dab2427b296c080e93c139c83cb438e8c7d861193b339e5b
   omlx_dmg="$build_dir/oMLX-$omlx_version-macos15-sequoia.dmg"
   curl -fsSL --retry 3 -o "$omlx_dmg" \
@@ -124,6 +124,9 @@ if [[ -n ${omlx_mount:-} ]]; then
 fi
 find "$omlx" -name __pycache__ -type d -prune -exec rm -rf {} +
 printf 'oMLX inference engine (omlx, omlx_web) with bundled CPython 3.11 and MLX.\nLicensed under the Apache License 2.0.\n' > "$omlx/NOTICE.txt"
+curl -fsSL --retry 3 -o "$omlx/LICENSE.txt" \
+  "https://raw.githubusercontent.com/jundot/omlx/v$omlx_version/LICENSE"
+echo "de69b4352c9952cd5f0f4b8cb4584782a07f02c9ba82aeb5d496aa2b7fe5457d  $omlx/LICENSE.txt" | shasum -a 256 -c -
 env -i HOME="$HOME" PYTHONDONTWRITEBYTECODE=1 PYTHONHOME="$omlx/Python/cpython-3.11" PYTHONPATH="$omlx:$omlx/Python/framework-mlx-base/lib/python3.11/site-packages" \
   "$omlx/Python/cpython-3.11/bin/python3" -c "import omlx.cli, mlx.core"
 
@@ -153,6 +156,10 @@ rm -rf "$staging" "$build_dir/FA-KI-Agent-Mac.dmg"
 mkdir -p "$staging"
 ditto "$app" "$staging/FA KI Agent.app"
 ln -s /Applications "$staging/Programme"
-hdiutil create -volname "FA KI Agent" -srcfolder "$staging" -fs APFS -format ULMO \
+hdiutil create -volname "FA KI Agent" -srcfolder "$staging" -fs APFS -format UDZO \
   "$build_dir/FA-KI-Agent-Mac.dmg"
+if [[ $(stat -f %z "$build_dir/FA-KI-Agent-Mac.dmg") -ge 2147483648 ]]; then
+  echo "Die DMG überschreitet das GitHub-Release-Limit pro Datei (2 GiB)." >&2
+  exit 1
+fi
 echo "Fertig: $build_dir/FA-KI-Agent-Mac.dmg"
