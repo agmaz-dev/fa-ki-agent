@@ -3,6 +3,8 @@
 # für den angemeldeten Benutzer ein. Die App ruft das bei jedem Start auf:
 #   install.sh <Ordner overtchat-services in den App-Ressourcen>
 # Es werden keine persönlichen Daten mitgeliefert: Schlüssel entstehen hier neu.
+set -eu
+
 P="$1"
 R=$(dirname "$P")
 D="$HOME/.local/share/overtchat"
@@ -66,7 +68,7 @@ write_agent() { # Datei Label Log Umgebung(XML) Argumente...
 }
 
 env_pair() { printf '<key>%s</key><string>%s</string>' "$1" "$(xml "$2")"; }
-BASE_ENV="$(env_pair PYTHONUNBUFFERED 1)$(env_pair PATH /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin)"
+BASE_ENV="$(env_pair PYTHONDONTWRITEBYTECODE 1)$(env_pair PYTHONUNBUFFERED 1)$(env_pair PATH /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin)"
 
 agent="$A/de.agmaz.overtchatferi.localai.plist"
 if replaceable "$agent"; then
@@ -77,7 +79,7 @@ fi
 agent="$A/de.agmaz.overtchatferi.mactools.plist"
 if replaceable "$agent"; then
   write_agent "$agent" de.agmaz.overtchatferi.mactools "$D/mac-tools/mac-tools.log" \
-    "$BASE_ENV$(env_pair MAC_TOOLS_TOKEN_FILE "$D/mac-tools/token")" "$PY" "$D/mac-tools/server.py"
+    "$BASE_ENV$(env_pair PLAYWRIGHT_BROWSERS_PATH "$P/browser")$(env_pair MAC_TOOLS_TOKEN_FILE "$D/mac-tools/token")" "$PY" "$D/mac-tools/server.py"
 fi
 
 # Sprachdienst: nur einrichten, wenn es noch keinen funktionierenden gibt.
@@ -90,19 +92,28 @@ if [ "$speech_ok" = 0 ] && [ -f "$R/overtchat-speech/server.py" ]; then
   mkdir -p "$S"
   capabilities='["tts", "stt"]'
   if [ ! -f "$S/service.json" ] || ! grep -q "$capabilities" "$S/service.json"; then
-    token=$(openssl rand -hex 32)
-    (umask 077 && printf '{"port": 5093, "capabilities": %s, "token": "%s", "revision": "feri", "cache_directory": "%s"}\n' \
-      "$capabilities" "$token" "$D/apple-speech" > "$S/service.json")
+    (umask 077 && "$PY" - "$S/service.json" "$D/apple-speech" <<'PYTHON'
+import json
+from pathlib import Path
+import secrets
+import sys
+
+config = Path(sys.argv[1])
+pending = config.with_suffix(".tmp")
+pending.write_text(json.dumps({
+    "port": 5093, "capabilities": ["tts", "stt"], "token": secrets.token_hex(32),
+    "revision": "feri", "cache_directory": sys.argv[2],
+}) + "\n")
+pending.replace(config)
+PYTHON
+    )
   fi
+  chmod 600 "$S/service.json"
   for old in "$A"/com.overtchat.speech.*.plist; do
-    [ -f "$old" ] && [ "$old" != "$A/com.overtchat.speech.fe71.plist" ] && rm -f "$old"
+    if [ -f "$old" ] && [ "$old" != "$A/com.overtchat.speech.fe71.plist" ]; then
+      rm -f "$old"
+    fi
   done
   write_agent "$A/com.overtchat.speech.fe71.plist" com.overtchat.speech.fe71 "$D/apple-speech/speech.log" \
-    "$(env_pair PYTHONUNBUFFERED 1)" "$PY" "$R/overtchat-speech/server.py" --config "$S/service.json"
+    "$BASE_ENV" "$PY" "$R/overtchat-speech/server.py" --config "$S/service.json"
 fi
-
-# Browser für die Mac-Werkzeuge einmalig im Hintergrund laden.
-if [ ! -d "$HOME/Library/Caches/ms-playwright" ]; then
-  nohup "$PY" -m playwright install chromium >> "$D/mac-tools/mac-tools.log" 2>&1 &
-fi
-exit 0

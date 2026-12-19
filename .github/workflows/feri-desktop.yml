@@ -16,16 +16,26 @@ on:
       - "speech/apple/**"
       - ".github/workflows/feri-desktop.yml"
 
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/desktop/**"
+      - "apps/web/**"
+      - "packages/shared/**"
+      - "scripts/feri/**"
+      - "speech/apple/**"
+      - ".github/workflows/feri-desktop.yml"
+
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: feri-desktop
+  group: feri-desktop-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   mac:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
@@ -40,9 +50,8 @@ jobs:
       - run: npm run test -w apps/web -- lib/speech lib/db lib/auth lib/feri app/api/server-capabilities
       - name: Sprachdienst testen
         run: |
-          python3 -m venv "$RUNNER_TEMP/speech-tests"
-          "$RUNNER_TEMP/speech-tests/bin/pip" install -r speech/apple/requirements-test.txt
-          "$RUNNER_TEMP/speech-tests/bin/python" -m unittest discover -s speech/apple -p 'test_*.py'
+          uv run --no-project --python 3.12.12 --with-requirements speech/apple/requirements-test.txt \
+            python -m unittest discover -s speech/apple -p 'test_*.py'
       - name: Web-App bauen
         env:
           DATABASE_URL: ":memory:"
@@ -52,20 +61,44 @@ jobs:
         run: npm run build -w apps/web -- --webpack
       - name: Mac-App und DMG bauen
         run: bash scripts/feri/package-mac-coreml.sh "$RUNNER_TEMP/feri"
+      - name: Fertige DMG prüfen
+        run: bash scripts/feri/check-mac-dmg.sh "$RUNNER_TEMP/feri/FA-KI-Agent-Mac.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FA-KI-Agent-Mac
+          path: ${{ runner.temp }}/feri/FA-KI-Agent-Mac.dmg
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: mac
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: FA-KI-Agent-Mac
       - name: DMG veröffentlichen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          dmg="$RUNNER_TEMP/feri/FA-KI-Agent-Mac.dmg"
+          dmg="FA-KI-Agent-Mac.dmg"
           ls -lh "$dmg"
           cat > notes.md <<EOF
-          Automatisch gebaut aus ${GITHUB_SHA::8}. Mac mit Apple Silicon, ab macOS 14.
+          Automatisch gebaut aus ${GITHUB_SHA::8}. Mac mit Apple Silicon, ab macOS 15.
 
           Installation: DMG öffnen, „FA KI Agent“ in „Programme“ ziehen, App öffnen.
           Beim ersten Öffnen meldet macOS, dass die App nicht geprüft werden kann:
           Systemeinstellungen → Datenschutz & Sicherheit → „Trotzdem öffnen“.
           Die Dienste (lokale KI, Diktat, Mac-Werkzeuge) richtet die App beim Start selbst ein.
           EOF
-          gh release delete desktop-aktuell --yes --cleanup-tag || true
-          gh release create desktop-aktuell "$dmg" --title "FA KI Agent Mac (aktuell)" \
-            --notes-file notes.md --latest=false
+          if gh release view desktop-aktuell --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload desktop-aktuell "$dmg" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit desktop-aktuell --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          else
+            gh release create desktop-aktuell "$dmg" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "FA KI Agent Mac (aktuell)" --notes-file notes.md --latest=false
+          fi

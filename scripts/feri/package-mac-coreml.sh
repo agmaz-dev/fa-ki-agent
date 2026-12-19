@@ -41,7 +41,7 @@ swift_args=(--package-path speech/apple/coreml --scratch-path "$build_dir/swift"
   -Xswiftc -swift-version -Xswiftc 5)
 swift build --build-system native "${swift_args[@]}" || swift build "${swift_args[@]}"
 
-package_args=(--arm64 --config.directories.output="$build_dir/desktop" --config.mac.minimumSystemVersion=14.0)
+package_args=(--arm64 --config.directories.output="$build_dir/desktop" --config.mac.minimumSystemVersion=15.0)
 if [[ -n ${OVERTCHAT_ELECTRON_DIST:-} ]]; then
   package_args+=(--config.electronDist="$OVERTCHAT_ELECTRON_DIST")
 fi
@@ -92,21 +92,39 @@ chmod 755 "$services/install.sh"
 cp scripts/feri/local-ai/server.py "$services/local-ai-server.py"
 cp scripts/feri/mac-tools/server.py "$services/mac-tools-server.py"
 git rev-parse --short HEAD > "$services/VERSION" 2>/dev/null || date +%Y%m%d%H%M > "$services/VERSION"
-env -i HOME="$HOME" "$services/python/bin/python3.12" -c "import mlx.core, mlx_lm, mlx_vlm, huggingface_hub, fastapi, uvicorn, mcp, playwright"
+service_python="$services/python/bin/python3.12"
+env -i HOME="$HOME" "$service_python" -c \
+  "import av, imageio_ffmpeg, mlx.core, mlx_lm, mlx_vlm, huggingface_hub, fastapi, uvicorn, mcp, playwright; from mlx_audio.tts.utils import load_model"
+env -i HOME="$HOME" PYTHONDONTWRITEBYTECODE=1 "$service_python" -m unittest discover -s speech/apple -p 'test_*.py'
 
-# Eingebaute oMLX-Engine (Apache 2.0): Python, omlx und omlx_web unverändert übernehmen.
-# Quelle: OVERTCHAT_OMLX_SOURCE, sonst die installierte OvertChat-App, sonst oMLX.app.
+# The tools use Playwright's headless Chromium. Ship the version installed by
+# the bundled Playwright so the first launch has no browser download to finish.
+PLAYWRIGHT_BROWSERS_PATH="$services/browser" "$service_python" -m playwright install --only-shell chromium
+
+# Use the official oMLX Sequoia release for the portable engine and Python layers.
 omlx_source=${OVERTCHAT_OMLX_SOURCE:-}
-for candidate in "/Applications/FA KI Agent.app/Contents/Resources/overtchat-omlx" /Applications/oMLX.app/Contents/Resources; do
-  [[ -z $omlx_source && -d "$candidate/omlx" ]] && omlx_source=$candidate
-done
-test -d "${omlx_source:?Quelle der oMLX-Engine fehlt (OVERTCHAT_OMLX_SOURCE)}/omlx"
+if [[ -z $omlx_source ]]; then
+  omlx_version=0.8.5
+  omlx_sha256=ff087eba871e4394dab2427b296c080e93c139c83cb438e8c7d861193b339e5b
+  omlx_dmg="$build_dir/oMLX-$omlx_version-macos15-sequoia.dmg"
+  curl -fsSL --retry 3 -o "$omlx_dmg" \
+    "https://github.com/jundot/omlx/releases/download/v$omlx_version/oMLX-$omlx_version-macos15-sequoia.dmg"
+  echo "$omlx_sha256  $omlx_dmg" | shasum -a 256 -c -
+  omlx_mount=$(mktemp -d "$build_dir/omlx-mount.XXXXXX")
+  hdiutil attach -nobrowse -readonly -mountpoint "$omlx_mount" "$omlx_dmg"
+  trap 'hdiutil detach "$omlx_mount"' EXIT
+  omlx_source="$omlx_mount/oMLX.app/Contents/Resources"
+fi
 omlx="$resources/overtchat-omlx"
 mkdir -p "$omlx"
 for part in Python omlx omlx_web; do ditto "$omlx_source/$part" "$omlx/$part"; done
+if [[ -n ${omlx_mount:-} ]]; then
+  hdiutil detach "$omlx_mount"
+  trap - EXIT
+fi
 find "$omlx" -name __pycache__ -type d -prune -exec rm -rf {} +
 printf 'oMLX inference engine (omlx, omlx_web) with bundled CPython 3.11 and MLX.\nLicensed under the Apache License 2.0.\n' > "$omlx/NOTICE.txt"
-env -i HOME="$HOME" PYTHONHOME="$omlx/Python/cpython-3.11" PYTHONPATH="$omlx:$omlx/Python/framework-mlx-base/lib/python3.11/site-packages" \
+env -i HOME="$HOME" PYTHONDONTWRITEBYTECODE=1 PYTHONHOME="$omlx/Python/cpython-3.11" PYTHONPATH="$omlx:$omlx/Python/framework-mlx-base/lib/python3.11/site-packages" \
   "$omlx/Python/cpython-3.11/bin/python3" -c "import omlx.cli, mlx.core"
 
 # llama.cpp für GGUF-Modelle: offizielles Release, Prüfsumme fest, nur llama-server + Bibliotheken.

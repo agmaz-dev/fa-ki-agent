@@ -44,7 +44,7 @@ if (!app.requestSingleInstanceLock()) {
     loadSettings(!local);
     if (local) {
       try {
-        await installBundledServices(app.getPath("userData"));
+        await installBundledServices();
         await startLocalBackend(app.getPath("userData"));
       } catch (error) {
         dialog.showErrorBox("FA KI Agent", error instanceof Error ? error.message : String(error));

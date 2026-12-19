@@ -1,6 +1,6 @@
 # FA KI Agent
 
-Eine eigenständige Mac-App (Apple Silicon, ab macOS 14) für KI-Chats, lokale Modelle, Sprache und Coding-Agenten. Alles läuft auf dem eigenen Mac, ohne Docker und ohne eigenen Server.
+Eine eigenständige Mac-App (Apple Silicon, ab macOS 15) für KI-Chats, lokale Modelle, Sprache und Coding-Agenten. Alles läuft auf dem eigenen Mac, ohne Docker und ohne eigenen Server.
 
 ## Was drin ist
 
