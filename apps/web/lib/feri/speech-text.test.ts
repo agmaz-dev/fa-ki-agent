@@ -57,3 +57,13 @@ describe("pcm16ToFloat", () => {
     expect(Array.from(leftover)).toEqual([0x7f]);
   });
 });
+
+describe("takeCompleteSentences with numbers", () => {
+  it("does not split after an ordinal or a date", () => {
+    const { sentences, rest } = takeCompleteSentences(
+      "Der Termin ist am 19. Dezember um zehn Uhr. Er belegte den 2. Platz in der Liga. Danach ",
+    );
+    expect(sentences).toEqual(["Der Termin ist am 19. Dezember um zehn Uhr.", "Er belegte den 2. Platz in der Liga."]);
+    expect(rest).toBe("Danach ");
+  });
+});

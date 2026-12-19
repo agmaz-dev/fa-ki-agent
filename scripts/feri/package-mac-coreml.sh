@@ -53,7 +53,7 @@ resources="$app/Contents/Resources"
 # Sprachdienst mit CoreML-Diktat.
 speech="$resources/overtchat-speech"
 mkdir -p "$speech/parakeet"
-cp speech/apple/server.py "$speech/"
+cp speech/apple/server.py speech/apple/german_speech.py "$speech/"
 ditto speech/apple/voices "$speech/voices"
 cp "$build_dir/swift/release/OvertChatParakeet" "$speech/parakeet/"
 cp "$build_dir/swift/checkouts/FluidAudio/LICENSE" "$speech/parakeet/FluidAudio-LICENSE.txt"

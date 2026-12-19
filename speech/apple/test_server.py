@@ -206,7 +206,7 @@ class QwenTtsTests(unittest.TestCase):
 class AbbreviationTests(unittest.TestCase):
     def test_abbreviations_are_spoken_in_full(self):
         self.assertEqual(server.expand_abbreviations("Obst, z. B. Äpfel, d.h. gesund usw."),
-                         "Obst, zum Beispiel Äpfel, das heißt gesund und so weiter")
+                         "Obst, zum Beispiel Äpfel, das heißt gesund und so weiter.")
         self.assertEqual(server.expand_abbreviations("Ca. 5 Mio. Euro"), "Circa 5 Millionen Euro")
         self.assertEqual(server.expand_abbreviations("Das Herz. Bald"), "Das Herz. Bald")
 
@@ -283,3 +283,33 @@ class OwnVoiceTests(unittest.TestCase):
                 response = client.post("/v1/audio/speech", json={"input": "Hallo", "voice": voice, "response_format": "pcm"})
                 self.assertEqual(response.status_code, 200)
         self.assertEqual(FakeModels.spoken_voices, ["eigene", "sohee"])
+
+
+class SpokenGermanTests(unittest.TestCase):
+    def test_numbers_money_dates_and_law_are_spoken(self):
+        from german_speech import speakable
+        cases = {
+            "Das kostet 1.250 Euro.": "Das kostet eintausendzweihundertfünfzig Euro.",
+            "Nur 12,50 € inkl. MwSt.": "Nur zwölf Euro fünfzig inklusive Mehrwertsteuer.",
+            "Laut § 5 Abs. 2 S. 1 BGB.": "Laut Paragraf fünf Absatz zwei Satz eins BGB.",
+            "Am 19.12.2026 um 14:30 Uhr.": "Am neunzehnten Dezember zweitausendsechsundzwanzig um vierzehn Uhr dreißig.",
+            "Im Jahr 1985 waren es 3,5 %.": "Im Jahr neunzehnhundertfünfundachtzig waren es drei Komma fünf Prozent.",
+            "Er kam nach 1 Woche auf den 2. Platz.": "Er kam nach einer Woche auf den zweiten Platz.",
+            "Version 3.5.1": "Version drei Punkt fünf Punkt eins",
+            "Es hat -5 °C.": "Es hat minus fünf Grad Celsius.",
+        }
+        for written, said in cases.items():
+            self.assertEqual(speakable(written), said)
+
+    def test_speech_uses_spoken_german(self):
+        class FakeQwen:
+            calls = []
+
+            def generate(self, **kwargs):
+                self.calls.append(kwargs)
+                return iter(())
+
+        models = server.Models.__new__(server.Models)
+        models.qwen = FakeQwen()
+        list(models.speech("Es sind 2 Tage.", "sohee", 1.0))
+        self.assertEqual(FakeQwen.calls[0]["text"], "Es sind zwei Tage.")

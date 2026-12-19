@@ -265,3 +265,10 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - Altes CustomVoice-Modell (1,8 GB) auf Feridun's Wunsch gelöscht; Sprachdienst-Ordner jetzt 2,6 GB.
 - Tests: Sprachdienst 16 grün, Web 79 (speech/feri/settings), Shared 50, Typprüfung 4/4. Installiert als VERSION `<hash>-fa9`. Beide Stimmen live geprüft (Parakeet erkennt die Sätze).
 - Offen: Der Schalter in der Oberfläche wurde nicht per Klick getestet. Bei Neuinstallation lädt der Dienst das Base-Modell beim ersten Start aus dem Netz.
+
+## Zahlen, Paragrafen und Zeichen richtig vorlesen (19.12.2026, gebaut und installiert)
+- Neu: `speech/apple/german_speech.py` (`speakable`), wird vom Sprachdienst vor jedem Sprechen aufgerufen und ins App-Paket kopiert. Schreibt aus: Zahlen (1.250, 3,5, 2.500.000), Jahreszahlen (1985 → neunzehnhundert…), Datum (19.12.2026, 3. Oktober, ISO), Uhrzeiten und Zeitspannen (14:30, 9–17 Uhr), Geld (€, $, £, CHF, Cent), Prozent/Promille, Einheiten (km, kg, GB, °C, h, km/h …), Ordnungszahlen mit Endung nach Artikel („am 3.“ → „am dritten“, Aufzählungen „1.“ → „Erstens,“), „ein/eine/einer/einen“ vor Nomen nach Präposition, Brüche, Rechenzeichen, Bereiche, Minus, Telefonnummern (Ziffern), Versionsnummern, Rechtsverweise (§/§§, Abs., S. = Satz im Rechtszusammenhang sonst Seite, Art., lit., Hs., ff., i. V. m., Rn., SGB II mit römischen Zahlen), viele Abkürzungen, Zeichen (&, +, =, →, /, Markdown, Links).
+- Abkürzung am Satzende behält den Punkt („inkl. MwSt.“).
+- Live-Gespräch (`apps/web/lib/feri/speech-text.ts`): kein Satzende mehr nach „19.“, „2.“ usw., wenn Monat, Ordnungs-Nomen, Kleinwort oder Zahl folgt.
+- Tests: Sprachdienst 18, Vitest speech-text 9. Installiert als VERSION `<hash>-fa10`.
+- Offen: Feridun's eigene Stimme hallt (Raumhall aus der Aufnahme). Vorschlag: Aufnahme mit Resemble Enhance verbessern oder neu, nah am Mikrofon in einem Raum mit vielen Stoffen aufnehmen; dann neue `eigene.wav`/`.json` erzeugen.

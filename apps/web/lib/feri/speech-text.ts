@@ -28,6 +28,9 @@ export function expandAbbreviations(text: string): string {
   return out;
 }
 
+const ORDINAL_FOLLOWER =
+  /^(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Jan\.|Feb\.|Okt\.|Nov\.|Dez\.|Platz|Stock|Etage|Klasse|Mal|Quartal|Jahrhundert|Kapitel|Auflage|Liga|Advent|Geburtstag|Weltkrieg|Halbjahr|Semester|Spieltag|Runde|\p{Ll}|\d)/u;
+
 /**
  * Splits complete sentences off the front of a streaming buffer. A sentence only ends at
  * punctuation followed by whitespace, so a buffer ending in "z." waits for the next chunk.
@@ -42,6 +45,19 @@ export function takeCompleteSentences(text: string): { sentences: string[]; rest
     const sentence = match[1].trim();
     // An abbreviation at the very end of the buffer may still be incomplete ("z." before " B.").
     if (/(?:^|[\s(])\p{L}{1,4}\.$/u.test(sentence) && rest.slice(match[0].length).trim() === "") break;
+    // "am 19. Dezember", "der 3. Platz", "§ 5 Abs. 2": a number with a full stop is no sentence end
+    // when a month, a lowercase word, an ordinal noun or another number follows (or nothing yet).
+    if (/(?:^|[\s(§])\d{1,4}\.$/u.test(sentence)) {
+      const after = rest.slice(match[0].length);
+      if (after.trim() === "" || ORDINAL_FOLLOWER.test(after)) {
+        const more = rest.slice(match[0].length).match(pattern);
+        if (!more) break;
+        const joined = `${sentence} ${more[1].trim()}`;
+        sentences.push(joined);
+        rest = rest.slice(match[0].length + more[0].length);
+        continue;
+      }
+    }
     sentences.push(sentence);
     rest = rest.slice(match[0].length);
   }

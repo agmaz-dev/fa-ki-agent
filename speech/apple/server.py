@@ -26,6 +26,8 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from german_speech import expand_abbreviations, speakable  # noqa: F401  (spoken German)
+
 TTS_MODEL = "qwen3"
 TTS_MODELS = {"qwen3"}
 TTS_VOICE = "sohee"
@@ -136,28 +138,6 @@ def wav_header() -> bytes:
 
 STT_IDLE_SECONDS = 120
 
-# German abbreviations are spoken in full ("z. B." -> "zum Beispiel"), also when written without spaces.
-ABBREVIATIONS = [
-    ("z. B.", "zum Beispiel"), ("z. T.", "zum Teil"), ("d. h.", "das heißt"), ("u. a.", "unter anderem"),
-    ("u. U.", "unter Umständen"), ("v. a.", "vor allem"), ("o. Ä.", "oder Ähnliches"), ("o. ä.", "oder ähnliches"),
-    ("s. o.", "siehe oben"), ("s. u.", "siehe unten"), ("i. d. R.", "in der Regel"), ("m. E.", "meines Erachtens"),
-    ("bzw.", "beziehungsweise"), ("usw.", "und so weiter"), ("etc.", "et cetera"), ("ca.", "circa"),
-    ("evtl.", "eventuell"), ("ggf.", "gegebenenfalls"), ("inkl.", "inklusive"), ("zzgl.", "zuzüglich"),
-    ("vgl.", "vergleiche"), ("sog.", "sogenannte"), ("bspw.", "beispielsweise"), ("Nr.", "Nummer"),
-    ("Dr.", "Doktor"), ("Prof.", "Professor"), ("Str.", "Straße"), ("Tel.", "Telefon"), ("Mio.", "Millionen"),
-    ("Mrd.", "Milliarden"), ("gem.", "gemäß"), ("Abs.", "Absatz"), ("Jh.", "Jahrhundert"),
-]
-
-
-def _abbreviation_pattern(short: str) -> str:
-    import re
-    parts = [re.escape(p) for p in short.split(" ")]
-    first = parts[0][0]
-    if first.islower():
-        parts[0] = f"[{first}{first.upper()}]" + parts[0][1:]
-    return r"(?<![\wÄÖÜäöüß])" + r"\s*".join(parts)
-
-
 def qwen_token_limit(text: str) -> int:
     """Upper bound for Qwen3-TTS codec frames (12.5 per second of audio).
 
@@ -190,14 +170,6 @@ def available_voices() -> dict[str, dict]:
                     "temperature": float(temperature) if isinstance(temperature, (int, float)) else None,
                 }
     return voices
-
-
-def expand_abbreviations(text: str) -> str:
-    import re
-    for short, full in ABBREVIATIONS:
-        text = re.sub(_abbreviation_pattern(short),
-                      lambda m, full=full: full[0].upper() + full[1:] if m.group(0)[0].isupper() else full, text)
-    return text
 
 
 class Models:
@@ -236,7 +208,7 @@ class Models:
 
     def speech(self, text: str, voice: str, speed: float):
         """Speak sentence by sentence so playback starts before the whole answer is ready."""
-        text = expand_abbreviations(text)
+        text = speakable(text)
         voices = available_voices()
         yield from self.qwen_speech(text, voices.get((voice or "").lower()) or voices[TTS_VOICE])
 
