@@ -18,9 +18,9 @@ Eine eigenständige Mac-App (Apple Silicon, ab macOS 15) für KI-Chats, lokale M
 2. App öffnen. Falls macOS eine Bestätigung verlangt, findest du sie unter „Systemeinstellungen → Datenschutz & Sicherheit“.
 3. Bei den gewünschten Diensten anmelden oder eigene Zugangsschlüssel in den Einstellungen eintragen.
 
-Sohee und „Eigene Stimme“ sind in der DMG enthalten. Beim ersten Start lädt FA KI Agent das Qwen-Stimmenmodell, ein lokales Standard-Chatmodell und die externen Agentenprogramme automatisch. Die Anmeldung bei den Anbietern erfolgt anschließend mit dem eigenen Konto.
+Sohee und „Eigene Stimme“ sind in der DMG enthalten. Beim ersten Start lädt FA KI Agent das Qwen-Stimmenmodell automatisch. Chatmodelle und externe Agentenprogramme installierst du selbst. Die App erkennt bereits installierte Agentenprogramme.
 
-Bei einem Update werden vorhandene Chatdaten und Einstellungen in die neuen App-Ordner verschoben. Wenn am neuen Ort bereits Daten liegen, bleibt das bisherige Profil in einem Ordner „FA KI Agent Migration“ erhalten. Frühere Startdateien dieser App werden aus LaunchAgents verschoben.
+Beim ersten Start werden die alten OvertChat-Datenordner und Startdateien in den Papierkorb verschoben. Die App übernimmt daraus keine Chats, Einstellungen oder Schlüssel. Den Ordner für deine vorhandenen KI-Modelle lässt die App unverändert.
 
 KI-Modelle werden in der App unter „Lokale Modelle“ geladen und liegen in `~/KI-Modelle`.
 

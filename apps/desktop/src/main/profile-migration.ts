@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 function commandStatus(program: string, args: string[]): number {
@@ -13,51 +13,44 @@ function commandStatus(program: string, args: string[]): number {
   }
 }
 
-export function migrateLegacyProfile(
+export async function discardLegacyProfile(
   home: string,
   appData: string,
-  userData: string,
+  trash: (file: string) => Promise<void>,
   run = commandStatus,
-): void {
+): Promise<void> {
   const sources = [
-    [path.join(appData, "overtchat-feri"), userData, "App-Daten"],
-    [path.join(home, ".local/share/overtchat"), path.join(home, ".local/share/fa-ki-agent"), "Dienst-Daten"],
-  ];
+    path.join(appData, "overtchat-feri"),
+    path.join(home, ".local/share/overtchat"),
+  ].filter((source) => {
+    const stat = lstatSync(source, { throwIfNoEntry: false });
+    return stat?.isDirectory() || stat?.isSymbolicLink();
+  });
   const launchAgents = path.join(home, "Library/LaunchAgents");
-  const oldAgents = existsSync(launchAgents) ? readdirSync(launchAgents).filter((file) =>
-    /^com\.overtchat\.speech\.[a-f0-9]+\.plist$/.test(file) ||
-    /^de\.agmaz\.overtchatferi\.(?:localai|mactools|voice)\.plist$/.test(file),
-  ) : [];
-  if (!sources.some(([source]) => existsSync(source)) && !oldAgents.length) return;
+  const oldAgents = existsSync(launchAgents)
+    ? readdirSync(launchAgents, { withFileTypes: true })
+      .filter((entry) => (entry.isFile() || entry.isSymbolicLink()) &&
+        /^(?:com\.overtchat\.speech|de\.agmaz\.overtchatferi)\..+\.plist$/.test(entry.name))
+      .map((entry) => entry.name)
+    : [];
+  if (!sources.length && !oldAgents.length) return;
 
-  // A legacy desktop instance owns its SQLite connection and service ports.
+  // A legacy desktop instance may still own its SQLite connection.
   if (run("/usr/sbin/lsof", ["-tiTCP:14718", "-sTCP:LISTEN"]) === 0) {
-    throw new Error("Bitte beende die bisherige FA KI Agent App, bevor die Daten übernommen werden.");
+    throw new Error("Bitte beende die bisherige FA KI Agent App, bevor die alten Dateien entfernt werden.");
   }
 
-  let backup: string | undefined;
-  function backupPath(name: string) {
-    backup ??= mkdtempSync(path.join(appData, "FA KI Agent Migration-"));
-    return path.join(backup, name);
-  }
-
-  const domain = `gui/${process.getuid!()}`;
+  const uid = process.getuid!();
   for (const file of oldAgents) {
-    const target = `${domain}/${file.slice(0, -".plist".length)}`;
-    if (run("/bin/launchctl", ["print", target]) === 0 &&
-        run("/bin/launchctl", ["bootout", target]) !== 0) {
-      throw new Error(`Der frühere Dienst ${file} konnte nicht beendet werden.`);
+    for (const domain of [`gui/${uid}`, `user/${uid}`]) {
+      const target = `${domain}/${file.slice(0, -".plist".length)}`;
+      if (run("/bin/launchctl", ["print", target]) === 0 &&
+          run("/bin/launchctl", ["bootout", target]) !== 0) {
+        throw new Error(`Der frühere Dienst ${file} konnte nicht beendet werden.`);
+      }
     }
-    renameSync(path.join(launchAgents, file), backupPath(file));
+    await trash(path.join(launchAgents, file));
   }
 
-  for (const [source, target, label] of sources) {
-    if (!existsSync(source)) continue;
-    if (lstatSync(source).isDirectory() && !existsSync(target)) {
-      mkdirSync(path.dirname(target), { recursive: true });
-      renameSync(source, target);
-    } else {
-      renameSync(source, backupPath(label));
-    }
-  }
+  for (const source of sources) await trash(source);
 }

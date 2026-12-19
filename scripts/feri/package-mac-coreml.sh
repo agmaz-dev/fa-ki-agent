@@ -69,9 +69,6 @@ ditto apps/web/.next/static "$backend/apps/web/.next/static"
 ditto apps/web/public "$backend/apps/web/public"
 test -f "$backend/apps/web/drizzle/meta/_journal.json"
 python3 scripts/feri/bundle-local-node.py "$node_bin" "$backend/runtime"
-npm_root=$(python3 -c 'from pathlib import Path; import shutil; print(Path(shutil.which("npm")).resolve().parent.parent)')
-test -f "$npm_root/bin/npm-cli.js"
-ditto "$npm_root" "$backend/runtime/npm"
 env -i HOME="$HOME" PATH=/usr/bin:/bin "$backend/runtime/bin/node" -e '
   const root = require("node:path").resolve(process.argv[1]);
   const Database = require(require.resolve("better-sqlite3", { paths: [root] }));
@@ -91,7 +88,6 @@ uv pip install --python "$services/python/bin/python3.12" --break-system-package
   -r scripts/feri/services/requirements.txt
 find "$services/python" -name __pycache__ -type d -prune -exec rm -rf {} +
 cp scripts/feri/installer/install-services.sh "$services/install.sh"
-cp scripts/feri/installer/install-agents.sh "$services/install-agents.sh"
 chmod 755 "$services/install.sh"
 cp scripts/feri/local-ai/server.py "$services/local-ai-server.py"
 cp scripts/feri/mac-tools/server.py "$services/mac-tools-server.py"

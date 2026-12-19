@@ -60,8 +60,7 @@ LLAMA_PORT = 5097
 VLM_PORT = 5098
 TOKEN_FILE = os.environ.get("LOCAL_AI_TOKEN_FILE", str(STATE_DIR / "token"))
 
-for d in (MODELS_DIR, TUNED_DIR, JOBS_DIR):
-    d.mkdir(parents=True, exist_ok=True)
+JOBS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def token() -> str:
@@ -640,7 +639,7 @@ def list_downloads() -> list[dict]:
     with dl_lock:
         jobs = [dict(job) for job in downloads.values()]
     known = {job["path"] for job in jobs}
-    for target in MODELS_DIR.iterdir():
+    for target in MODELS_DIR.iterdir() if MODELS_DIR.is_dir() else ():
         if not target.is_dir() or str(target) in known:
             continue
         meta = read_meta(target)
@@ -1421,6 +1420,7 @@ class Training:
             adapters = self._best_adapter()
             if not (adapters / "adapters.safetensors").exists():
                 raise RuntimeError("Es gibt noch keinen gespeicherten Zwischenstand.")
+            TUNED_DIR.mkdir(parents=True, exist_ok=True)
             folder = TUNED_DIR / f"{st['baseName']} · {st['name']} (angepasst)".replace("/", "-")
             if folder.exists():
                 folder = Path(f"{folder} {datetime.now():%H%M%S}")
@@ -2601,31 +2601,11 @@ class Handler(BaseHTTPRequestHandler):
         self._json(404, {"error": "not found"})
 
 
-def prepare_default_model():
-    marker = STATE_DIR / "standard-model-configured"
-    if marker.exists():
-        return
-    if list_models():
-        marker.touch()
-        return
-    target = MODELS_DIR / safe_name("ggml-org/Qwen3-0.6B-GGUF")
-    try:
-        job = start_download("ggml-org/Qwen3-0.6B-GGUF", "gguf", "Qwen3 0.6B", "", "Q4_0")
-        while downloads.get(job["id"], {}).get("status") in ACTIVE_DOWNLOADS:
-            time.sleep(1)
-        if target.is_dir() and not read_meta(target).get("downloading") and any(target.glob("*.gguf")):
-            marker.touch()
-    except (OSError, ValueError) as error:
-        log("Standardmodell konnte nicht eingerichtet werden:", error)
-
-
 def main():
     if not Path(TOKEN_FILE).exists():
         Path(TOKEN_FILE).write_text(uuid.uuid4().hex + uuid.uuid4().hex)
         os.chmod(TOKEN_FILE, 0o600)
     _load_team_chats()
-    if os.environ.get("FA_KI_AGENT_PREPARE_DEFAULT_MODEL") == "1":
-        threading.Thread(target=prepare_default_model, daemon=True).start()
     log(f"Lokale KI läuft auf {HOST}:{PORT}, Modelle in {BASE}")
     def stop_service(_signum, _frame):
         raise SystemExit(0)
