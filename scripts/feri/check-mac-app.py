@@ -3,6 +3,7 @@
 import contextlib
 import json
 from pathlib import Path
+import re
 import socket
 import subprocess
 import sys
@@ -105,6 +106,22 @@ try:
                    for event in result), json.dumps(result)[:1000]
         print("Installierte Electron-App gestartet. Der Chat im App-Fenster erhielt eine lokale Antwort.",
               flush=True)
+
+        page.get_by_role("button", name=re.compile(r"^(Agenten|Agents)$")).click()
+        for slot in ("", " 2", " 3"):
+            name = re.compile(rf"^(Lokales Modell|Local model){slot}$")
+            page.get_by_role("combobox", name=name).wait_for(state="visible")
+            group = page.get_by_role("radiogroup", name=name)
+            group.get_by_role("radio", name=re.compile(r"^(Leiter|Lead)$")).wait_for(state="visible")
+            group.get_by_role("radio", name=re.compile(r"^(Helfer|Helper)$")).wait_for(state="visible")
+        page.get_by_role("radio", name=re.compile(r"^(Einzeln|Individually)$")).click()
+        for slot in ("", " 2", " 3"):
+            name = re.compile(rf"^(Lokales Modell|Local model){slot}$")
+            page.get_by_role("combobox", name=name).wait_for(state="visible")
+            page.get_by_role("radiogroup", name=name).get_by_role(
+                "radio", name=re.compile(r"^(An|On)$"),
+            ).click()
+        print("Drei lokale Modellplätze in Team und Einzeln erreichbar.", flush=True)
 finally:
     if child.poll() is None:
         child.terminate()

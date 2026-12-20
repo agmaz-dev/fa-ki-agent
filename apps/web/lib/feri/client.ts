@@ -302,7 +302,8 @@ export function guessCapabilities(id: string, pipeline?: string, tags: string[] 
   return caps;
 }
 
-export type TeamMemberId = "cc" | "cx" | "ag" | "he" | "lo" | "or";
+export type LocalTeamMemberId = "lo" | "lo2" | "lo3";
+export type TeamMemberId = "cc" | "cx" | "ag" | "he" | LocalTeamMemberId | "or";
 
 export interface TeamMember {
   id: TeamMemberId;

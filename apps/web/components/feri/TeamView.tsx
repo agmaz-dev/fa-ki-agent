@@ -30,13 +30,14 @@ import { motionClasses } from "@/lib/motion";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
-import { AgentLogo, useFoundAgents } from "@/components/settings/feri/AgentsOverview";
+import { AgentLogo, useFoundAgents, type FoundAgent } from "@/components/settings/feri/AgentsOverview";
 import {
   localAi,
   post,
   useLocalModels,
   useTeamChat,
   useTeamChats,
+  type LocalTeamMemberId,
   type TeamMember,
   type TeamMemberId,
   type TeamRun,
@@ -58,9 +59,14 @@ const thinkOf = (level: ModelReasoningLevel): Think =>
   level === "off" ? "off" : level === "low" || level === "minimal" ? "low" : level === "medium" || level === "on" ? "medium" : "high";
 type Mode = "team" | "single";
 
-const ORDER: TeamMemberId[] = ["cc", "cx", "ag", "he", "lo", "or"];
-const DEFAULT_TEAM: Record<TeamMemberId, Role> = { cc: "l", ag: "h", cx: "o", he: "o", lo: "o", or: "o" };
-const DEFAULT_SINGLE: Record<TeamMemberId, boolean> = { cc: true, cx: false, ag: false, he: false, lo: false, or: false };
+const LOCAL_MEMBERS: LocalTeamMemberId[] = ["lo", "lo2", "lo3"];
+const ORDER: TeamMemberId[] = ["cc", "cx", "ag", "he", ...LOCAL_MEMBERS, "or"];
+const DEFAULT_TEAM: Record<TeamMemberId, Role> = { cc: "l", ag: "h", cx: "o", he: "o", lo: "o", lo2: "o", lo3: "o", or: "o" };
+const DEFAULT_SINGLE: Record<TeamMemberId, boolean> = { cc: true, cx: false, ag: false, he: false, lo: false, lo2: false, lo3: false, or: false };
+type ExtraLocalPicks = Partial<Record<Exclude<LocalTeamMemberId, "lo">, string>>;
+const DEFAULT_EXTRA_LOCAL_PICKS: ExtraLocalPicks = {};
+
+const isLocalMember = (id: TeamMemberId): id is LocalTeamMemberId => LOCAL_MEMBERS.some((local) => local === id);
 
 const RADIO =
   "flex min-h-6 min-w-0 cursor-pointer items-center justify-center rounded-md px-2 text-xs font-medium text-muted-foreground motion-colors outline-none select-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:bg-background data-checked:text-foreground data-checked:shadow-xs data-disabled:cursor-default data-disabled:opacity-40";
@@ -68,7 +74,7 @@ const SELECT =
   "max-w-full truncate rounded-md border bg-transparent px-1.5 py-0.5 text-[11px] text-muted-foreground outline-none";
 
 function MemberIcon({ id, className = "size-4" }: { id: TeamMemberId; className?: string }) {
-  if (id === "lo") return <Monitor className={className} />;
+  if (isLocalMember(id)) return <Monitor className={className} />;
   if (id === "or") return <Globe className={className} />;
   return <AgentLogo id={id} className={className} />;
 }
@@ -97,6 +103,7 @@ export function TeamView() {
   const [task, setTask] = useLocalStorage<string>("feri.teamTask", "");
   const [folder, setFolder] = useLocalStorage<string>("feri.teamFolderPath", "");
   const [localPick, setLocalPick] = useLocalStorage<string>("feri.teamLocalModel", "");
+  const [extraLocalPicks, setExtraLocalPicks] = useLocalStorage("feri.teamExtraLocalModels", DEFAULT_EXTRA_LOCAL_PICKS);
   const [orPick, setOrPick] = useLocalStorage<string>("feri.teamOpenRouterModel", "");
   const [picks, setPicks] = useLocalStorage<Partial<Record<TeamMemberId, { model?: string; effort?: string }>>>("feri.teamAgentModels", {});
   const [chatId, setChatId] = useLocalStorage<string>("feri.teamChatId", "");
@@ -106,6 +113,7 @@ export function TeamView() {
   const [uploading, setUploading] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const [sending, setSending] = useState(false);
+  const [settingUpAntigravity, setSettingUpAntigravity] = useState(false);
   const chat = useTeamChat(chatId);
   const bottom = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -131,12 +139,31 @@ export function TeamView() {
   }, [runs.length, lastUpdate]);
 
   const localModels = local.data?.models ?? [];
-  const localModel = localModels.find((m) => m.path === localPick) ?? localModels[0];
+  const localModelFor = (id: LocalTeamMemberId) =>
+    localModels.find((m) => m.path === (id === "lo" ? localPick : extraLocalPicks[id])) ?? localModels[0];
+  const chooseLocalModel = (id: LocalTeamMemberId, path: string) => {
+    if (id === "lo") setLocalPick(path);
+    else setExtraLocalPicks({ ...extraLocalPicks, [id]: path });
+  };
   const orModels = configs.filter((c) => c.providerId === "openrouter");
   const orModel = orModels.find((c) => c.model === orPick) ?? orModels[0];
   const pathOf = (id: TeamMemberId) => agents.data?.find((a) => a.id === id)?.path;
   const available = (id: TeamMemberId) =>
-    id === "lo" ? !!localModel : id === "or" ? !!orModel : !!pathOf(id) || agents.isPending;
+    isLocalMember(id) ? !!localModelFor(id) : id === "or" ? !!orModel : !!pathOf(id) || agents.isPending;
+  const canSetUpAntigravity = agents.data?.some((agent) => agent.id === "ag" && agent.canSetUp);
+
+  const setUpAntigravity = async () => {
+    setSettingUpAntigravity(true);
+    try {
+      const { agents: updated } = await post<{ agents: FoundAgent[] }>("agents/antigravity/setup");
+      queryClient.setQueryData(["feri", "agents"], updated);
+      toast.success(t("feri.agents.agySetUp"));
+    } catch (error) {
+      toast.error({ title: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setSettingUpAntigravity(false);
+    }
+  };
 
   const names: Record<TeamMemberId, string> = {
     cc: "Claude Code",
@@ -144,6 +171,8 @@ export function TeamView() {
     ag: "Gemini / Antigravity",
     he: "Hermes",
     lo: t("feri.agents.localModel"),
+    lo2: `${t("feri.agents.localModel")} 2`,
+    lo3: `${t("feri.agents.localModel")} 3`,
     or: t("feri.agents.openRouter"),
   };
 
@@ -222,7 +251,7 @@ export function TeamView() {
         task: trimmed,
         members,
         folder: empty ? folder || undefined : undefined,
-        localModel: localModel?.path,
+        localModels: Object.fromEntries(LOCAL_MEMBERS.map((id) => [id, localModelFor(id)?.path])),
         openrouterModel: orModel?.model,
         think,
         agentModels: picks,
@@ -321,9 +350,14 @@ export function TeamView() {
                     {names[id]}
                     {id === "ag" && <span className="text-xs text-muted-foreground"> · {t("feri.agents.agyTeamNote")}</span>}
                   </span>
-                  {id === "lo" &&
+                  {id === "ag" && canSetUpAntigravity && (
+                    <Button type="button" size="xs" variant="outline" className="mt-0.5" disabled={settingUpAntigravity} onClick={() => void setUpAntigravity()}>
+                      {t(settingUpAntigravity ? "feri.agents.agySettingUp" : "feri.agents.agySetUpAction")}
+                    </Button>
+                  )}
+                  {isLocalMember(id) &&
                     (localModels.length ? (
-                      <select aria-label={names.lo} value={localModel?.path} onChange={(e) => setLocalPick(e.target.value)} className={cn(SELECT, "mt-0.5")}>
+                      <select aria-label={names[id]} value={localModelFor(id)?.path} onChange={(e) => chooseLocalModel(id, e.target.value)} className={cn(SELECT, "mt-0.5")}>
                         {localModels.map((m) => <option key={m.path} value={m.path}>{m.name}</option>)}
                       </select>
                     ) : (
@@ -593,16 +627,16 @@ export function TeamView() {
                       const pick = picks[id] ?? {};
                       const found = agents.data?.find((a) => a.id === id)?.models ?? [];
                       const models =
-                        id === "lo"
+                        isLocalMember(id)
                           ? localModels.map((m) => ({ id: m.path, name: m.name }))
                           : id === "or"
                             ? orModels.map((c) => ({ id: c.model, name: c.model.split("/").pop() ?? c.model }))
                             : [{ id: "", name: t("feri.agents.defaultModel") }, ...found];
                       const model = found.find((m) => m.id === pick.model);
-                      const current = id === "lo" ? (localModel?.path ?? "") : id === "or" ? (orModel?.model ?? "") : (model?.id ?? "");
+                      const current = isLocalMember(id) ? (localModelFor(id)?.path ?? "") : id === "or" ? (orModel?.model ?? "") : (model?.id ?? "");
                       const efforts = model ? model.efforts : [...new Set(found.flatMap((m) => m.efforts))];
                       const choose = (value: string) => {
-                        if (id === "lo") setLocalPick(value);
+                        if (isLocalMember(id)) chooseLocalModel(id, value);
                         else if (id === "or") setOrPick(value);
                         else setPicks({ ...picks, [id]: { ...pick, model: value } });
                       };

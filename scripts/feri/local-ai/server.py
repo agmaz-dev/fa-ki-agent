@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import http.client
 import glob
+import hashlib
 import json
 import math
 import os
@@ -28,10 +29,12 @@ import socket
 import subprocess
 import struct
 import sys
+import tarfile
+import tempfile
 import threading
 import time
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1486,6 +1489,71 @@ training = Training()
 
 # --------------------------------------------------------------------------- Agenten auf diesem Mac
 
+ANTIGRAVITY_ARCHIVE_URL = (
+    "https://storage.googleapis.com/antigravity-public/antigravity-cli/"
+    "1.6.1-5833254750781440/darwin-arm/cli_mac_arm64.tar.gz"
+)
+ANTIGRAVITY_ARCHIVE_SHA512 = (
+    "d520f3b82986213f36b05220ce6fd4b249b4d41a5ac6b18de3db81631d79bbb6cf9"
+    "96550ebe74e7c46c638e11e9e01a3af05a9d95c375df4be956aac4c961e78"
+)
+_antigravity_setup_lock = threading.Lock()
+
+
+def antigravity_desktop_installed() -> bool:
+    return sys.platform == "darwin" and os.uname().machine == "arm64" and any(
+        (directory / "Antigravity.app/Contents/MacOS/Antigravity").is_file()
+        for directory in (Path("/Applications"), Path.home() / "Applications")
+    )
+
+
+def set_up_antigravity() -> list[dict]:
+    """Install the verified Google CLI only after an explicit setup request."""
+    with _antigravity_setup_lock:
+        agents = list_agents(force=True)
+        antigravity = next(agent for agent in agents if agent["id"] == "ag")
+        if antigravity["path"]:
+            return agents
+        if not antigravity_desktop_installed():
+            raise RuntimeError("Antigravity ist auf diesem Mac nicht installiert.")
+
+        directory = STATE_DIR.parent / "agents/bin"
+        directory.mkdir(parents=True, mode=0o700, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".antigravity-", dir=directory) as staging:
+            archive = Path(staging) / "agy.tar.gz"
+            binary = Path(staging) / "agy"
+            result = subprocess.run(
+                ["/usr/bin/curl", "--fail", "--silent", "--show-error", "--location", "--proto", "=https",
+                 "--connect-timeout", "15", "--max-time", "300", "--output", str(archive), ANTIGRAVITY_ARCHIVE_URL],
+                capture_output=True, timeout=310,
+            )
+            if result.returncode:
+                raise RuntimeError("Antigravity konnte nicht von Google geladen werden.")
+            digest = hashlib.sha512()
+            with archive.open("rb") as downloaded:
+                for block in iter(lambda: downloaded.read(1024 * 1024), b""):
+                    digest.update(block)
+            if digest.hexdigest() != ANTIGRAVITY_ARCHIVE_SHA512:
+                raise RuntimeError("Die Prüfsumme des Antigravity-Downloads stimmt nicht.")
+
+            with tarfile.open(archive, "r:gz") as packaged:
+                member = packaged.getmember("antigravity")
+                if not member.isfile():
+                    raise RuntimeError("Das Antigravity-Archiv enthält kein ausführbares Programm.")
+                with packaged.extractfile(member) as source, binary.open("wb") as destination:
+                    shutil.copyfileobj(source, destination)
+            binary.chmod(0o700)
+            signature = subprocess.run(
+                ["/usr/bin/codesign", "--verify", "--strict",
+                 '-R=anchor apple generic and certificate leaf[subject.OU] = "EQHXZ8M8AV"', str(binary)],
+                capture_output=True, timeout=30,
+            )
+            if signature.returncode:
+                raise RuntimeError("Die Google-Signatur von Antigravity konnte nicht geprüft werden.")
+            binary.replace(directory / "agy")
+        return list_agents(force=True)
+
+
 def _agent_paths() -> list[tuple[str, str, list[str]]]:
     home = Path.home()
     managed = STATE_DIR.parent / "agents"
@@ -1577,8 +1645,11 @@ def list_agents(force: bool = False) -> list[dict]:
                 version = m.group(0) if m else None
             except Exception:  # noqa: BLE001
                 pass
-        out.append({"id": key, "name": name, "path": path, "version": version,
-                    "models": agent_models(key, path) if path else []})
+        entry = {"id": key, "name": name, "path": path, "version": version,
+                 "models": agent_models(key, path) if path else []}
+        if key == "ag":
+            entry["canSetUp"] = not path and antigravity_desktop_installed()
+        out.append(entry)
     _agent_cache.update(at=time.time(), data=out)
     return out
 
@@ -1586,8 +1657,10 @@ def list_agents(force: bool = False) -> list[dict]:
 # --------------------------------------------------------------------------- Team (Agenten)
 
 TEAM_DIR = HOME / "Desktop" / "Claude" / "FA-KI-Agent-Team"
+LOCAL_TEAM_NAMES = {"lo": "Lokales Modell", "lo2": "Lokales Modell 2", "lo3": "Lokales Modell 3"}
 TEAM_NAMES = {"cc": "Claude Code", "cx": "Codex", "ag": "Gemini / Antigravity", "he": "Hermes",
-              "lo": "Lokales Modell", "or": "OpenRouter"}
+              **LOCAL_TEAM_NAMES, "or": "OpenRouter"}
+_native_team_model_lock = threading.Lock()
 TEAM_TIMEOUT = 60 * 60
 team_lock = threading.Lock()
 team_runs: dict[str, dict] = {}
@@ -2009,9 +2082,10 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
     mid, folder = member["id"], run["folder"]
     files = run.get("files") or []
     think = run.get("think") or "medium"
-    if files and mid not in ("lo", "or"):
+    uses_cli = mid not in LOCAL_TEAM_NAMES and mid != "or"
+    if files and uses_cli:
         prompt += "\n\nAngehängte Dateien (bitte ansehen bzw. lesen):\n" + "\n".join(f"- {f}" for f in files)
-    if mid not in ("lo", "or"):
+    if uses_cli:
         prompt += (
             "\n\nHinweis (FA KI Agent): Rechts neben dem Chat gibt es ein integriertes Webbrowser-Panel. "
             "HTML-Vorschauen in einem ```html-Codeblock können dort direkt angezeigt werden; alternativ öffnet eine "
@@ -2020,18 +2094,23 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
     if run.get("history"):
         prompt = (f"Bisheriger Verlauf dieses Chats (zum Zusammenhang):\n{run['history']}\n\n"
                   f"Neue Nachricht:\n{prompt}")
-    if mid == "lo":
-        model = run["models"].get("lo")
+    if mid in LOCAL_TEAM_NAMES:
+        model = run["models"].get(mid)
         if not model:
             raise RuntimeError("Kein lokales Modell geladen.")
-        with use_runtime(model) as (port, name):
-            member["output"] = "Arbeitet …"
-            return _http_chat_with_folder(
-                "127.0.0.1", port, "/v1/chat/completions",
-                {"model": name, "messages": [{"role": "user", "content": _model_content(prompt, files)}],
-                 "max_tokens": 4000, "stream": False},
-                runtime_headers(port), folder, run, member=member,
-            )
+        # oMLX can serve multiple models; the other runtimes have one model per server.
+        shared_omlx = not model.lower().endswith(".gguf") and load_settings().get("engine") == "omlx"
+        with nullcontext() if shared_omlx else _native_team_model_lock:
+            if run.get("stopped"):
+                raise RuntimeError("Gestoppt.")
+            with use_runtime(model) as (port, name):
+                member["output"] = "Arbeitet …"
+                return _http_chat_with_folder(
+                    "127.0.0.1", port, "/v1/chat/completions",
+                    {"model": name, "messages": [{"role": "user", "content": _model_content(prompt, files)}],
+                     "max_tokens": 4000, "stream": False},
+                    runtime_headers(port), folder, run, member=member,
+                )
     if mid == "or":
         model, key = run["models"].get("or"), run.get("openrouterKey")
         if not model or not key:
@@ -2268,10 +2347,15 @@ def team_start(body: dict) -> dict:
     if not folder:
         folder = str(TEAM_DIR / datetime.now().strftime("%Y-%m-%d %H-%M"))
     Path(folder).expanduser().mkdir(parents=True, exist_ok=True)
+    models = {"lo": body.get("localModel"), "or": body.get("openrouterModel")}
+    local_models = body.get("localModels")
+    if isinstance(local_models, dict):
+        models.update({member_id: model for member_id, model in local_models.items()
+                       if member_id in LOCAL_TEAM_NAMES and isinstance(model, str)})
     run = {
         "id": uuid.uuid4().hex[:10], "mode": mode, "task": task, "status": "running",
         "folder": str(Path(folder).expanduser()), "created": time.time(), "ended": None, "plan": None,
-        "models": {"lo": body.get("localModel"), "or": body.get("openrouterModel")},
+        "models": models,
         "openrouterKey": body.get("openrouterKey"),
         "think": body.get("think") if body.get("think") in THINK_LEVELS else "medium",
         "members": [{"id": m["id"], "name": TEAM_NAMES[m["id"]], "role": m.get("role", "h"),
@@ -2531,6 +2615,8 @@ class Handler(BaseHTTPRequestHandler):
                 n = int(self.headers.get("Content-Length") or 0)
                 return self._json(200, training.add_upload(name, self.rfile.read(n)))
             b = self._body()
+            if url.path == "/api/agents/antigravity/setup":
+                return self._json(200, {"agents": set_up_antigravity()})
             if url.path == "/api/models/unload-others":
                 unload_other_models(b.get("keep"))
                 return self._json(200, {"ok": True})
