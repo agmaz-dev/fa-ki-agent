@@ -102,10 +102,10 @@ env -i HOME="$HOME" PYTHONDONTWRITEBYTECODE=1 "$service_python" -m unittest disc
 PLAYWRIGHT_BROWSERS_PATH="$services/browser" "$service_python" -m playwright install --only-shell chromium
 
 # Use the official oMLX Sequoia release for the portable engine and Python layers.
-omlx_version=0.8.5
+omlx_version=0.8.7
 omlx_source=${FA_KI_AGENT_OMLX_SOURCE:-}
 if [[ -z $omlx_source ]]; then
-  omlx_sha256=ff087eba871e4394dab2427b296c080e93c139c83cb438e8c7d861193b339e5b
+  omlx_sha256=ea8a5a989fe841f5c47d120a8bcadce81491608c598dfd7fcad0a96922bb1320
   omlx_dmg="$build_dir/oMLX-$omlx_version-macos15-sequoia.dmg"
   curl -fsSL --retry 3 -o "$omlx_dmg" \
     "https://github.com/jundot/omlx/releases/download/v$omlx_version/oMLX-$omlx_version-macos15-sequoia.dmg"

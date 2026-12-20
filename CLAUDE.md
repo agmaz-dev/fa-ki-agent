@@ -277,3 +277,8 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - Ursache der ~31 GB: Beim Einbau von oMLX (18.12.) wurde aus `~/.omlx` der SSD-Cache mit `ssd_cache_max_size = "auto"` (halber freier Platz) übernommen. Er speichert verarbeitete Chat-Blöcke nach Inhalt (nicht pro Chat), daher kein Löschen pro Chat möglich.
 - Neu: Einstellungen → Lokale Modelle (nur Engine oMLX) „oMLX-Cache auf der Festplatte“: Aus / 10 / 20 / 30 / 40 / 50 GB, Standard 10 GB, zeigt die aktuelle Belegung. `local-ai/server.py`: `omlxCacheGb` in settings.json, `omlx_apply_cache_limit()` schreibt `cache.enabled`/`ssd_cache_max_size` in `omlx/settings.json`, stoppt oMLX und leert den Cache, wenn er größer als die Grenze ist; oMLX wirft danach die ältesten Blöcke selbst hinaus.
 - Installiert als VERSION `<hash>-fa11`. Der Cache wird beim nächsten oMLX-Start bzw. bei Wahl im Schalter auf die Grenze gebracht.
+
+## oMLX-Engine 0.8.7 (20.12.2026, nur Bauskript, Bau folgt)
+- `scripts/feri/package-mac-coreml.sh`: `omlx_version` 0.8.5 → **0.8.7** (offizielles Release jundot/omlx, `oMLX-0.8.7-macos15-sequoia.dmg`, sha256 `ea8a5a989fe841f5c47d120a8bcadce81491608c598dfd7fcad0a96922bb1320`). Die LICENSE-Prüfsumme ist unverändert.
+- Grund: NemoChonk Nano 95B A7B (Mistral 5 Nano, `model_type` `mistral_large5`) braucht oMLX ≥ 0.8.6; mit 0.8.5 meldet die Engine „Model type mistral_large5 not supported“.
+- In der Schwester-App Office Kanzlei mit 0.8.7 gebaut und geprüft: Nemo lädt (53,4 GB) und antwortet mit ~44 Token/s auf dem M3 Max.
