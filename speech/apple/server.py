@@ -36,7 +36,7 @@ TTS_VOICE = "sohee"
 # "temperature"}): Sohee ships with the app (voices/ next to this file); own voices live in
 # <speech cache>/voices on this Mac. The release includes the explicitly approved recording.
 QWEN_TTS_MODEL = "mlx-community/Qwen3-TTS-12Hz-0.6B-Base-8bit"
-QWEN_TTS_INTERVAL = 0.4  # seconds of audio per streamed chunk
+QWEN_TTS_INTERVAL = float(os.environ.get("FA_KI_AGENT_QWEN_TTS_INTERVAL", "1.2"))  # seconds of audio per streamed chunk
 QWEN_TTS_SEED = 7  # the same text always sounds the same
 STT_MODEL = "parakeet-tdt-0.6b-v3"
 MAX_UPLOAD = 25 * 1024 * 1024
@@ -400,7 +400,7 @@ def create_app(config: dict, model_factory=Models) -> FastAPI:
         body.voice = body.voice.lower() if body.voice.lower() in available_voices() else TTS_VOICE
         worker.reserve()
         stopped = threading.Event()
-        chunks = queue.Queue(maxsize=4)
+        chunks = queue.Queue(maxsize=16)
 
         def emit(value):
             while not stopped.is_set():
