@@ -50,6 +50,7 @@ TUNED_DIR = BASE / "Angepasst"
 STATE_DIR = HOME / ".local/share/fa-ki-agent/local-ai"
 JOBS_DIR = STATE_DIR / "training"
 SETTINGS_FILE = STATE_DIR / "settings.json"
+INTERNET_SETTING_FILE = STATE_DIR / "internet-access"
 PY = sys.executable
 OMLX_PORT = 5099
 # Eingebaute oMLX-Engine: liegt in der App (Resources/fa-ki-agent-omlx), Daten hier.
@@ -71,6 +72,29 @@ def token() -> str:
         return Path(TOKEN_FILE).read_text().strip()
     except OSError:
         return ""
+
+
+def local_internet_enabled() -> bool:
+    try:
+        return INTERNET_SETTING_FILE.read_text(encoding="utf-8").strip() == "on"
+    except FileNotFoundError:
+        return True
+    except (OSError, UnicodeError):
+        return False
+
+
+def set_local_internet_enabled(enabled: object) -> dict:
+    if not isinstance(enabled, bool):
+        raise ValueError("Der Internetzugang muss an oder aus sein.")
+    with runtime_lock:
+        if enabled != local_internet_enabled():
+            STATE_DIR.mkdir(parents=True, exist_ok=True)
+            pending = INTERNET_SETTING_FILE.with_suffix(".tmp")
+            pending.write_text("on\n" if enabled else "off\n", encoding="utf-8")
+            pending.replace(INTERNET_SETTING_FILE)
+            for kind in list(runtimes):
+                stop_runtime(kind)
+    return {"enabled": enabled}
 
 
 def log(*args):
@@ -675,6 +699,18 @@ def stop_runtime(kind: str) -> None:
             proc.wait()
 
 
+def start_local_inference(cmd: list[str], log_file, *, env=None, cwd=None) -> subprocess.Popen:
+    if not local_internet_enabled():
+        sandbox = "/usr/bin/sandbox-exec"
+        if not Path(sandbox).is_file():
+            raise RuntimeError("Die lokale Internetsperre ist auf diesem System nicht verfügbar.")
+        # The app can connect to the loopback server, but the model process
+        # and its subprocesses cannot initiate network connections.
+        cmd = [sandbox, "-p", "(version 1) (allow default) (deny network-outbound)", *cmd]
+        env = {**(os.environ if env is None else env), "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
+    return subprocess.Popen(cmd, stdout=log_file, stderr=subprocess.STDOUT, env=env, cwd=cwd)
+
+
 def unload_other_models(keep: str | None) -> None:
     with runtime_lock:
         pending_unloads.clear()
@@ -855,8 +891,8 @@ def ensure_omlx() -> None:
                    "--host", HOST, "--port", str(OMLX_PORT), "--model-dir", str(MODELS_DIR),
                    "--base-path", str(OMLX_DIR), "--api-key", omlx_key()]
             log("Starte eingebaute oMLX-Engine", home)
-            logf = open(STATE_DIR / "omlx.log", "ab")
-            proc = subprocess.Popen(cmd, stdout=logf, stderr=subprocess.STDOUT, env=env, cwd=str(home))
+            with open(STATE_DIR / "omlx.log", "ab") as logf:
+                proc = start_local_inference(cmd, logf, env=env, cwd=str(home))
             runtimes["omlx"] = {"proc": proc, "model": "omlx"}
             starting = True
     if not omlx_ready(300 if starting else 30):
@@ -1035,9 +1071,11 @@ def ensure_runtime(model: str) -> tuple[int, str]:
         else:
             cmd = [PY, "-m", "mlx_lm", "server", "--host", "127.0.0.1", "--port", str(port), "--model", model]
         if starting:
+            if not local_internet_enabled() and port_open(port):
+                raise RuntimeError(f"Port {port} ist belegt. Der lokale Modellserver konnte nicht abgeschirmt gestartet werden.")
             log("Starte", " ".join(cmd))
-            logf = open(STATE_DIR / f"{kind}.log", "ab")
-            proc = subprocess.Popen(cmd, stdout=logf, stderr=subprocess.STDOUT)
+            with open(STATE_DIR / f"{kind}.log", "ab") as logf:
+                proc = start_local_inference(cmd, logf)
             runtimes[kind] = {"proc": proc, "model": model}
     if not wait_port(port, 300):
         raise RuntimeError("Das Modell konnte nicht gestartet werden (siehe local-ai Protokoll).")
@@ -1871,6 +1909,9 @@ TEAM_FILE_TOOLS = [
 ]
 
 
+OFFLINE_TEAM_FILE_TOOLS = [tool for tool in TEAM_FILE_TOOLS if tool["function"]["name"] != "vorschau_zeigen"]
+
+
 def _resolve_in_folder(folder: str, rel_path: str) -> Path:
     root = Path(folder).resolve()
     raw = (rel_path or ".").strip()
@@ -1977,15 +2018,20 @@ def _http_chat_raw(host: str, port: int | None, path: str, body: dict, headers: 
 
 
 def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, headers: dict, folder: str,
-                           run: dict, https: bool = False, member: dict | None = None) -> str:
+                           run: dict, https: bool = False, member: dict | None = None,
+                           local_model: bool = False) -> str:
+    def can_open_preview() -> bool:
+        return not local_model or local_internet_enabled()
+
     sys_msg = (
         f"Dein Arbeitsordner auf diesem Mac ist: {folder}\n"
         f"Aktueller Inhalt:\n{_folder_overview(folder)}\n\n"
         "FA KI Agent hat rechts neben dem Chat ein integriertes Webbrowser-Panel. "
-        "Nutze bei Bedarf die Werkzeuge ordner_auflisten, datei_lesen, datei_schreiben und vorschau_zeigen "
-        "(oder gib HTML-Vorschauen in einem ```html-Codeblock aus), um Dateien im Arbeitsordner zu bearbeiten "
-        "und Webseiten/Layouts direkt rechts im Browser anzuzeigen."
+        "Nutze bei Bedarf die Werkzeuge ordner_auflisten, datei_lesen und datei_schreiben "
+        "für Dateien im Arbeitsordner. Gib HTML-Vorschauen in einem ```html-Codeblock aus. "
     )
+    if can_open_preview():
+        sys_msg += "Mit vorschau_zeigen kannst du auch eine Datei oder URL im Browser-Panel öffnen."
     messages: list[dict] = [{"role": "system", "content": sys_msg}, *body["messages"]]
     use_tools = True
     for _ in range(12):
@@ -1993,7 +2039,7 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
             raise RuntimeError("Gestoppt.")
         req_body = {**body, "messages": messages}
         if use_tools:
-            req_body["tools"] = TEAM_FILE_TOOLS
+            req_body["tools"] = TEAM_FILE_TOOLS if can_open_preview() else OFFLINE_TEAM_FILE_TOOLS
             req_body["tool_choice"] = "auto"
         try:
             msg = _http_chat_raw(host, port, path, req_body, headers, https=https, member=member)
@@ -2014,7 +2060,10 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
                 fargs = json.loads(raw_args) if isinstance(raw_args, str) else (raw_args or {})
             except Exception:  # noqa: BLE001
                 fargs = {}
-            result = _exec_folder_tool(folder, fname, fargs, member)
+            if fname == "vorschau_zeigen" and not can_open_preview():
+                result = "Fehler: Der Internetzugang für lokale Modelle ist ausgeschaltet."
+            else:
+                result = _exec_folder_tool(folder, fname, fargs, member)
             messages.append({
                 "role": "tool",
                 "tool_call_id": tc.get("id") or uuid.uuid4().hex[:8],
@@ -2104,12 +2153,13 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
             if run.get("stopped"):
                 raise RuntimeError("Gestoppt.")
             with use_runtime(model) as (port, name):
+                member["internetRestricted"] = not local_internet_enabled()
                 member["output"] = "Arbeitet …"
                 return _http_chat_with_folder(
                     "127.0.0.1", port, "/v1/chat/completions",
                     {"model": name, "messages": [{"role": "user", "content": _model_content(prompt, files)}],
                      "max_tokens": 4000, "stream": False},
-                    runtime_headers(port), folder, run, member=member,
+                    runtime_headers(port), folder, run, member=member, local_model=True,
                 )
     if mid == "or":
         model, key = run["models"].get("or"), run.get("openrouterKey")
@@ -2298,7 +2348,13 @@ def _team_flow(run: dict) -> None:
         if run.get("stopped"):
             return
         # 2. Helpers work in parallel.
-        _parallel(run, [(h, f"{tasks[h['id']]}\n\n(Teil des Gesamtauftrags: {run['task']})") for h in helpers])
+        jobs = []
+        for helper in helpers:
+            if lead["id"] in LOCAL_TEAM_NAMES and not local_internet_enabled() and helper["id"] not in LOCAL_TEAM_NAMES:
+                helper.update(status="error", error="Der Internetzugang des lokalen Leiters ist ausgeschaltet.")
+            else:
+                jobs.append((helper, f"{tasks[helper['id']]}\n\n(Teil des Gesamtauftrags: {run['task']})"))
+        _parallel(run, jobs)
         if run.get("stopped"):
             return
         # 3. The lead brings the results together.
@@ -2332,6 +2388,10 @@ def team_start(body: dict) -> dict:
         if len(leads) != 1:
             raise RuntimeError("Genau ein Leiter wählen.")
         raw = [m for m in raw if m.get("role") in ("l", "h")]
+        if leads[0]["id"] in LOCAL_TEAM_NAMES and not local_internet_enabled() and any(
+            m["id"] not in LOCAL_TEAM_NAMES for m in raw
+        ):
+            raise RuntimeError("Bei ausgeschaltetem Internetzugang kann ein lokaler Leiter nur lokale Helfer einsetzen.")
         if not task and not body.get("files"):
             raise RuntimeError("Bitte einen Auftrag eingeben.")
         task = task or "Sieh dir die angehängten Dateien an."
@@ -2567,6 +2627,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, system_info() | load_settings() | {"omlxCacheUsedGb": omlx_cache_used_gb()})
         if url.path == "/api/settings":
             return self._json(200, load_settings())
+        if url.path == "/api/settings/internet":
+            return self._json(200, {"enabled": local_internet_enabled()})
         if url.path == "/api/omlx/model-settings":
             try:
                 return self._json(200, omlx_model_settings(parse_qs(url.query).get("model", [""])[0]))
@@ -2622,6 +2684,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"ok": True})
             if url.path == "/api/settings":
                 return self._json(200, save_settings(b))
+            if url.path == "/api/settings/internet":
+                return self._json(200, set_local_internet_enabled(b.get("enabled")))
             if url.path == "/api/omlx/model-settings":
                 try:
                     return self._json(200, save_omlx_model_settings(b.get("model", ""), b.get("settings") or {}))

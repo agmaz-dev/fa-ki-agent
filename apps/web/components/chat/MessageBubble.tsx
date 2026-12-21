@@ -292,6 +292,7 @@ function AssistantBubble({
   const markdownLabels = useMarkdownLabels();
   const { t } = useTranslation();
   const text = textOf(message);
+  const internetRestricted = (message.metadata as { internetRestricted?: boolean } | undefined)?.internetRestricted === true;
   const lookup = useMemo(() => buildSourceLookup(message), [message]);
   const ownFiles = useMemo(
     () => (codeFiles ? undefined : codeExecutionFileIndex([message])),
@@ -340,6 +341,7 @@ function AssistantBubble({
                     plugins={MESSAGE_MARKDOWN_PLUGINS}
                     remarkPlugins={REPLY_REMARK_PLUGINS}
                     allowedTags={REPLY_ALLOWED_TAGS}
+                    disallowedElements={internetRestricted ? ["img"] : undefined}
                     components={citationComponents}
                     isAnimating={streaming}
                     caret={showCaret ? "block" : undefined}

@@ -190,6 +190,22 @@ describe("title helpers", () => {
     );
   });
 
+  it("keeps title generation on the chat model when internet access is off", async () => {
+    mocks.getTaskModelConfig.mockReturnValue({ ...modelConfig, model: "hosted-task-model" });
+
+    await ensureChatTitle({
+      chatId: "chat",
+      userId: "user",
+      fallbackModelConfig: modelConfig,
+      useOnlyFallback: true,
+    });
+
+    expect(mocks.getTaskModelConfig).not.toHaveBeenCalled();
+    expect(mocks.createConfiguredLanguageModel).toHaveBeenCalledWith(
+      expect.objectContaining({ model: modelConfig.model }),
+    );
+  });
+
   it("does nothing without a task model or chat-model fallback", async () => {
     await expect(
       ensureChatTitle({

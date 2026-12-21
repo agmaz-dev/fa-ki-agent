@@ -147,6 +147,7 @@ import {
 import { listEffectiveMcpServers } from "@/lib/db/mcpServers";
 import { acquireMcpBinding } from "@/lib/mcp/manager";
 import { ensureChatTitle } from "@/lib/title";
+import { guardOnlineTools, localModelInternetEnabled, usesLocalInternetSetting } from "@/lib/feri/local-model-internet";
 import { getProvider, modelIconForModel } from "@/lib/providers/catalog";
 import {
   memorySystemPrompt,
@@ -241,6 +242,12 @@ export async function runChat(
   if (!modelConfig || modelConfig.modelType === "image" || !modelConfig.enabled) {
     return new Response("Model config not found", { status: 404 });
   }
+  const usesInternetSetting = usesLocalInternetSetting(modelConfig.baseUrl);
+  const canUseInternet = () => !usesInternetSetting || localModelInternetEnabled();
+  const internetAllowed = canUseInternet();
+  if (imageGeneration && !internetAllowed) {
+    throw new ChatRequestError("Internet access for local models is off. Enable it in Tools to generate images.");
+  }
 
   const existingChat = temporary ? null : await getChat(chatId, userId);
   let staleStreamId: string | null = null;
@@ -312,11 +319,12 @@ export async function runChat(
   const toolCallingEnabled = modelConfig.toolCallingEnabled !== false;
   // Clients advertise a renderer for interactive UI; voice answers stay spoken.
   const interactiveUiOffered =
+    internetAllowed &&
     parsedRequest.openuiSupported === true &&
     toolCallingEnabled &&
     parsedRequest.responseStyle !== "voice";
   const skills = toolCallingEnabled
-    ? await resolveChatSkills({
+    ? (await resolveChatSkills({
         userId,
         interactiveUi: { offered: interactiveUiOffered, alwaysOn: openuiEnabled },
         // A spoken answer has no card to press Send on.
@@ -337,7 +345,7 @@ export async function runChat(
                 ...(project ? { project: project.name } : {}),
               }
             : null,
-      })
+      })).filter((skill) => internetAllowed || skill.id === "scheduled_tasks")
     : [];
   // What the composer asked for with this message: a connector, or an
   // interactive answer. The message remembers it, so the chat keeps it.
@@ -447,7 +455,7 @@ export async function runChat(
     onUsage: (usage) => { imageUsage.push(usage); },
   });
   const imageToolsEnabled =
-    modelConfig.toolCallingEnabled !== false && getImageCapability().available;
+    internetAllowed && toolCallingEnabled && getImageCapability().available;
   if (imageGeneration && !imageToolsEnabled) {
     throw new ChatRequestError("Image generation requires a configured image provider and a chat model with tool calling enabled.");
   }
@@ -520,6 +528,7 @@ export async function runChat(
   // Clients advertise a renderer for runs and their files; voice answers stay
   // spoken. The sandbox must also be healthy.
   const sandboxStatus =
+    internetAllowed &&
     parsedRequest.codeExecutionSupported === true &&
     toolCallingEnabled &&
     parsedRequest.responseStyle !== "voice"
@@ -629,8 +638,8 @@ export async function runChat(
   const webSearchAvailable =
     getServerCapability("search").provider !== "disabled";
   const webToolsEnabled =
-    toolCallingEnabled && webSearchEnabled && webSearchAvailable;
-  const mcpServers = toolCallingEnabled
+    internetAllowed && toolCallingEnabled && webSearchEnabled && webSearchAvailable;
+  const mcpServers = internetAllowed && toolCallingEnabled
     ? await listEffectiveMcpServers(userId, principal.role ?? undefined)
     : [];
   const mcpBinding =
@@ -782,16 +791,17 @@ export async function runChat(
     const hasMcpTools = Object.keys(mcpTools).length > 0;
     const memoryToolsEnabled = toolCallingEnabled && personalizationEnabled;
     const memoryTools = memoryToolsEnabled ? createMemoryTools(userId) : {};
+    const onlineTools = (tools: ToolSet) => usesInternetSetting ? guardOnlineTools(tools, canUseInternet) : tools;
     const toolSources: ToolSet[] = [
-      ...(webToolsEnabled ? [chatTools] : []),
+      ...(webToolsEnabled ? [onlineTools(chatTools)] : []),
       ...(fileToolsEnabled ? [fileTools] : []),
       ...(documentsEnabled ? [documentTools] : []),
-      ...(codeExecutionEnabled ? [codeTools] : []),
-      ...(imageToolsEnabled ? [imageTools] : []),
-      ...(interactiveUiOffered ? [openuiTools] : []),
+      ...(codeExecutionEnabled ? [onlineTools(codeTools)] : []),
+      ...(imageToolsEnabled ? [onlineTools(imageTools)] : []),
+      ...(interactiveUiOffered ? [onlineTools(openuiTools)] : []),
       ...(memoryToolsEnabled ? [memoryTools] : []),
-      ...(skills.length ? [skillTools] : []),
-      ...(hasMcpTools ? [mcpTools] : []),
+      ...(skills.length ? [internetAllowed ? onlineTools(skillTools) : skillTools] : []),
+      ...(hasMcpTools ? [onlineTools(mcpTools)] : []),
     ];
     const agentTools: ToolSet =
       toolSources.length === 1
@@ -990,6 +1000,7 @@ export async function runChat(
         chatId,
         userId,
         fallbackModelConfig: modelConfig,
+        ...(!canUseInternet() ? { useOnlyFallback: true } : {}),
       });
     }
 
@@ -1047,10 +1058,12 @@ export async function runChat(
       // errors are recorded by observeChatStream before conversion.
       onError: streamErrorText,
       messageMetadata: ({ part }) => {
-        if (part.type === "start" && manualCompaction)
-          return { contextStatus: "manual-compacting" };
-        if (part.type === "start" && imageGeneration)
-          return { imageGeneration };
+        if (part.type === "start") {
+          const restriction = internetAllowed ? undefined : { internetRestricted: true };
+          if (manualCompaction) return { ...restriction, contextStatus: "manual-compacting" };
+          if (imageGeneration) return { ...restriction, imageGeneration };
+          return restriction;
+        }
         if (part.type !== "finish") return undefined;
 
         const finishedAt = Date.now();
@@ -1233,7 +1246,9 @@ export async function runChat(
             !manualCompaction &&
             !streamError &&
             !isAborted &&
-            assistantMessage
+            assistantMessage &&
+            internetAllowed &&
+            canUseInternet()
           ) {
             try {
               void notifyChatComplete(

@@ -72,6 +72,12 @@ try:
         model = model_root / "Modelle/CI-Qwen3" / model_fixture.name
         model.parent.mkdir(parents=True)
         model.symlink_to(model_fixture)
+        chat_hash = page.evaluate("window.location.hash")
+        page.evaluate("window.location.hash = '/settings/tools'")
+        internet_label = re.compile(r"^(Internetzugang für lokale Modelle|Internet access for local models)$")
+        page.get_by_role("switch", name=internet_label, checked=True).click()
+        page.get_by_role("switch", name=internet_label, checked=False).wait_for(state="visible")
+        page.evaluate("hash => { window.location.hash = hash; }", chat_hash)
         result = page.evaluate("""
           async (model) => {
             const api = "http://127.0.0.1:14718";
@@ -86,12 +92,14 @@ try:
               return res;
             }
             await send("/api/feri/local-ai/settings", { contextLength: 8192 }, "application/json");
+            const setting = await fetch(api + "/api/feri/local-ai/settings/internet");
+            if (!setting.ok || (await setting.json()).enabled !== false) throw new Error("Offline setting was not saved");
             const registration = await send("/api/feri/local-ai/register",
               { path: model, label: "QA Qwen", contextWindow: 8192 }, "application/json");
             const { id } = await registration.json();
             const chat = await send("/api/chat", {
               chatId: crypto.randomUUID(), modelConfigId: id, temporary: true,
-              webSearchEnabled: false,
+              webSearchEnabled: true,
               messages: [{
                 id: crypto.randomUUID(), role: "user", parts: [{ type: "text", text: "Reply with only the word Hello." }],
               }],
@@ -104,7 +112,10 @@ try:
         assert not any(event.get("type") == "error" for event in result), json.dumps(result)[:1000]
         assert any(event.get("type") == "text-delta" and event.get("delta", "").strip()
                    for event in result), json.dumps(result)[:1000]
-        print("Installierte Electron-App gestartet. Der Chat im App-Fenster erhielt eine lokale Antwort.",
+        assert any((event.get("messageMetadata") or {}).get("internetRestricted")
+                   for event in result), json.dumps(result)[:1000]
+        assert not any(event.get("toolName") in ("web_search", "fetch_url") for event in result), result
+        print("Installierte Electron-App gestartet. Der Chat im App-Fenster erhielt eine lokale Antwort ohne Internet.",
               flush=True)
 
         page.get_by_role("button", name=re.compile(r"^(Agenten|Agents)$")).click()

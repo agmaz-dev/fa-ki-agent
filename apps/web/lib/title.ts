@@ -30,6 +30,7 @@ interface EnsureChatTitleInput {
   chatId: string;
   userId: string;
   fallbackModelConfig: TitleModelConfig | null;
+  useOnlyFallback?: boolean;
 }
 
 const pendingTitles = new Map<string, Promise<string | null>>();
@@ -78,6 +79,7 @@ async function generateChatTitle({
   chatId,
   userId,
   fallbackModelConfig,
+  useOnlyFallback,
 }: EnsureChatTitleInput): Promise<string | null> {
   try {
     const context = await getChatTitleContext(chatId, userId);
@@ -87,7 +89,7 @@ async function generateChatTitle({
 
     // `enabled` controls chat-picker visibility. A dedicated task model is
     // intentionally allowed to remain hidden from chat.
-    const modelConfig = getTaskModelConfig() ?? fallbackModelConfig;
+    const modelConfig = useOnlyFallback ? fallbackModelConfig : getTaskModelConfig() ?? fallbackModelConfig;
     if (!modelConfig) return null;
 
     const userParts = context.firstUserParts;

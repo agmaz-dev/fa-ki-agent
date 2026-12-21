@@ -250,10 +250,13 @@ export const feri: Translation["feri"] = {
       "Automatisch von OpenRouter übernommen. Im Chat wählbar: Aus, Niedrig, Mittel, Hoch.",
   },
   tools: {
-    description: "Deine Konten und Werkzeug-Server verbinden. Alle Modelle nutzen sie automatisch.",
+    description: "Deine Konten, Werkzeug-Server und den Internetzugang lokaler Modelle verwalten.",
+    localInternet: "Internetzugang für lokale Modelle",
+    localInternetDescription: "Erlaubt Websuche, Konnektoren und Online-Werkzeuge für lokale Modelle. Beim Umschalten werden geladene lokale Modelle entladen.",
+    localInternetUnavailable: "Der lokale KI-Dienst ist gerade nicht erreichbar.",
     mcpTitle: "MCP-Server",
     mcpDescription:
-      "Externe Werkzeug-Server verbinden. Alle Modelle nutzen sie automatisch in jedem Chat.",
+      "Externe Werkzeug-Server verbinden und für Chats freigeben.",
     alwaysOn: "Immer aktiv",
     connectedOk: "Verbunden.",
     github: "Repos lesen, Issues und Pull Requests verwalten. Einmal mit deinem GitHub-Schlüssel verbinden.",

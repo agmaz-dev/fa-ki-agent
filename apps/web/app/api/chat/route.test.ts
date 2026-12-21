@@ -1,4 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 vi.mock("@/lib/notifications/chat", () => ({ notifyChatComplete: mocks.notifyChatComplete }));
 import { createContextCheckpoint } from "@/lib/chat/context-checkpoint";
 import { countTextTokens } from "@/lib/chat/context-budget";
@@ -1958,6 +1961,39 @@ describe("chat route setup boundary", () => {
         },
       },
     ]);
+  });
+
+  it("keeps a local chat offline even when the request asks for online tools", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "fa-local-internet-"));
+    writeFileSync(join(directory, "internet-access"), "off\n");
+    vi.stubEnv("FA_KI_AGENT_DESKTOP_LOCAL", "1");
+    vi.stubEnv("FERI_LOCAL_AI_TOKEN_FILE", join(directory, "token"));
+    try {
+      mocks.getModelConfig.mockResolvedValue({ ...modelConfig, baseUrl: "http://127.0.0.1:5095/v1" });
+      mocks.parseChatRequest.mockResolvedValue({
+        ...parsedRequest, webSearchEnabled: true, forceSearch: true, codeExecutionSupported: true,
+        gmailEnabled: true, openuiSupported: true,
+      });
+      mocks.listEffectiveMcpServers.mockResolvedValue([{ id: "reference" }]);
+      mocks.gmailAccess.mockReturnValue({ status: "available", alwaysOn: true });
+      mocks.getImageCapability.mockReturnValue({ available: true, model: "external-image-model" });
+      const response = await POST(request());
+      expect(response.status).toBe(200);
+      expect(mocks.listEffectiveMcpServers).not.toHaveBeenCalled();
+      expect(mocks.acquireMcpBinding).not.toHaveBeenCalled();
+      expect(mocks.getSandboxStatus).not.toHaveBeenCalled();
+      expect(mocks.toUIMessageStream).toHaveBeenCalledWith(expect.objectContaining({ tools: undefined }));
+      expect(mocks.ensureChatTitle).toHaveBeenCalledWith(expect.objectContaining({ useOnlyFallback: true }));
+      const messageMetadata = mocks.uiStreamOptions?.messageMetadata as (event: { part: { type: string } }) => unknown;
+      expect(messageMetadata({ part: { type: "start" } })).toEqual({ internetRestricted: true });
+
+      mocks.getModelConfig.mockResolvedValue({ ...modelConfig });
+      await POST(request());
+      expect(mocks.listEffectiveMcpServers).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it("uses persistent MCP tools without web tools", async () => {

@@ -67,6 +67,41 @@ class TeamTest(unittest.TestCase):
             "localModel": "Legacy", "localModels": {"lo2": "Second", "lo3": "Third"},
         }), {"lo": "Legacy: A", "lo2": "Second: B", "lo3": "Third: C"})
 
+    def test_internet_switch_persists_and_wraps_local_inference(self):
+        service = self.service
+        self.assertTrue(service.local_internet_enabled())
+        self.assertEqual(service.set_local_internet_enabled(False), {"enabled": False})
+        self.assertFalse(service.local_internet_enabled())
+        with patch.object(service.Path, "is_file", return_value=True), \
+                patch.object(service.subprocess, "Popen") as launch:
+            service.start_local_inference(["python3", "model.py"], None, env={"EXAMPLE": "kept"})
+            self.assertEqual(launch.call_args.args[0][0], "/usr/bin/sandbox-exec")
+            self.assertIn("deny network-outbound", launch.call_args.args[0][2])
+            self.assertEqual(launch.call_args.kwargs["env"]["HF_HUB_OFFLINE"], "1")
+            self.assertEqual(launch.call_args.kwargs["env"]["EXAMPLE"], "kept")
+            service.set_local_internet_enabled(True)
+            service.start_local_inference(["python3", "model.py"], None)
+            self.assertEqual(launch.call_args.args[0], ["python3", "model.py"])
+
+    def test_offline_local_agent_rejects_browser_tools_and_cloud_delegation(self):
+        service = self.service
+        service.set_local_internet_enabled(False)
+        with self.assertRaisesRegex(RuntimeError, "nur lokale Helfer"):
+            service.team_start({"mode": "team", "task": "Plan", "members": [
+                {"id": "lo", "role": "l"}, {"id": "ag", "role": "h"},
+            ]})
+
+        message = {"tool_calls": [{"id": "call", "function": {"name": "vorschau_zeigen", "arguments": "{}"}}]}
+        with patch.object(service, "_http_chat_raw", side_effect=[message, {"content": "Erledigt."}]) as chat, \
+                patch.object(service, "_exec_folder_tool") as tool:
+            result = service._http_chat_with_folder("127.0.0.1", 5099, "/v1/chat/completions", {"messages": []},
+                                                    {}, str(self.home), {}, local_model=True)
+        self.assertEqual(result, "Erledigt.")
+        tool.assert_not_called()
+        offered = chat.call_args_list[0].args[3]["tools"]
+        self.assertNotIn("vorschau_zeigen", {item["function"]["name"] for item in offered})
+        self.assertIn("datei_lesen", {item["function"]["name"] for item in offered})
+
     def test_antigravity_only_installs_on_request_and_reuses_the_existing_cli(self):
         service = self.service
         archive = self.home / "fixture.tar.gz"

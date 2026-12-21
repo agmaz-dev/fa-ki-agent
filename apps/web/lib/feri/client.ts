@@ -318,6 +318,7 @@ export interface TeamMember {
   error: string | null;
   started?: number;
   ended?: number;
+  internetRestricted?: boolean;
   usage?: { input: number; output: number; cost: number | null };
 }
 

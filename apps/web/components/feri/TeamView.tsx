@@ -79,9 +79,14 @@ function MemberIcon({ id, className = "size-4" }: { id: TeamMemberId; className?
   return <AgentLogo id={id} className={className} />;
 }
 
-function Markdown({ children }: { children: string }) {
+function Markdown({ children, internetRestricted }: { children: string; internetRestricted?: boolean }) {
   return (
-    <Streamdown className="font-sans space-y-3 text-sm leading-relaxed" plugins={MESSAGE_MARKDOWN_PLUGINS} mode="static">
+    <Streamdown
+      className="font-sans space-y-3 text-sm leading-relaxed"
+      plugins={MESSAGE_MARKDOWN_PLUGINS}
+      mode="static"
+      disallowedElements={internetRestricted ? ["img"] : undefined}
+    >
       {children}
     </Streamdown>
   );
@@ -799,7 +804,7 @@ function Reply({
         {helpers.length > 0 && <HelperWork helpers={helpers} />}
         {m.status === "done" && m.result && (
           <div className="select-text">
-            <Markdown>{m.result}</Markdown>
+            <Markdown internetRestricted={m.internetRestricted}>{m.result}</Markdown>
             <div className="-ml-1.5 mt-1 flex items-center gap-1">
               <CopyButton text={m.result} />
               <SpeakButton id={id} text={m.result} speech={speech} />
