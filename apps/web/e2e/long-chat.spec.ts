@@ -193,7 +193,17 @@ test("sending returns to latest while manual scrolling stops stream following", 
 
   await page.goto("/chat/long-chat");
   const transcript = page.locator("[data-chat-transcript-scroll]");
-  await expect(page.getByText("Answer 319", { exact: true })).toBeVisible();
+  await expect(page.getByText("Answer 319", { exact: true })).toBeInViewport();
+  const composer = page.getByPlaceholder("Message…");
+  const distanceFromEnd = () => transcript.evaluate(
+    (element) => element.scrollHeight - element.clientHeight - element.scrollTop,
+  );
+  const initialHeight = await transcript.evaluate((element) => element.clientHeight);
+  await composer.fill(Array.from({ length: 10 }, (_, index) => `Draft line ${index}`).join("\n"));
+  await expect.poll(() => transcript.evaluate((element) => element.clientHeight))
+    .toBeLessThan(initialHeight - 80);
+  await expect.poll(distanceFromEnd).toBeLessThanOrEqual(4);
+
   await transcript.evaluate((element) => {
     element.scrollTop -= 600;
     element.dispatchEvent(new Event("scroll"));
@@ -202,8 +212,8 @@ test("sending returns to latest while manual scrolling stops stream following", 
     page.getByRole("button", { name: "Scroll to bottom" }),
   ).toBeVisible();
 
-  const composer = page.getByPlaceholder("Message…");
   await composer.fill("Take me back to the latest turn.");
+  await expect.poll(distanceFromEnd).toBeGreaterThan(200);
   await page.getByLabel("Send message").click();
   await expect
     .poll(() =>

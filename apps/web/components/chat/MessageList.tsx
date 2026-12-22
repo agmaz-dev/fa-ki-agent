@@ -110,12 +110,10 @@ export function MessageList({
   const scrollRef = useRef<HTMLDivElement>(null);
   const initialScrollCompleteRef = useRef(false);
   const latestMessageIdRef = useRef(messages.at(-1)?.id);
-  // FA KI Agent: a streaming reply is followed until the reader scrolls up
-  // themself (wheel, touch, keys or scrollbar). Large chunks no longer stop it.
+  // Follow the active turn as the reply or composer changes size, until the
+  // reader scrolls back into the transcript.
   const contentRef = useRef<HTMLDivElement>(null);
   const followRef = useRef(true);
-  const streamingRef = useRef(streaming);
-  streamingRef.current = streaming;
   const [isAtBottom, setIsAtBottom] = useState(true);
   const [isAtTop, setIsAtTop] = useState(false);
   const errorOffset = messages.length;
@@ -234,6 +232,14 @@ export function MessageList({
     const stop = () => {
       followRef.current = false;
     };
+    let previousOffset = element.scrollTop;
+    const onScroll = () => {
+      const currentOffset = element.scrollTop;
+      const distanceFromEnd = element.scrollHeight - element.clientHeight - currentOffset;
+      if (distanceFromEnd <= 4) followRef.current = true;
+      else if (currentOffset < previousOffset) stop();
+      previousOffset = currentOffset;
+    };
     let touchY = 0;
     const onWheel = (event: WheelEvent) => {
       if (event.deltaY < 0) stop();
@@ -251,12 +257,14 @@ export function MessageList({
       // A press on the scrollbar itself (right of the content area).
       if (event.offsetX > element.clientWidth) stop();
     };
+    element.addEventListener("scroll", onScroll, { passive: true });
     element.addEventListener("wheel", onWheel, { passive: true });
     element.addEventListener("touchstart", onTouchStart, { passive: true });
     element.addEventListener("touchmove", onTouchMove, { passive: true });
     element.addEventListener("keydown", onKeyDown);
     element.addEventListener("pointerdown", onPointerDown);
     return () => {
+      element.removeEventListener("scroll", onScroll);
       element.removeEventListener("wheel", onWheel);
       element.removeEventListener("touchstart", onTouchStart);
       element.removeEventListener("touchmove", onTouchMove);
@@ -266,13 +274,17 @@ export function MessageList({
   }, []);
 
   useEffect(() => {
+    const viewport = scrollRef.current;
     const content = contentRef.current;
-    if (!content || typeof ResizeObserver === "undefined") return;
+    if (!viewport || !content || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
-      if (streamingRef.current && followRef.current && initialScrollCompleteRef.current) {
+      if (followRef.current && initialScrollCompleteRef.current && !virtualizer.isAtEnd(4)) {
         virtualizer.scrollToEnd();
       }
     });
+    // Drafts, attachments and queues shrink the viewport independently of the
+    // transcript's own measurements, including while no reply is streaming.
+    observer.observe(viewport);
     observer.observe(content);
     return () => observer.disconnect();
   }, [virtualizer]);

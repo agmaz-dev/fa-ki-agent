@@ -1099,7 +1099,7 @@ export function ChatArea({
             onReconnect={handleReconnect}
           />
 
-          <div className="px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <div className="shrink-0 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
             <div className="mx-auto max-w-3xl">
               {replyAlert.missed && !temporary && <AlertsIntro agents={isAdmin} />}
               {composer}
