@@ -102,10 +102,10 @@ env -i HOME="$HOME" PYTHONDONTWRITEBYTECODE=1 "$service_python" -m unittest disc
 PLAYWRIGHT_BROWSERS_PATH="$services/browser" "$service_python" -m playwright install --only-shell chromium
 
 # Use the official oMLX Sequoia release for the portable engine and Python layers.
-omlx_version=0.8.7
+omlx_version=0.8.8
 omlx_source=${FA_KI_AGENT_OMLX_SOURCE:-}
 if [[ -z $omlx_source ]]; then
-  omlx_sha256=ea8a5a989fe841f5c47d120a8bcadce81491608c598dfd7fcad0a96922bb1320
+  omlx_sha256=4cb3db5b249fb812f899fea5bbcb99cee7193a025a2e6262a8b1b7226d9f31a5
   omlx_dmg="$build_dir/oMLX-$omlx_version-macos15-sequoia.dmg"
   curl -fsSL --retry 3 -o "$omlx_dmg" \
     "https://github.com/jundot/omlx/releases/download/v$omlx_version/oMLX-$omlx_version-macos15-sequoia.dmg"
@@ -131,8 +131,8 @@ env -i HOME="$HOME" PYTHONDONTWRITEBYTECODE=1 PYTHONHOME="$omlx/Python/cpython-3
   "$omlx/Python/cpython-3.11/bin/python3" -c "import omlx.cli, mlx.core"
 
 # llama.cpp für GGUF-Modelle: offizielles Release, Prüfsumme fest, nur llama-server + Bibliotheken.
-llama_version=b13492
-llama_sha256=e62d9049b071db63939ec24db75417f8165da8f932fcc8b97d5eeeb88ca78b2e
+llama_version=b13574
+llama_sha256=9d8341cafcb9c4c1b56ac4d80b4ad4cc0d52b0cf1c9a6745eb00bb360d777fc8
 llama_download="$build_dir/llama-$llama_version"
 rm -rf "$llama_download" && mkdir -p "$llama_download"
 curl -fsSL -o "$llama_download/llama.tar.gz" \
