@@ -15,6 +15,7 @@ import { switchTunnelOffAtStart } from "./tunnel";
 import { hasLocalBackend, startLocalBackend, stopLocalBackend } from "./local-backend";
 import { watchSideBrowserRequests } from "./side-browser";
 import { discardLegacyProfile } from "./profile-migration";
+import { startMacUpdates } from "./mac-update";
 
 app.setName("FA KI Agent");
 const appData = app.getPath("appData");
@@ -66,6 +67,7 @@ if (!app.requestSingleInstanceLock()) {
     openMainWindow();
     requestNotificationAccess();
     startSpeechService();
+    if (local) startMacUpdates();
     if (!local) switchTunnelOffAtStart();
     watchSideBrowserRequests(getMainWindow);
 

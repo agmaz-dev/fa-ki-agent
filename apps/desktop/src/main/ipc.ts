@@ -21,6 +21,7 @@ import { applyColorScheme, getMainWindow, getShellWindowState, isAppSender, rest
 import { showHtmlInSideBrowser, showInSideBrowser, toggleSideBrowser } from "./side-browser";
 import { setTunnel, tunnelState } from "./tunnel";
 import { hasLocalBackend } from "./local-backend";
+import { checkMacUpdate, installMacUpdate, macUpdateState } from "./mac-update";
 
 function fromApp(event: IpcMainInvokeEvent | IpcMainEvent): boolean {
   return isAppSender(event.sender, event.senderFrame?.url);
@@ -60,6 +61,9 @@ async function boot(): Promise<BootState> {
 
 export function registerIpc(): void {
   handle(IPC.boot, boot);
+  handle(IPC.macUpdateState, macUpdateState);
+  handle(IPC.macUpdateCheck, checkMacUpdate);
+  handle(IPC.macUpdateInstall, () => installMacUpdate());
   handle(IPC.windowState, getShellWindowState);
   handle(IPC.revealWindow, revealWindow);
   handle(IPC.browserHome, (url?: unknown) => url === undefined ? getBrowserHome() : setBrowserHome(url));

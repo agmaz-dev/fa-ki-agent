@@ -100,6 +100,11 @@ function exposeBridge(): void {
       return () => listeners.delete(listener);
     },
     boot: () => ipcRenderer.invoke(IPC.boot),
+    macUpdate: {
+      getState: () => ipcRenderer.invoke(IPC.macUpdateState),
+      check: () => ipcRenderer.invoke(IPC.macUpdateCheck),
+      install: () => ipcRenderer.invoke(IPC.macUpdateInstall),
+    },
     revealWindow: () => ipcRenderer.invoke(IPC.revealWindow),
     browserHome: (url) => ipcRenderer.invoke(IPC.browserHome, url),
     toggleBrowser: () => ipcRenderer.invoke(IPC.toggleBrowser),

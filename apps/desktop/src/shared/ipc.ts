@@ -3,6 +3,9 @@ import type { DesktopBridge, DesktopWindowState } from "@fa-ki-agent/shared/desk
 /** IPC channel names shared by main and preload. */
 export const IPC = {
   boot: "desktop:boot",
+  macUpdateState: "desktop:mac-update-state",
+  macUpdateCheck: "desktop:mac-update-check",
+  macUpdateInstall: "desktop:mac-update-install",
   windowState: "desktop:window-state",
   windowStateChanged: "desktop:window-state-changed",
   theme: "desktop:theme",

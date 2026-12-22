@@ -78,6 +78,7 @@ env -i HOME="$HOME" PATH=/usr/bin:/bin "$backend/runtime/bin/node" -e '
 ' "$backend/apps/web"
 
 # Dienste: lokale KI, Mac-Werkzeuge, Python für den Sprachdienst.
+printf '%s\n%s\n' "$(git rev-parse HEAD)" "$(date +%s)" > "$resources/FA-KI-Agent-Build"
 services="$resources/fa-ki-agent-services"
 mkdir -p "$services"
 uv python install "$python_version"

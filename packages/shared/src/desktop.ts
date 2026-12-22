@@ -27,7 +27,16 @@ export interface DesktopWindowState {
 /** How a sign-in through the system browser ended; `error` is a server code. */
 export type DesktopSignInResult = { ok: true } | { ok: false; error: string };
 
+export type DesktopUpdateState =
+  | { phase: "unavailable" | "idle" | "checking" | "current" | "ready" | "installing" | "error" }
+  | { phase: "downloading"; percent: number };
+
 export interface DesktopBridge {
+  macUpdate?: {
+    getState(): Promise<DesktopUpdateState>;
+    check(): Promise<DesktopUpdateState>;
+    install(): Promise<DesktopUpdateState>;
+  };
   readonly localMode?: boolean;
   /** Subscribes to menu commands and returns an unsubscribe function. */
   onCommand(listener: (command: DesktopCommand) => void): () => void;

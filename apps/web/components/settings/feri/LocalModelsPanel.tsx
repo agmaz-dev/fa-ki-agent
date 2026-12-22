@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { SettingsChoiceGroup } from "@/components/settings/SettingsChoiceGroup";
+import { MacEngineUpdates } from "./MacEngineUpdates";
 import { SettingsPage, SettingsPageHeader, SettingsSection } from "@/components/settings/SettingsRows";
 import { useLocalStorage } from "@/lib/useLocalStorage";
 import { apiUrl } from "@/lib/api-url";
@@ -421,20 +422,7 @@ export function LocalModelsPanel() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
-            <div className="min-w-0">
-              <div className="text-sm font-medium text-foreground">{t("feri.local.engineUpdateTitle")}</div>
-              <div className="text-xs text-muted-foreground">{t("feri.local.engineUpdateDescription")}</div>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              render={<a href="https://github.com/agmaz-dev/fa-ki-agent/releases/latest" target="_blank" rel="noopener noreferrer" />}
-            >
-              <ExternalLink data-icon="inline-start" />
-              {t("feri.local.engineUpdateLink")}
-            </Button>
-          </div>
+          <MacEngineUpdates />
 
           {engine === "omlx" && (
             <div className="flex items-center justify-between gap-3 px-4 py-4">
