@@ -102,6 +102,32 @@ class TeamTest(unittest.TestCase):
         self.assertNotIn("vorschau_zeigen", {item["function"]["name"] for item in offered})
         self.assertIn("datei_lesen", {item["function"]["name"] for item in offered})
 
+    def test_local_team_reads_imported_skill_references_offline(self):
+        service = self.service
+        service.set_local_internet_enabled(False)
+        packages = [{
+            "enabled": True,
+            "skills": [{"id": "worker-review", "name": "Worker review", "description": "Review Workers.",
+                        "entry": "skills/worker/SKILL.md"}],
+            "files": {"skills/worker/SKILL.md": "Review the Worker carefully.", "tools/limits.md": "Read limits."},
+        }]
+        message = {"tool_calls": [{"id": "call", "function": {
+            "name": "read_imported_skill",
+            "arguments": json.dumps({"id": "worker-review", "reference": "../../tools/limits.md"}),
+        }}]}
+        body = {"messages": [{"role": "user", "content": "Use worker-review"}]}
+        with patch.object(service, "_http_chat_raw", side_effect=[message, {"content": "Reviewed."}]) as chat:
+            result = service._http_chat_with_folder(
+                "127.0.0.1", 5099, "/v1/chat/completions", body,
+                {}, str(self.home), {"importedSkills": packages}, local_model=True,
+            )
+        self.assertEqual(result, "Reviewed.")
+        first_request = chat.call_args_list[0].args[3]
+        self.assertIn("read_imported_skill", {item["function"]["name"] for item in first_request["tools"]})
+        self.assertNotIn("vorschau_zeigen", {item["function"]["name"] for item in first_request["tools"]})
+        self.assertIn("Read limits.", chat.call_args_list[-1].args[3]["messages"][-1]["content"])
+        self.assertIn("Review the Worker carefully.", service._team_skill_fallback(packages, "Use worker-review"))
+
     def test_antigravity_only_installs_on_request_and_reuses_the_existing_cli(self):
         service = self.service
         archive = self.home / "fixture.tar.gz"

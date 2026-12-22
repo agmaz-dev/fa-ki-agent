@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { desktopBridge } from "@/lib/desktop";
 import { localAi, post } from "@/lib/feri/client";
+import { SkillsPanel } from "./SkillsPanel";
 import { ConnectorsPanel } from "./connectors/ConnectorsPanel";
 import { McpServersPanel } from "./McpServersPanel";
 import { AvailableMcpServersPanel } from "./AvailableMcpServersPanel";
@@ -49,6 +50,7 @@ export function ToolsForm({ isAdmin }: { isAdmin: boolean }) {
           />
         </SettingsRow>
       )}
+      <SkillsPanel />
       <ConnectorsPanel isAdmin={isAdmin} />
       {isAdmin ? <McpServersPanel /> : <AvailableMcpServersPanel />}
     </SettingsPage>

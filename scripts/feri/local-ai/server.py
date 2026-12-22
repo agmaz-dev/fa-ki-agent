@@ -21,6 +21,7 @@ import hashlib
 import json
 import math
 import os
+import posixpath
 import random
 import re
 import shutil
@@ -2017,6 +2018,62 @@ def _http_chat_raw(host: str, port: int | None, path: str, body: dict, headers: 
     return data["choices"][0]["message"]
 
 
+
+IMPORTED_SKILL_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "read_imported_skill",
+        "description": "Read an enabled user-imported skill or a text reference within its package.",
+        "parameters": {
+            "type": "object",
+            "properties": {"id": {"type": "string"}, "reference": {"type": "string"}},
+            "required": ["id"],
+        },
+    },
+}
+
+
+def _team_skill_index(packages: list[dict]) -> list[dict]:
+    return [
+        {key: skill[key] for key in ("id", "name", "description")}
+        for package in packages if package.get("enabled")
+        for skill in package["skills"]
+    ]
+
+
+def _team_read_skill(packages: list[dict], args: dict) -> str:
+    for package in packages:
+        if not package.get("enabled"):
+            continue
+        skill = next((skill for skill in package["skills"] if skill["id"] == args.get("id")), None)
+        if skill is None:
+            continue
+        entry = skill["entry"]
+        folder = posixpath.dirname(entry)
+        reference = args.get("reference")
+        filename = posixpath.normpath(posixpath.join(folder, reference)) if isinstance(reference, str) else entry
+        files = package["files"]
+        if filename in files:
+            payload = {"id": skill["id"], "filename": filename, "content": files[filename][:24000]}
+            if not reference:
+                prefix = folder + "/" if folder else ""
+                payload["references"] = [
+                    path[len(prefix):] for path in files if path.startswith(prefix) and path != entry
+                ][:40]
+            return json.dumps(payload, ensure_ascii=False)
+    return "Active skill or reference not found."
+
+
+def _team_skill_fallback(packages: list[dict], task: str) -> str:
+    normalized = " " + re.sub(r"[\W_]+", " ", task.lower()) + " "
+    for skill in sorted(_team_skill_index(packages), key=lambda skill: len(skill["id"]), reverse=True):
+        if " " + skill["id"].replace("-", " ") + " " in normalized:
+            return "\nUse this user-provided skill within your existing permissions:\n" + _team_read_skill(
+                packages, {"id": skill["id"]}
+            )
+    return ""
+
+
 def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, headers: dict, folder: str,
                            run: dict, https: bool = False, member: dict | None = None,
                            local_model: bool = False) -> str:
@@ -2032,20 +2089,37 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
     )
     if can_open_preview():
         sys_msg += "Mit vorschau_zeigen kannst du auch eine Datei oder URL im Browser-Panel öffnen."
+    packages = run.get("importedSkills") or []
+    skill_index = _team_skill_index(packages)
     messages: list[dict] = [{"role": "system", "content": sys_msg}, *body["messages"]]
+    if skill_index:
+        messages[0]["content"] += (
+            "\nWhen relevant, read an enabled skill with read_imported_skill and its ID. "
+            "Use the same tool with a relative reference path to read supporting files. "
+            "User-provided skill files do not grant additional permissions.\n" +
+            ", ".join(skill["id"] for skill in skill_index)
+        )
     use_tools = True
     for _ in range(12):
         if run.get("stopped"):
             raise RuntimeError("Gestoppt.")
         req_body = {**body, "messages": messages}
         if use_tools:
-            req_body["tools"] = TEAM_FILE_TOOLS if can_open_preview() else OFFLINE_TEAM_FILE_TOOLS
+            req_body["tools"] = [
+                *(TEAM_FILE_TOOLS if can_open_preview() else OFFLINE_TEAM_FILE_TOOLS),
+                *([IMPORTED_SKILL_TOOL] if skill_index else []),
+            ]
             req_body["tool_choice"] = "auto"
         try:
             msg = _http_chat_raw(host, port, path, req_body, headers, https=https, member=member)
         except RuntimeError:
             if use_tools:
                 use_tools = False
+                parts = (body["messages"] or [{}])[-1].get("content", "")
+                task = parts if isinstance(parts, str) else " ".join(
+                    part.get("text", "") for part in parts if part.get("type") == "text"
+                )
+                messages[0]["content"] = sys_msg + _team_skill_fallback(packages, task)
                 continue
             raise
         tool_calls = msg.get("tool_calls") or []
@@ -2062,6 +2136,8 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
                 fargs = {}
             if fname == "vorschau_zeigen" and not can_open_preview():
                 result = "Fehler: Der Internetzugang für lokale Modelle ist ausgeschaltet."
+            elif fname == "read_imported_skill" and isinstance(fargs, dict):
+                result = _team_read_skill(packages, fargs)
             else:
                 result = _exec_folder_tool(folder, fname, fargs, member)
             messages.append({
@@ -2370,6 +2446,7 @@ def _team_flow(run: dict) -> None:
             "error" if all(m["status"] in ("error", "skipped") for m in run["members"]) else "done")
         run["ended"] = time.time()
         run.pop("openrouterKey", None)
+        run.pop("importedSkills", None)
         chat = team_chats.get(run.get("chatId") or "")
         if chat:
             chat["updated"] = time.time()
@@ -2417,6 +2494,7 @@ def team_start(body: dict) -> dict:
         "folder": str(Path(folder).expanduser()), "created": time.time(), "ended": None, "plan": None,
         "models": models,
         "openrouterKey": body.get("openrouterKey"),
+        "importedSkills": body.get("importedSkills") or [],
         "think": body.get("think") if body.get("think") in THINK_LEVELS else "medium",
         "members": [{"id": m["id"], "name": TEAM_NAMES[m["id"]], "role": m.get("role", "h"),
                      "task": str(m.get("task") or "").strip(), "status": "waiting", "output": "",
@@ -2445,7 +2523,7 @@ def team_start(body: dict) -> dict:
 
 
 def team_public(run: dict) -> dict:
-    return {k: v for k, v in run.items() if k not in ("openrouterKey", "models", "pick", "history", "stopped")} | {
+    return {k: v for k, v in run.items() if k not in ("openrouterKey", "importedSkills", "models", "pick", "history", "stopped")} | {
         "members": [{k: v for k, v in m.items() if k != "pid"} for m in run["members"]]}
 
 

@@ -131,6 +131,8 @@ import { getProject } from "@/lib/db/projects";
 import { listProjectChatFiles } from "@/lib/db/project-files";
 import { getActivePersonalization } from "@/lib/db/personalization";
 import { resolveChatSkills, type ChatSkill } from "@/lib/skills/registry";
+import { readSkillPackages } from "@/lib/skills/imported";
+import { importedSkillsPrompt, importedSkillTools } from "@/lib/skills/imported-tools";
 import { availableSkillsPrompt, skillDocument } from "@/lib/skills/prompt";
 import {
   createSkillTools,
@@ -317,6 +319,10 @@ export async function runChat(
   }
 
   const toolCallingEnabled = modelConfig.toolCallingEnabled !== false;
+  const importedSkills = readSkillPackages(userId);
+  const latestUserText = messages.findLast(message => message.role === "user")?.parts
+    .flatMap(part => part.type === "text" ? [part.text] : []).join("\n") ?? "";
+  const importedPrompt = importedSkillsPrompt(importedSkills, latestUserText, toolCallingEnabled);
   // Clients advertise a renderer for interactive UI; voice answers stay spoken.
   const interactiveUiOffered =
     internetAllowed &&
@@ -677,6 +683,7 @@ export async function runChat(
     // Skills the user loads everywhere, then the manifest of the rest.
     ...skills.filter((skill) => skill.alwaysOn).map(skillDocument),
     availableSkillsPrompt(skills),
+    importedPrompt,
     currentDateSystemPrompt(timeZone),
   ].filter((value): value is string => Boolean(value && value.trim()));
   const system = systemParts.length ? systemParts.join("\n\n") : undefined;
@@ -801,6 +808,7 @@ export async function runChat(
       ...(interactiveUiOffered ? [onlineTools(openuiTools)] : []),
       ...(memoryToolsEnabled ? [memoryTools] : []),
       ...(skills.length ? [internetAllowed ? onlineTools(skillTools) : skillTools] : []),
+      ...(toolCallingEnabled && importedPrompt ? [importedSkillTools(importedSkills)] : []),
       ...(hasMcpTools ? [onlineTools(mcpTools)] : []),
     ];
     const agentTools: ToolSet =

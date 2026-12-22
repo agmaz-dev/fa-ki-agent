@@ -3,6 +3,7 @@ import { localAiFetch } from "@/lib/feri/local-ai";
 import { huggingFaceToken } from "@/lib/feri/huggingface";
 import { openRouterKey } from "@/lib/feri/openrouter";
 import { syncLocalContextWindows } from "@/lib/feri/local-context";
+import { readSkillPackages } from "@/lib/skills/imported";
 
 type Params = { params: Promise<{ path: string[] }> };
 
@@ -21,7 +22,11 @@ async function forward(req: Request, { params }: Params, method: "GET" | "POST")
     // Team runs with an OpenRouter member use the saved key; the browser never sees it.
     if (body && target === "/api/team/start") {
       const key = await openRouterKey();
-      if (key) body = JSON.stringify({ ...JSON.parse(typeof body === "string" ? body : new TextDecoder().decode(body)), openrouterKey: key });
+      body = JSON.stringify({
+        ...JSON.parse(typeof body === "string" ? body : new TextDecoder().decode(body)),
+        openrouterKey: key,
+        importedSkills: readSkillPackages(guard.session.user.id).filter(bundle => bundle.enabled),
+      });
     }
     const response = await localAiFetch(target, {
       method,
