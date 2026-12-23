@@ -233,8 +233,7 @@ def save_settings(patch: dict) -> dict:
     temp_file.replace(SETTINGS_FILE)
     if cur["contextLength"] != prev_ctx:
         with runtime_lock:
-            rt = runtimes.get("llama")
-            if rt and not active_runtime_requests.get(rt["model"]):
+            if "llama" in runtimes and not runtime_in_use("llama"):
                 stop_runtime("llama")
     if cache_changed:
         # oMLX liest die Grenze nur beim Start: anhalten, Grenze schreiben; der nächste Chat startet neu.
@@ -686,8 +685,23 @@ runtime_lock = threading.Lock()
 runtimes: dict[str, dict] = {}  # "mlx" | "llama" -> {proc, model}
 
 
-active_runtime_requests: dict[str, int] = {}
+# oMLX serves several model paths in one process. A request reserves both
+# its actual engine and its model before startup.
+active_runtime_requests: dict[tuple[str, str], int] = {}
 pending_unloads: set[str] = set()
+
+
+def runtime_in_use(kind: str, model: str | None = None) -> bool:
+    return any(request_kind == kind and (model is None or request_model == model)
+               for request_kind, request_model in active_runtime_requests)
+
+
+def runtime_kind(model: str) -> str:
+    if model.lower().endswith(".gguf"):
+        return "llama"
+    if load_settings().get("engine") == "omlx":
+        return "omlx"
+    return "vlm" if is_vision_model(model) else "mlx"
 
 
 def stop_runtime(kind: str) -> None:
@@ -713,35 +727,39 @@ def start_local_inference(cmd: list[str], log_file, *, env=None, cwd=None) -> su
     return subprocess.Popen(cmd, stdout=log_file, stderr=subprocess.STDOUT, env=env, cwd=cwd)
 
 
-def unload_other_models(keep: str | None) -> None:
+def unload_other_models(keep: str | None) -> bool:
     with runtime_lock:
+        keep_omlx = (isinstance(keep, str) and Path(keep).parent == MODELS_DIR
+                     and runtime_kind(keep) == "omlx")
+        # A newer selection replaces an older request to free memory.
         pending_unloads.clear()
         for kind, runtime in list(runtimes.items()):
-            model = runtime["model"]
-            if model == keep:
+            if (kind == "omlx" and keep_omlx) or runtime["model"] == keep:
                 continue
-            if active_runtime_requests.get(model):
-                pending_unloads.add(model)
+            if runtime_in_use(kind):
+                pending_unloads.add(kind)
             else:
                 stop_runtime(kind)
+        return bool(pending_unloads)
 
 
 @contextmanager
 def use_runtime(model: str):
     with runtime_lock:
-        active_runtime_requests[model] = active_runtime_requests.get(model, 0) + 1
+        kind = runtime_kind(model)
+        key = (kind, model)
+        active_runtime_requests[key] = active_runtime_requests.get(key, 0) + 1
     try:
-        yield ensure_runtime(model)
+        yield ensure_runtime(model, kind=kind)
     finally:
         with runtime_lock:
-            active_runtime_requests[model] -= 1
-            if not active_runtime_requests[model]:
-                del active_runtime_requests[model]
-                if model in pending_unloads:
-                    pending_unloads.discard(model)
-                    for kind, runtime in list(runtimes.items()):
-                        if runtime["model"] == model:
-                            stop_runtime(kind)
+            active_runtime_requests[key] -= 1
+            if not active_runtime_requests[key]:
+                del active_runtime_requests[key]
+            if kind in pending_unloads and not runtime_in_use(kind):
+                pending_unloads.discard(kind)
+                if kind in runtimes:
+                    stop_runtime(kind)
 
 
 def port_open(port: int) -> bool:
@@ -1053,12 +1071,11 @@ def save_omlx_model_settings(model: str, patch: dict) -> dict:
     return omlx_model_settings(model)
 
 
-def ensure_runtime(model: str) -> tuple[int, str]:
+def ensure_runtime(model: str, *, kind: str | None = None) -> tuple[int, str]:
     """Start the right server for the model path and return (port, model name for it)."""
-    is_gguf = model.lower().endswith(".gguf")
-    if not is_gguf and load_settings().get("engine") == "omlx":
+    kind = kind or runtime_kind(model)
+    if kind == "omlx":
         return OMLX_PORT, omlx_model(model)
-    kind = "llama" if is_gguf else ("vlm" if is_vision_model(model) else "mlx")
     port = {"llama": LLAMA_PORT, "vlm": VLM_PORT, "mlx": MLX_PORT}[kind]
     with runtime_lock:
         rt = runtimes.get(kind)
@@ -1067,7 +1084,7 @@ def ensure_runtime(model: str) -> tuple[int, str]:
             # Läuft schon oder lädt gerade (z. B. für eine gleichzeitige Anfrage): unten auf Bereitschaft warten.
             starting = False
         elif rt and rt["proc"].poll() is None:
-            if active_runtime_requests.get(rt["model"]):
+            if runtime_in_use(kind, rt["model"]):
                 raise RuntimeError("Das vorherige Modell antwortet noch. Bitte versuche es danach erneut.")
             stop_runtime(kind)
         if kind == "llama":
@@ -3095,8 +3112,8 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/agents/antigravity/setup":
                 return self._json(200, {"agents": set_up_antigravity()})
             if url.path == "/api/models/unload-others":
-                unload_other_models(b.get("keep"))
-                return self._json(200, {"ok": True})
+                deferred = unload_other_models(b.get("keep"))
+                return self._json(200, {"ok": True, "deferred": deferred})
             if url.path == "/api/settings":
                 return self._json(200, save_settings(b))
             if url.path == "/api/settings/internet":

@@ -157,9 +157,20 @@ rm -rf "$staging" "$build_dir/FA-KI-Agent-Mac.dmg"
 mkdir -p "$staging"
 mv "$app" "$staging/FA KI Agent.app"
 ln -s /Applications "$staging/Programme"
-hdiutil create -volname "FA KI Agent" -srcfolder "$staging" -fs APFS -format UDZO \
-  "$build_dir/FA-KI-Agent-Mac.dmg"
-rm -rf "$staging"
+dmg="$build_dir/FA-KI-Agent-Mac.dmg"
+for attempt in 1 2 3; do
+  if output=$(LC_ALL=C hdiutil create -volname "FA KI Agent" -srcfolder "$staging" -fs APFS -format UDZO "$dmg" 2>&1); then
+    printf '%s\n' "$output"
+    break
+  fi
+  printf '%s\n' "$output" >&2
+  if [[ "$attempt" -eq 3 || "$output" != *"Resource busy"* ]]; then
+    exit 1
+  fi
+  rm -f "$dmg"
+  sleep "$((attempt * 15))"
+done
+
 if [[ $(stat -f %z "$build_dir/FA-KI-Agent-Mac.dmg") -ge 2147483648 ]]; then
   echo "Die DMG überschreitet das GitHub-Release-Limit pro Datei (2 GiB)." >&2
   exit 1

@@ -73,8 +73,9 @@ export function LocalMemoryMeter({ isAdmin }: { isAdmin: boolean }) {
         signal: AbortSignal.timeout(8000),
       });
       if (!res.ok) throw new Error();
+      const { deferred } = await res.json() as { deferred?: boolean };
       await fetchMemory();
-      toast.success("Lokales Modell entladen.");
+      toast.success(deferred ? "Modell wird nach laufenden Antworten entladen." : "Lokales Modell entladen.");
     } catch {
       toast.error("Modell konnte nicht entladen werden.");
     } finally {

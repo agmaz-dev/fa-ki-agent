@@ -46,6 +46,45 @@ class EngineTest(unittest.TestCase):
             connection.return_value.request.assert_called_with(
                 "GET", "/v1/models", headers={"Authorization": f"Bearer {key}"})
 
+    def test_keep_mlx_model_does_not_unload_shared_omlx_engine(self):
+        s = self.s
+        s.save_settings({"engine": "omlx"})
+        engine = {"proc": object(), "model": "omlx"}
+        s.runtimes["omlx"] = engine
+        with patch.object(s, "stop_runtime") as stop:
+            self.assertFalse(s.unload_other_models(str(self.model)))
+        stop.assert_not_called()
+        self.assertIs(s.runtimes["omlx"], engine)
+
+    def test_omlx_unload_waits_for_every_shared_request(self):
+        s = self.s
+        s.save_settings({"engine": "omlx"})
+        s.runtimes["omlx"] = {"proc": object(), "model": "omlx"}
+        other_model = self.model.parent / "org__Other"
+        with patch.object(s, "ensure_runtime", return_value=(s.OMLX_PORT, self.model.name)), \
+                patch.object(s, "stop_runtime") as stop:
+            with s.use_runtime(str(self.model)):
+                with s.use_runtime(str(other_model)):
+                    self.assertTrue(s.unload_other_models(None))
+                    self.assertIn("omlx", s.pending_unloads)
+                    stop.assert_not_called()
+                stop.assert_not_called()
+            stop.assert_called_once_with("omlx")
+        self.assertEqual(s.active_runtime_requests, {})
+        self.assertEqual(s.pending_unloads, set())
+
+    def test_a_new_selection_cancels_the_scheduled_omlx_unload(self):
+        s = self.s
+        s.save_settings({"engine": "omlx"})
+        s.runtimes["omlx"] = {"proc": object(), "model": "omlx"}
+        with patch.object(s, "ensure_runtime", return_value=(s.OMLX_PORT, self.model.name)), \
+                patch.object(s, "stop_runtime") as stop:
+            with s.use_runtime(str(self.model)):
+                self.assertTrue(s.unload_other_models(None))
+                self.assertFalse(s.unload_other_models(str(self.model)))
+            stop.assert_not_called()
+        self.assertEqual(s.pending_unloads, set())
+
     def test_takes_over_old_settings(self):
         s = self.s
         (s.HOME / ".omlx").mkdir()
