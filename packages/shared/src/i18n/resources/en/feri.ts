@@ -25,9 +25,11 @@ export const feri = {
     addByLinkPrompt: "Hugging Face link or model name, e.g. mlx-community/Qwen3-4B-4bit",
     engineUpdateTitle: "Engine updates",
     engineUpdateCheck: "Check for updates",
+    engineUpdateDownload: "Download update",
     engineUpdateInstall: "Install and restart now",
     engineUpdateStatus: {
-      idle: "New app and engine versions are checked and downloaded automatically.",
+      idle: "FA KI Agent automatically checks for an update.",
+      available: "An update is available ({{size}}).",
       checking: "Checking for updates…",
       current: "The app and its engines are up to date.",
       downloading: "Downloading update ({{percent}}%).",
@@ -311,7 +313,7 @@ export const feri = {
     cloudflareOk: "Connected. All models can use Cloudflare.",
     cloudflarePlaceholder: "Cloudflare API token",
     telegram:
-      "Messages to your phone when an agent is done or needs you. You can also reply to the bot.",
+      "Notifications when an agent finishes or needs you.",
     telegramOk: "Connected. Notices now go to your phone.",
     telegramPlaceholder: "Bot token, e.g. 123456:ABC…",
     telegramSteps:
@@ -330,6 +332,7 @@ export const feri = {
     voice: "Voice",
     voiceDescription: "The voice used for reading aloud and in live conversation.",
     listen: "Play sample",
+    playbackError: "The voice sample could not be played.",
     sample: "Hello, this is how I sound in chat.",
     stt: "Speech recognition",
     sttDescription: "Parakeet, runs on the Mac's neural engine.",

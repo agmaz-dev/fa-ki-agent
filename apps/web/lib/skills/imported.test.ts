@@ -12,7 +12,7 @@ import {
   readImportedSkill,
   readSkillPackages,
 } from "./imported";
-import { importedSkillsPrompt } from "./imported-tools";
+import { importedSkillsPrompt, importedSkillTools } from "./imported-tools";
 import { GET, POST } from "@/app/api/feri/skills/route";
 
 vi.mock("server-only", () => ({}));
@@ -69,6 +69,30 @@ describe("imported skills", () => {
     expect(importedSkillsPrompt(packages, "Review this", true)).toContain("read_imported_skill");
     expect(importedSkillsPrompt(packages, "Hello there", false)).toBeNull();
     expect(importedSkillsPrompt(packages, "Use worker-review", false)).toContain("tools/limits.md");
+  });
+
+  it("finds custom skills by description and preserves German names", async () => {
+    const pending = parseSkillUpload([["SKILL.md", strToU8(
+      "---\nname: Prüfung Qualität\ndescription: Markenregeln für Websites prüfen\n---\nNutze die Hausfarbe.",
+    )]], "Prüfung");
+    expect(pending.skills[0].id).toBe("pruefung-qualitaet");
+    installSkillPackage("alice", pending);
+    const packages = readSkillPackages("alice");
+    const { search_imported_skills: search } = importedSkillTools(packages);
+    const results = await search!.execute!({ query: "Markenregeln" }, {
+      toolCallId: "search", messages: [], context: {},
+    });
+    expect(results).toMatchObject([{ id: "pruefung-qualitaet" }]);
+    expect(importedSkillsPrompt(packages, "Verwende Prüfung Qualität", false)).toContain("Hausfarbe");
+  });
+
+  it("keeps the neighbor skill private but permits shared package references", () => {
+    installSkillPackage("alice", example());
+    const packages = readSkillPackages("alice");
+    expect(readImportedSkill(packages, "worker-review", "../review/SKILL.md")).toBeNull();
+    expect(readImportedSkill(packages, "worker-review", "../../tools/limits.md")?.content)
+      .toBe("Workers reference material.");
+    expect(importedSkillsPrompt(packages, "Use worker-review", false)).toContain("Workers reference material.");
   });
 
   it("accepts loose Markdown and rejects invalid ZIPs and escaping paths", () => {

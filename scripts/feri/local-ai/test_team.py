@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import importlib.util
 import io
 import json
@@ -10,6 +11,7 @@ from pathlib import Path
 import shutil
 import tarfile
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -127,6 +129,168 @@ class TeamTest(unittest.TestCase):
         self.assertNotIn("vorschau_zeigen", {item["function"]["name"] for item in first_request["tools"]})
         self.assertIn("Read limits.", chat.call_args_list[-1].args[3]["messages"][-1]["content"])
         self.assertIn("Review the Worker carefully.", service._team_skill_fallback(packages, "Use worker-review"))
+
+    def test_plan_respects_model_settings_and_empty_result_is_an_error(self):
+        service = self.service
+        body = {"mode": "team", "task": "Website", "think": "off",
+                "members": [{"id": "lo", "role": "l"}, {"id": "lo2", "role": "h"}],
+                "localModels": {"lo": "Thinking", "lo2": "Writer"}}
+        with patch.object(service.threading, "Thread") as start, patch.object(service, "agent_pick", return_value={}):
+            service.team_start({**body, "folder": str(self.home / "work")})
+        run = start.call_args.kwargs["args"][0]
+        self.assertEqual(run["members"][0]["model"], "Thinking")
+
+        @contextmanager
+        def runtime(_model):
+            yield service.OMLX_PORT, "Thinking"
+
+        with patch.object(service, "use_runtime", side_effect=runtime), \
+                patch.object(service, "runtime_headers", return_value={}), \
+                patch.object(service, "load_settings", return_value={"maxTokens": 16384, "engine": "omlx"}), \
+                patch.object(service, "effective_context", return_value=32768), \
+                patch.object(service, "model_thinking", return_value=(True, ())), \
+                patch.object(service, "_http_chat_raw", return_value={"content": ""}) as chat:
+            service._team_flow(run)
+
+        request = chat.call_args.args[3]
+        self.assertEqual(request["max_tokens"], 16384)
+        self.assertEqual(request["chat_template_kwargs"], {"enable_thinking": False})
+        self.assertNotIn("datei_schreiben", [item["function"]["name"] for item in request["tools"]])
+        self.assertEqual(run["status"], "error")
+        self.assertEqual(run["members"][1]["status"], "skipped")
+        self.assertIn("keine sichtbare Antwort", run["members"][0]["error"])
+        result = service._plan_json('{"note":"example"}\n```json\n{"aufgaben":[],"antwort":"OK"}\n```')
+        self.assertEqual(result["antwort"], "OK")
+
+    def test_stop_disconnects_the_running_model_stream(self):
+        service = self.service
+        connected, cleanup = threading.Event(), threading.Event()
+
+        class SlowModel(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                self.wfile.write(b'data: {"choices":[{"delta":{"content":"Anfang"}}]}\n\n')
+                self.wfile.flush()
+                connected.set()
+                cleanup.wait(15)
+
+            def log_message(self, *_):
+                pass
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), SlowModel) as server:
+            listener = threading.Thread(target=server.serve_forever, daemon=True)
+            listener.start()
+            member = {"id": "lo", "role": "h", "task": "", "status": "waiting"}
+            run = {"id": "stop-test", "mode": "single", "task": "Test", "status": "running", "members": [member]}
+            service.team_runs[run["id"]] = run
+
+            def answer(run, member, _prompt):
+                return service._http_chat_with_folder(
+                    "127.0.0.1", server.server_port, "/v1/chat/completions", {"messages": []},
+                    {}, str(self.home), run, member=member,
+                )
+
+            with patch.object(service, "team_ask", side_effect=answer):
+                work = threading.Thread(target=service._team_flow, args=(run,), daemon=True)
+                work.start()
+                try:
+                    self.assertTrue(connected.wait(3))
+                    service.team_stop(run["id"])
+                    work.join(2)
+                    self.assertFalse(work.is_alive())
+                    self.assertEqual(run["status"], "stopped")
+                    self.assertEqual(member["error"], "Gestoppt.")
+                finally:
+                    cleanup.set()
+                    server.shutdown()
+                    listener.join(2)
+                    work.join(2)
+
+    def test_team_stream_merges_tool_arguments_and_usage(self):
+        service = self.service
+        chunks = [
+            {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "call", "function": {
+                "name": "datei_lesen", "arguments": '{"pfad":'
+            }}]}}]},
+            {"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"arguments": '"x.txt"}'}}]},
+                           "finish_reason": "tool_calls"}]},
+            {"choices": [], "usage": {"prompt_tokens": 10, "completion_tokens": 5}},
+        ]
+        reply = service._streamed_team_reply([("data: " + json.dumps(chunk)).encode() for chunk in chunks])
+        call = reply["choices"][0]["message"]["tool_calls"][0]
+        self.assertEqual(json.loads(call["function"]["arguments"]), {"pfad": "x.txt"})
+        self.assertEqual(reply["usage"]["completion_tokens"], 5)
+
+    def test_tool_error_after_execution_is_not_replayed_as_a_plain_chat(self):
+        service = self.service
+        call = {"tool_calls": [{"id": "tool", "function": {"name": "datei_schreiben", "arguments": "{}"}}]}
+        with patch.object(service, "_http_chat_raw", side_effect=[call, service.TeamHttpError(400, "Invalid tool call")]) as chat, \
+                patch.object(service, "_exec_folder_tool", return_value="Saved") as execute:
+            with self.assertRaisesRegex(service.TeamHttpError, "Invalid tool call"):
+                service._http_chat_with_folder("127.0.0.1", 5096, "/v1/chat/completions", {"messages": []},
+                                               {}, str(self.home), {})
+        self.assertEqual(chat.call_count, 2)
+        execute.assert_called_once()
+
+    def test_omlx_start_retries_and_cleans_up_its_own_processes(self):
+        service = self.service
+        with patch.object(service, "port_open", return_value=False), \
+                patch.object(service, "omlx_home", return_value=self.home), \
+                patch.object(service, "omlx_take_over_settings"), patch.object(service, "omlx_apply_cache_limit"), \
+                patch.object(service, "start_local_inference") as launch, \
+                patch.object(service, "omlx_ready", return_value=False) as ready:
+            launch.return_value.poll.return_value = None
+            with self.assertRaisesRegex(RuntimeError, "auch nach einem Neustart"):
+                service.ensure_omlx()
+        self.assertEqual(launch.call_count, 2)
+        self.assertEqual(launch.return_value.terminate.call_count, 2)
+        self.assertEqual([attempt.args for attempt in ready.call_args_list], [(45,), (45,)])
+        self.assertNotIn("omlx", service.runtimes)
+
+    def test_cli_can_read_imported_skill_files_and_the_copy_is_removed(self):
+        service = self.service
+        body = {"mode": "single", "task": "Use the coding skill", "members": [{"id": "cx"}],
+                "importedSkills": [{"enabled": True, "skills": [{
+                    "id": "coding", "name": "Coding", "description": "Review code",
+                    "entry": "skills/coding/SKILL.md",
+                }], "files": {"skills/coding/SKILL.md": "Test before changing code."}}]}
+        with patch.object(service.threading, "Thread") as start, patch.object(service, "agent_pick", return_value={}):
+            service.team_start({**body, "folder": str(self.home / "work")})
+        run = start.call_args.kwargs["args"][0]
+        observed = []
+
+        def cli(run, _member, command, folder, **_kwargs):
+            index = Path(run["skillsIndex"])
+            entry = Path(json.loads(index.read_text())[0]["instructions"])
+            self.assertIn(str(index), command[-1])
+            self.assertEqual(entry.read_text(), "Test before changing code.")
+            self.assertEqual(entry.stat().st_mode & 0o777, 0o400)
+            observed.append(index.parent)
+            Path(command[command.index("-o") + 1]).write_text("OK")
+            return ""
+
+        with patch.object(service, "_agent_path", return_value="/test/codex"), \
+                patch.object(service, "_run_cli", side_effect=cli):
+            service._team_flow(run)
+        self.assertEqual(run["status"], "done")
+        self.assertFalse(observed[0].exists())
+        self.assertNotIn("skillsIndex", service.team_public(run))
+
+    def test_claude_allows_project_tests_without_enabling_unrestricted_bash(self):
+        service = self.service
+        run = {"folder": str(self.home), "think": "off"}
+        with patch.object(service, "_agent_path", return_value="/test/claude"), \
+                patch.object(service, "_run_cli", return_value='{"result":"Tests passed"}') as launch:
+            result = service.team_ask(run, {"id": "cc"}, "Run the existing Node tests.")
+        self.assertEqual(result, "Tests passed")
+        command = launch.call_args.args[2]
+        permissions = command[command.index("--allowedTools") + 1:]
+        self.assertIn("Bash(node --test *)", permissions)
+        self.assertNotIn("Bash", permissions)
+        self.assertNotIn("--dangerously-skip-permissions", command)
 
     def test_antigravity_only_installs_on_request_and_reuses_the_existing_cli(self):
         service = self.service

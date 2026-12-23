@@ -5,6 +5,7 @@ export const IPC = {
   boot: "desktop:boot",
   macUpdateState: "desktop:mac-update-state",
   macUpdateCheck: "desktop:mac-update-check",
+  macUpdateDownload: "desktop:mac-update-download",
   macUpdateInstall: "desktop:mac-update-install",
   windowState: "desktop:window-state",
   windowStateChanged: "desktop:window-state-changed",

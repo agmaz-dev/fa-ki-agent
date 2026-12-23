@@ -103,6 +103,7 @@ function exposeBridge(): void {
     macUpdate: {
       getState: () => ipcRenderer.invoke(IPC.macUpdateState),
       check: () => ipcRenderer.invoke(IPC.macUpdateCheck),
+      download: () => ipcRenderer.invoke(IPC.macUpdateDownload),
       install: () => ipcRenderer.invoke(IPC.macUpdateInstall),
     },
     revealWindow: () => ipcRenderer.invoke(IPC.revealWindow),

@@ -24,6 +24,7 @@ import { MessageActionButton } from "@/components/chat/MessageActions";
 import { MiniSpeechPlayer } from "@/components/chat/MiniSpeechPlayer";
 import { authClient } from "@/lib/auth/client";
 import { desktopBridge } from "@/lib/desktop";
+import { teamHtmlPreview, teamReplyText } from "@/lib/feri/team-reply";
 import { useDictation } from "@/lib/useDictation";
 import { useSpeech } from "@/lib/useSpeech";
 import { motionClasses } from "@/lib/motion";
@@ -117,6 +118,7 @@ export function TeamView() {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
+  const pendingPreview = useRef<string | null>(null);
   const [sending, setSending] = useState(false);
   const [settingUpAntigravity, setSettingUpAntigravity] = useState(false);
   const chat = useTeamChat(chatId);
@@ -262,6 +264,7 @@ export function TeamView() {
         agentModels: picks,
         files: attachments.map((a) => a.path),
       });
+      pendingPreview.current = run.id;
       setTask("");
       for (const a of attachments) if (a.preview) URL.revokeObjectURL(a.preview);
       setAttachments([]);
@@ -278,11 +281,14 @@ export function TeamView() {
   };
 
   const latestFinishedRun = [...runs].reverse().find((r) => r.status !== "running");
-  const latestReplyText = latestFinishedRun
-    ? latestFinishedRun.mode === "team"
-      ? (latestFinishedRun.members.find((m) => m.role === "l")?.output ?? "")
-      : latestFinishedRun.members.map((m) => m.output).filter(Boolean).join("\n\n")
-    : "";
+  const latestReplyText = latestFinishedRun ? teamReplyText(latestFinishedRun) : "";
+  useEffect(() => {
+    if (!latestFinishedRun || latestFinishedRun.id !== pendingPreview.current) return;
+    pendingPreview.current = null;
+    const html = teamHtmlPreview(latestFinishedRun);
+    if (html) void desktopBridge()?.previewHtmlInBrowser?.(html).catch(() => undefined);
+  }, [latestFinishedRun]);
+
   const liveVoice = useLiveMatrixVoice({
     onSend: (text) => {
       speech.stop();
@@ -784,7 +790,7 @@ function Reply({
 }) {
   const { t } = useTranslation();
   const busy = m.status === "running" || m.status === "waiting";
-  const live = m.status === "running" && m.phase !== "plan" && m.output && m.output !== "Arbeitet …" ? m.output : "";
+  const live = m.status === "running" && m.output && m.output !== "Arbeitet …" ? m.output : "";
   return (
     <div className="flex gap-3">
       <div className="flex size-7 shrink-0 items-center justify-center rounded-md border bg-background">
@@ -793,7 +799,8 @@ function Reply({
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span className="font-medium text-foreground">{m.name}</span>
-          {m.model && <span>{m.model}</span>}
+          {(m.model || (m.id === "ag" && m.status === "done")) &&
+            <span>{m.model || t("feri.agents.defaultModel")}</span>}
           {busy && (
             <span className="inline-flex items-center gap-1.5">
               <span className="size-1.5 animate-pulse rounded-full bg-green-400" />
@@ -967,7 +974,7 @@ function TeamUsage({ runs }: { runs: TeamRun[] }) {
                       <td className="py-1.5 text-right">{formatInteger(r.input, locale)}</td>
                       <td className="py-1.5 text-right">{formatInteger(r.output, locale)}</td>
                       <td className="py-1.5 text-right text-muted-foreground">
-                        {r.id === "or" ? money(r.cost ?? 0) : r.id === "lo" ? "–" : t("feri.agents.usageSubscription")}
+                        {r.id === "or" ? money(r.cost ?? 0) : isLocalMember(r.id) ? "–" : t("feri.agents.usageSubscription")}
                       </td>
                     </tr>
                   ))}

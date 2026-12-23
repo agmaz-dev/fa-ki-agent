@@ -47,6 +47,10 @@ export class ChatContextManager {
     if (options.summary) this.summaryMessage = this.summary(options.summary);
   }
 
+  setInstructionTokens(tokens: number) {
+    this.options.instructionTokens = tokens;
+  }
+
   get estimatedInputTokens(): number {
     return this.lastEstimate;
   }

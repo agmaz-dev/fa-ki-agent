@@ -19,6 +19,7 @@ type Build = { commit: string; builtAt: number };
 type Release = { commit: string; digest: string; size: number };
 
 let state: DesktopUpdateState = { phase: "idle" };
+let available: Release | undefined;
 let ready: Release | undefined;
 let task: Promise<void> | undefined;
 let installation: Promise<DesktopUpdateState> | undefined;
@@ -129,32 +130,45 @@ async function download(release: Release, destination: string): Promise<void> {
   }
 }
 
-async function checkAndDownload(): Promise<void> {
-  state = { phase: "checking" };
-  const release = await latestRelease(await readBuild(process.resourcesPath));
-  const destination = cacheFile();
-  if (!release) {
-    await rm(destination, { force: true });
-    state = { phase: "current" };
-    return;
-  }
-
-  await mkdir(path.dirname(destination), { recursive: true });
-  if (!await matchesRelease(destination, release)) {
-    state = { phase: "downloading", percent: 0 };
-    await download(release, destination);
-  }
-  ready = release;
-  state = { phase: "ready" };
-}
-
-export function checkMacUpdate(): DesktopUpdateState {
-  if (macUpdateState().phase === "unavailable" || task || ready || state.phase === "installing") return macUpdateState();
-  task = checkAndDownload().catch((error: unknown) => {
-    console.error("Mac update check failed", error);
+function runUpdateTask(work: () => Promise<void>): DesktopUpdateState {
+  task = work().catch((error: unknown) => {
+    console.error("Mac update failed", error);
     state = { phase: "error" };
   }).finally(() => { task = undefined; });
   return state;
+}
+
+export function checkMacUpdate(): DesktopUpdateState {
+  if (macUpdateState().phase === "unavailable" || task || ready || installation) return macUpdateState();
+  state = { phase: "checking" };
+  return runUpdateTask(async () => {
+    available = await latestRelease(await readBuild(process.resourcesPath));
+    const destination = cacheFile();
+    if (!available) {
+      await rm(destination, { force: true });
+      state = { phase: "current" };
+      return;
+    }
+    if (await matchesRelease(destination, available)) {
+      ready = available;
+      state = { phase: "ready" };
+      return;
+    }
+    state = { phase: "available", size: available.size };
+  });
+}
+
+export function downloadMacUpdate(): DesktopUpdateState {
+  const release = available;
+  if (!release || state.phase !== "available" || task || installation) return macUpdateState();
+  state = { phase: "downloading", percent: 0 };
+  return runUpdateTask(async () => {
+    const destination = cacheFile();
+    await mkdir(path.dirname(destination), { recursive: true });
+    if (!await matchesRelease(destination, release)) await download(release, destination);
+    ready = release;
+    state = { phase: "ready" };
+  });
 }
 
 export function startMacUpdates(): void {

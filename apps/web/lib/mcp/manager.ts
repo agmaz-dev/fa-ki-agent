@@ -5,6 +5,7 @@ import {
   McpRuntime,
   type McpBinding,
   type McpConnectionFactory,
+  type McpToolOrigins,
 } from "@/lib/mcp/runtime";
 
 const DEFAULT_IDLE_TIMEOUT_MS = 30 * 60 * 1_000;
@@ -24,6 +25,7 @@ type RuntimeEntry = {
 
 export type ManagedMcpBinding = {
   tools: ToolSet;
+  origins: McpToolOrigins;
   release(): Promise<void>;
 };
 
@@ -71,6 +73,7 @@ export class McpManager {
     let released = false;
     return {
       tools: binding.tools,
+      origins: binding.origins,
       release: async () => {
         if (released) return;
         released = true;

@@ -29,12 +29,14 @@ export type DesktopSignInResult = { ok: true } | { ok: false; error: string };
 
 export type DesktopUpdateState =
   | { phase: "unavailable" | "idle" | "checking" | "current" | "ready" | "installing" | "error" }
+  | { phase: "available"; size: number }
   | { phase: "downloading"; percent: number };
 
 export interface DesktopBridge {
   macUpdate?: {
     getState(): Promise<DesktopUpdateState>;
     check(): Promise<DesktopUpdateState>;
+    download?(): Promise<DesktopUpdateState>;
     install(): Promise<DesktopUpdateState>;
   };
   readonly localMode?: boolean;

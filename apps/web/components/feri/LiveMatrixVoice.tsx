@@ -116,11 +116,13 @@ export function useLiveMatrixVoice({
   const audioLevelRef = useRef(0);
   const onSendRef = useRef(onSend);
   const onInterruptRef = useRef(onInterrupt);
-  onSendRef.current = onSend;
-  onInterruptRef.current = onInterrupt;
-  busyRef.current = busy;
-  mutedRef.current = muted;
-  phaseRef.current = phase;
+  useEffect(() => {
+    onSendRef.current = onSend;
+    onInterruptRef.current = onInterrupt;
+    busyRef.current = busy;
+    mutedRef.current = muted;
+    phaseRef.current = phase;
+  }, [onSend, onInterrupt, busy, muted, phase]);
 
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);

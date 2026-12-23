@@ -28,9 +28,11 @@ export const feri: Translation["feri"] = {
     addByLinkPrompt: "Link oder Name des Modells auf Hugging Face, z. B. mlx-community/Qwen3-4B-4bit",
     engineUpdateTitle: "Engine-Updates",
     engineUpdateCheck: "Nach Updates suchen",
+    engineUpdateDownload: "Update herunterladen",
     engineUpdateInstall: "Jetzt installieren und neu starten",
     engineUpdateStatus: {
-      idle: "Neue App- und Engine-Versionen werden automatisch gesucht und heruntergeladen.",
+      idle: "FA KI Agent prüft automatisch, ob ein Update verfügbar ist.",
+      available: "Ein Update ist verfügbar ({{size}}).",
       checking: "Suche nach Updates …",
       current: "Die App und ihre Engines sind auf dem neuesten Stand.",
       downloading: "Update wird heruntergeladen ({{percent}} %).",
@@ -318,7 +320,7 @@ export const feri: Translation["feri"] = {
     cloudflareOk: "Verbunden. Alle Modelle können Cloudflare nutzen.",
     cloudflarePlaceholder: "Cloudflare-API-Token",
     telegram:
-      "Nachrichten aufs Handy, wenn ein Agent fertig ist oder dich braucht. Du kannst dem Bot auch antworten.",
+      "Benachrichtigungen, wenn ein Agent fertig ist oder dich braucht.",
     telegramOk: "Verbunden. Hinweise kommen jetzt aufs Handy.",
     telegramPlaceholder: "Bot-Token, z. B. 123456:ABC…",
     telegramSteps:
@@ -337,6 +339,7 @@ export const feri: Translation["feri"] = {
     voice: "Stimme",
     voiceDescription: "Mit welcher Stimme vorgelesen und im Live-Gespräch gesprochen wird.",
     listen: "Probe hören",
+    playbackError: "Die Sprachprobe konnte nicht abgespielt werden.",
     sample: "Hallo, so klinge ich im Chat.",
     stt: "Spracherkennung",
     sttDescription: "Parakeet, läuft auf dem KI-Chip des Mac.",

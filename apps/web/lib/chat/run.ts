@@ -148,6 +148,7 @@ import {
 } from "@/lib/skills/context";
 import { listEffectiveMcpServers } from "@/lib/db/mcpServers";
 import { acquireMcpBinding } from "@/lib/mcp/manager";
+import { desktopConnectorTools, isBundledMacTools } from "@/lib/chat/connector-tools";
 import { ensureChatTitle } from "@/lib/title";
 import { guardOnlineTools, localModelInternetEnabled, usesLocalInternetSetting } from "@/lib/feri/local-model-internet";
 import { getProvider, modelIconForModel } from "@/lib/providers/catalog";
@@ -645,15 +646,19 @@ export async function runChat(
     getServerCapability("search").provider !== "disabled";
   const webToolsEnabled =
     internetAllowed && toolCallingEnabled && webSearchEnabled && webSearchAvailable;
-  const mcpServers = internetAllowed && toolCallingEnabled
+  const enabledMcpServers = toolCallingEnabled && (internetAllowed || usesInternetSetting)
     ? await listEffectiveMcpServers(userId, principal.role ?? undefined)
     : [];
+  const mcpServers = internetAllowed ? enabledMcpServers : enabledMcpServers.filter(isBundledMacTools);
   const mcpBinding =
     mcpServers.length > 0
       ? await acquireMcpBinding({ userId, chatId }, mcpServers)
       : null;
   const mcpTools = mcpBinding?.tools ?? {};
-  const hasSideBrowserTools = Object.keys(mcpTools).some(
+  const connectors = usesInternetSetting
+    ? desktopConnectorTools(mcpServers, mcpTools, mcpBinding?.origins ?? {}, internetAllowed)
+    : null;
+  const hasSideBrowserTools = internetAllowed && Object.keys(mcpTools).some(
     (name) => name.endsWith("seite_oeffnen") || name.endsWith("html_zeigen"),
   );
   const hasDesktopSideBrowser =
@@ -684,6 +689,7 @@ export async function runChat(
     ...skills.filter((skill) => skill.alwaysOn).map(skillDocument),
     availableSkillsPrompt(skills),
     importedPrompt,
+    connectors?.prompt,
     currentDateSystemPrompt(timeZone),
   ].filter((value): value is string => Boolean(value && value.trim()));
   const system = systemParts.length ? systemParts.join("\n\n") : undefined;
@@ -809,7 +815,9 @@ export async function runChat(
       ...(memoryToolsEnabled ? [memoryTools] : []),
       ...(skills.length ? [internetAllowed ? onlineTools(skillTools) : skillTools] : []),
       ...(toolCallingEnabled && importedPrompt ? [importedSkillTools(importedSkills)] : []),
-      ...(hasMcpTools ? [onlineTools(mcpTools)] : []),
+      ...(connectors
+        ? [connectors.offlineTools, onlineTools(connectors.onlineTools)]
+        : hasMcpTools ? [onlineTools(mcpTools)] : []),
     ];
     const agentTools: ToolSet =
       toolSources.length === 1
@@ -840,13 +848,24 @@ export async function runChat(
     const streamInclude = includeProviderActivity
       ? { rawChunks: true as const }
       : undefined;
+    const systemTokens = countTextTokens(system ?? "") + 32;
+    const availableToolNames = () => connectors
+      ? agentToolNames.filter(connectors.isActive)
+      : agentToolNames;
+    const toolTokenCounts = new Map<string, number>();
+    async function instructionTokens(activeTools: readonly string[]) {
+      const key = activeTools.join("\0");
+      let tokens = toolTokenCounts.get(key);
+      if (tokens === undefined) {
+        tokens = await countToolTokens(Object.fromEntries(activeTools.map(name => [name, agentTools[name]])));
+        toolTokenCounts.set(key, tokens);
+      }
+      return systemTokens + tokens;
+    }
     const contextManager = contextBudget
       ? new ChatContextManager({
           ...contextBudget,
-          instructionTokens:
-            countTextTokens(system ?? "") +
-            (await countToolTokens(agentTools)) +
-            32,
+          instructionTokens: await instructionTokens(availableToolNames()),
           userMessageIds: restoredContext.messages
             .filter((message) => message.role === "user")
             .map((message) => message.id),
@@ -898,6 +917,14 @@ export async function runChat(
       steps,
       stepNumber,
     }) => {
+      const forceWeb = forceSearch && webToolsEnabled && stepNumber === 0;
+      const openUIFailed = interactiveUiOffered && steps.flatMap(step => step.toolCalls)
+        .filter(call => call.toolName === OPENUI_PRESENT_TOOL_NAME).length >= 2;
+      const activeTools = forceWeb ? WEB_TOOL_NAMES
+        : availableToolNames().filter(name => !openUIFailed || name !== OPENUI_PRESENT_TOOL_NAME);
+      if (contextManager && (connectors || forceWeb || openUIFailed)) {
+        contextManager.setInstructionTokens(await instructionTokens(activeTools));
+      }
       // Compaction may have summarized away the text of a loaded skill.
       const prepared = ensureSkillDocuments(
         contextManager
@@ -923,16 +950,11 @@ export async function runChat(
                 promptCacheStrategy.cacheControl,
               )
             : prepared,
-        ...(forceSearch && webToolsEnabled && stepNumber === 0
-          ? { activeTools: WEB_TOOL_NAMES, toolChoice: "required" as const }
-          : {}),
-        ...(interactiveUiOffered && steps.flatMap((step) => step.toolCalls)
-          .filter((call) => call.toolName === OPENUI_PRESENT_TOOL_NAME).length >= 2
-          ? {
-              activeTools: agentToolNames.filter((name) => name !== OPENUI_PRESENT_TOOL_NAME),
-              instructions: `${system ?? ""}\nInteractive rendering failed twice. Do not call present_openui again. Give the user the complete answer in readable Markdown instead.`,
-            }
-          : {}),
+        ...(connectors || forceWeb || openUIFailed ? { activeTools } : {}),
+        ...(forceWeb ? { toolChoice: "required" as const } : {}),
+        ...(openUIFailed ? {
+          instructions: `${system ?? ""}\nInteractive rendering failed twice. Do not call present_openui again. Give the user the complete answer in readable Markdown instead.`,
+        } : {}),
       };
     };
     const result = manualCompaction
@@ -1207,7 +1229,11 @@ export async function runChat(
                     codeExecutionFiles(part).length > 0),
                 ),
             ]
-          : responseMessage.parts;
+          : isAborted ? responseMessage.parts.map(part =>
+              (part.type === "text" || part.type === "reasoning") && part.state === "streaming"
+                ? { ...part, state: "done" as const }
+                : part,
+            ) : responseMessage.parts;
         const savedMetadata = streamError && continueMessage
           ? continueMessage.metadata
           : responseMessage.metadata;

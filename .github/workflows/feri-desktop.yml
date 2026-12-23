@@ -47,7 +47,7 @@ jobs:
       - run: npm run typecheck -w apps/desktop --
       - run: npm run test -w apps/desktop --
       - run: npm run test -w packages/shared --
-      - run: npm run test -w apps/web -- lib/speech lib/db lib/auth lib/feri lib/skills app/api/server-capabilities app/api/chat/route.test.ts lib/title.test.ts
+      - run: npm run test -w apps/web -- lib/speech lib/db lib/auth lib/feri lib/skills lib/mcp lib/chat/connector-tools lib/chat/compaction app/api/server-capabilities app/api/chat/route.test.ts lib/title.test.ts
       - name: Lokalen KI-Dienst testen
         run: uv run --no-project --python 3.12.12 python -m unittest discover -s scripts/feri/local-ai
       - name: Sprachdienst testen
@@ -129,7 +129,7 @@ jobs:
           fi
           test "$(gh api "$repo/git/ref/tags/$tag" --jq '.object.sha')" = "$GITHUB_SHA"
           gh release edit "$previous_tag" --repo "$GITHUB_REPOSITORY" --tag "$tag" \
-            --notes-file notes.md --draft=false --latest
+            --title "FA KI Agent Mac (${GITHUB_SHA:0:8})" --notes-file notes.md --draft=false --latest
           test "$(gh api "$repo/releases/tags/$tag" --jq '.id')" = "$release_id"
           test "$(gh api "$repo/releases/assets/$staged_id" --jq '.digest')" = "$expected"
 

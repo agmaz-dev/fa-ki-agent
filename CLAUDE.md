@@ -1,8 +1,15 @@
 # FA KI Agent (früher OvertChat Feri) – Projektstand
 
-Ort: `~/Desktop/Claude/overtchat-feri.nosync` (Verknüpfung `overtchat-feri` daneben; „.nosync“ = nicht in iCloud, Code liegt auf GitHub). Seit 09.12.2026; vorher ~/Projekte. Keine Verknüpfungen innerhalb des Projekts (node_modules o. ä.) – das bricht Turbopack/better-sqlite3. Regel: nur im freigegebenen Ordner `~/Desktop/Claude` arbeiten und anlegen; außerhalb nichts ohne Rückfrage.
+## Aktueller Mac-Betrieb
 
-Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/overtchat-feri (bewusst öffentlich, damit GitHub Actions trotz verbrauchter Freiminuten baut – nie privat stellen; keine Schlüssel/Chats ins Repo). Push ab 19.12.2026 über gespeicherten Zugang im Schlüsselbund.
+- Arbeite im freigegebenen Projektordner.
+- Repository: `agmaz-dev/fa-ki-agent`, Hauptzweig `main`. Die Mac-DMG wird vom Workflow `feri-desktop.yml` gebaut, geprüft und veröffentlicht.
+- Programm: `/Applications/FA KI Agent.app`. Der Commit steht in `Contents/Resources/FA-KI-Agent-Build`. Die gebündelten Ressourcen heißen `fa-ki-agent-local`, `fa-ki-agent-services`, `fa-ki-agent-omlx` und `fa-ki-agent-llama`.
+- Laufzeitdaten: `~/.local/share/fa-ki-agent/` und `~/Library/Application Support/FA KI Agent/local-data/`. Modelle bleiben unter `~/KI-Modelle`. Persönliche Daten und Schlüssel gehören nicht ins öffentliche Repository oder in die DMG.
+- Prüfungen mit Node 22 und npm: `npm run test -w apps/web --`, `npm run test -w apps/desktop --`, `npm run test -w packages/shared --`. Für Typen jeweils `npm run typecheck -w <Workspace> --`.
+- Der lokale KI-Dienst hat Tests unter `scripts/feri/local-ai`. Der Sprachdienst hat Tests unter `speech/apple`. Der DMG-Check führt zusätzlich echte Mac-Werkzeug- und App-Tests aus. Der Mac-Build installiert das Testmodell nur im Prüfprofil.
+
+Die folgenden Abschnitte halten historische Stände fest. Dort genannte App-Namen, Dateipfade und Build-Verfahren beziehen sich auf das jeweilige Datum.
 
 ## Stand (2026-12-06)
 - Deutsch komplett als neue Sprache `de` ergänzt und als Standard gesetzt (`packages/shared/src/i18n/`).
@@ -185,7 +192,7 @@ Fork von yoloyash/overtchat (MIT), angepasst für Feridun. Ziel-Repo: agmaz-dev/
 - Live-Gespräch: Ein Satz endet nur noch bei Satzzeichen mit folgendem Leerzeichen. Endet der Puffer auf ein kurzes Wort mit Punkt (z. B. „z.“), wartet er auf den nächsten Teil. Vorher wurde „z.“ als eigener Satz abgeschickt.
 - Tests: 5 Vitest (`lib/feri/speech-text.test.ts`), 12 Python (speech/apple). Live geprüft mit Sohee, Parakeet erkannte „zum Beispiel … das heißt … circa … beziehungsweise … und so weiter“.
 - Neu gebaut (Web + Desktop) und installiert, VERSION `<hash>-tts3`. Sicherung: `~/Applications-Sicherung/OvertChat Feri.vor-tts-abk.app`.
-- Die 5 Lint-Fehler „Cannot access refs during render“ in `LiveMatrixVoice.tsx` (Zeilen 109–113) stammen aus älterem, unverändertem Code.
+- Im damaligen Stand meldete der Linter fünf Ref-Zugriffe während des Renderns.
 
 ## Live-Gespräch: Ton stückweise (19.12.2026, gebaut und installiert)
 - `LiveMatrixVoice.tsx` holt jeden Satz als rohes PCM (`response_format: "pcm"`, 24 kHz, 16 Bit) und spielt jedes Netzstück sofort ab (`pcm16ToFloat`, nahtlos über `nextPlayTimeRef`). Vorher wartete die App auf die ganze MP3 pro Satz.

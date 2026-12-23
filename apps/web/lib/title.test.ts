@@ -109,6 +109,27 @@ describe("title helpers", () => {
     mocks.getTaskModelConfig.mockReturnValue(null);
   });
 
+  it("names a desktop local chat without asking the same model to run again", async () => {
+    vi.stubEnv("FA_KI_AGENT_DESKTOP_LOCAL", "1");
+    try {
+      mocks.getTaskModelConfig.mockReturnValue(null);
+      mocks.getChatTitleContext.mockResolvedValue({
+        title: null, firstUserParts: [text("Create a simple website with three sections for my project")],
+      });
+      mocks.setTitleIfNull.mockResolvedValue("Create a simple website with three");
+      const title = await ensureChatTitle({
+        chatId: "desktop-local-title",
+        userId: "user",
+        fallbackModelConfig: { ...modelConfig, baseUrl: "http://127.0.0.1:5095/v1" },
+      });
+      expect(title).toBe("Create a simple website with three");
+      expect(mocks.setTitleIfNull).toHaveBeenCalledWith("desktop-local-title", title);
+      expect(mocks.generateText).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("cleans generated title output", () => {
     expect(cleanGeneratedTitle('  " Fix title generation!!! "  ')).toBe(
       "Fix title generation",

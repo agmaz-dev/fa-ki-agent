@@ -34,6 +34,7 @@ import tarfile
 import tempfile
 import threading
 import time
+import unicodedata
 import uuid
 from contextlib import contextmanager, nullcontext
 from datetime import datetime
@@ -853,51 +854,65 @@ def omlx_take_over_settings() -> None:
             pass
 
 
+OMLX_START_TIMEOUT = 45
+omlx_start_lock = threading.Lock()
+
+
 def omlx_ready(seconds: float) -> bool:
-    end = time.time() + seconds
-    while time.time() < end:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
         rt = runtimes.get("omlx")
-        if rt and rt["proc"].poll() is not None:
+        if not rt or rt["proc"].poll() is not None:
             return False
+        conn = http.client.HTTPConnection(HOST, OMLX_PORT, timeout=2)
         try:
-            conn = http.client.HTTPConnection(HOST, OMLX_PORT, timeout=3)
             conn.request("GET", "/v1/models", headers=runtime_headers(OMLX_PORT))
-            ok = conn.getresponse().status == 200
-            conn.close()
-            if ok:
+            if conn.getresponse().status == 200:
                 return True
         except (OSError, http.client.HTTPException):
             pass
+        finally:
+            conn.close()
         time.sleep(0.5)
     return False
 
 
 def ensure_omlx() -> None:
-    """Startet die eingebaute oMLX-Engine, falls sie noch nicht läuft."""
-    with runtime_lock:
-        rt = runtimes.get("omlx")
-        if rt and rt["proc"].poll() is None:
-            starting = False
-        else:
-            if rt:
-                runtimes.pop("omlx")
-            if port_open(OMLX_PORT):
-                raise RuntimeError(f"Port {OMLX_PORT} ist belegt. Bitte FA KI Agent neu starten.")
-            home = omlx_home()
-            omlx_take_over_settings()
-            omlx_apply_cache_limit()
-            env = {**os.environ, "PYTHONHOME": str(home / "Python/cpython-3.11"), "PYTHONDONTWRITEBYTECODE": "1",
-                   "PYTHONPATH": f"{home}:{home / 'Python/framework-mlx-base/lib/python3.11/site-packages'}"}
-            cmd = [str(home / "Python/cpython-3.11/bin/python3"), "-m", "omlx.cli", "serve", "--headless",
-                   "--host", HOST, "--port", str(OMLX_PORT), "--model-dir", str(MODELS_DIR),
-                   "--base-path", str(OMLX_DIR), "--api-key", omlx_key()]
-            log("Starte eingebaute oMLX-Engine", home)
-            with open(STATE_DIR / "omlx.log", "ab") as logf:
-                proc = start_local_inference(cmd, logf, env=env, cwd=str(home))
-            runtimes["omlx"] = {"proc": proc, "model": "omlx"}
-            starting = True
-    if not omlx_ready(300 if starting else 30):
-        raise RuntimeError("Die eingebaute oMLX-Engine startet nicht (siehe local-ai/omlx.log).")
+    """Start the bundled server and retry a failed startup once."""
+    with omlx_start_lock:
+        for attempt in range(2):
+            with runtime_lock:
+                rt = runtimes.get("omlx")
+                if rt and rt["proc"].poll() is None and rt.get("ready"):
+                    return
+                if not rt or rt["proc"].poll() is not None:
+                    if port_open(OMLX_PORT):
+                        raise RuntimeError(f"Port {OMLX_PORT} ist belegt. Bitte FA KI Agent neu starten.")
+                    home = omlx_home()
+                    omlx_take_over_settings()
+                    omlx_apply_cache_limit()
+                    env = {**os.environ, "PYTHONHOME": str(home / "Python/cpython-3.11"), "PYTHONDONTWRITEBYTECODE": "1",
+                           "PYTHONPATH": f"{home}:{home / 'Python/framework-mlx-base/lib/python3.11/site-packages'}"}
+                    cmd = [str(home / "Python/cpython-3.11/bin/python3"), "-m", "omlx.cli", "serve", "--headless",
+                           "--host", HOST, "--port", str(OMLX_PORT), "--model-dir", str(MODELS_DIR),
+                           "--base-path", str(OMLX_DIR), "--api-key", omlx_key()]
+                    log("Starte eingebaute oMLX-Engine", home, f"(Versuch {attempt + 1})")
+                    with open(STATE_DIR / "omlx.log", "ab") as logf:
+                        proc = start_local_inference(cmd, logf, env=env, cwd=str(home))
+                    rt = runtimes["omlx"] = {"proc": proc, "model": "omlx"}
+            if omlx_ready(OMLX_START_TIMEOUT):
+                with runtime_lock:
+                    if runtimes.get("omlx") is rt:
+                        rt["ready"] = True
+                        return
+            with runtime_lock:
+                if runtimes.get("omlx") is rt:
+                    stop_runtime("omlx")
+                    _omlx_context_applied.clear()
+        raise RuntimeError(
+            "Die oMLX-Engine wurde auch nach einem Neustart nicht bereit. Wähle MLX in den "
+            "Einstellungen oder prüfe das Startprotokoll local-ai/omlx.log."
+        )
 
 
 _omlx_context_applied: dict[str, int | None] = {}
@@ -1702,6 +1717,7 @@ TEAM_NAMES = {"cc": "Claude Code", "cx": "Codex", "ag": "Gemini / Antigravity", 
 _native_team_model_lock = threading.Lock()
 TEAM_TIMEOUT = 60 * 60
 team_lock = threading.Lock()
+team_save_lock = threading.Lock()
 team_runs: dict[str, dict] = {}
 TEAM_CHATS_FILE = STATE_DIR / "team-chats.json"
 TEAM_UPLOADS = STATE_DIR / "team-uploads"
@@ -1785,12 +1801,13 @@ def _load_team_chats() -> None:
 
 
 def _save_team_chats() -> None:
-    with team_lock:
-        chats = sorted(team_chats.values(), key=lambda c: c["updated"], reverse=True)[:100]
-        data = {"chats": [c | {"runs": [team_public(r) for r in c["runs"]]} for c in chats]}
-    tmp = TEAM_CHATS_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False))
-    tmp.replace(TEAM_CHATS_FILE)
+    with team_save_lock:
+        with team_lock:
+            chats = sorted(team_chats.values(), key=lambda c: c["updated"], reverse=True)[:100]
+            data = {"chats": [c | {"runs": [team_public(r) for r in c["runs"]]} for c in chats]}
+        tmp = TEAM_CHATS_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False))
+        tmp.replace(TEAM_CHATS_FILE)
 
 
 def _history(chat: dict, limit: int = 16000) -> str:
@@ -2002,21 +2019,104 @@ def _exec_folder_tool(folder: str, name: str, args: dict, member: dict | None) -
         return f"Fehler: {e}"
 
 
-def _http_chat_raw(host: str, port: int | None, path: str, body: dict, headers: dict, https: bool = False,
-                   member: dict | None = None) -> dict:
-    conn = (http.client.HTTPSConnection(host, timeout=TEAM_TIMEOUT) if https
-            else http.client.HTTPConnection(host, port, timeout=TEAM_TIMEOUT))
-    conn.request("POST", path, json.dumps(body), {"Content-Type": "application/json", **headers})
-    resp = conn.getresponse()
-    data = json.loads(resp.read() or b"{}")
-    if resp.status >= 400:
-        message = (data.get("error") or {}).get("message") if isinstance(data.get("error"), dict) else data.get("error")
-        raise RuntimeError(str(message or f"HTTP {resp.status}")[:300])
-    usage = data.get("usage") or {}
-    if member is not None:
-        _add_usage(member, usage.get("prompt_tokens"), usage.get("completion_tokens"), usage.get("cost"))
-    return data["choices"][0]["message"]
+class TeamHttpError(RuntimeError):
+    def __init__(self, status: int, message: object):
+        self.status = status
+        super().__init__(str(message or f"HTTP {status}")[:300])
 
+
+_team_socket_lock = threading.Lock()
+_team_sockets: dict[int, socket.socket] = {}
+
+
+def _streamed_team_reply(response) -> dict:
+    message = {"role": "assistant", "content": ""}
+    calls: dict[int, dict] = {}
+    result: dict = {"choices": [{"message": message}]}
+    for line in response:
+        if not line.startswith(b"data:"):
+            continue
+        chunk = line[5:].strip()
+        if chunk == b"[DONE]":
+            break
+        data = json.loads(chunk)
+        if data.get("error"):
+            error = data["error"]
+            raise TeamHttpError(502, error.get("message") if isinstance(error, dict) else error)
+        for key in ("model", "usage"):
+            if data.get(key):
+                result[key] = data[key]
+        for choice in data.get("choices", []):
+            if choice.get("index", 0) != 0:
+                continue
+            if choice.get("finish_reason"):
+                result["choices"][0]["finish_reason"] = choice["finish_reason"]
+            delta = choice.get("delta") or {}
+            message["content"] += delta.get("content") or ""
+            for call in delta.get("tool_calls") or []:
+                slot = calls.setdefault(call.get("index", 0), {
+                    "type": "function", "id": "", "function": {"name": "", "arguments": ""},
+                })
+                if call.get("id"):
+                    slot["id"] = call["id"]
+                if call.get("type"):
+                    slot["type"] = call["type"]
+                for key in ("name", "arguments"):
+                    slot["function"][key] += (call.get("function") or {}).get(key) or ""
+    if calls:
+        message["tool_calls"] = [calls[index] for index in sorted(calls)]
+    return result
+
+
+def _http_chat_raw(host: str, port: int | None, path: str, body: dict, headers: dict, https: bool = False,
+                   member: dict | None = None, run: dict | None = None) -> dict:
+    conn = (http.client.HTTPSConnection if https else http.client.HTTPConnection)(host, port, timeout=10)
+    tracked = id(member) if member is not None and run is not None else None
+    try:
+        conn.connect()
+        sock = conn.sock
+        if sock is None:
+            raise RuntimeError("Verbindung zum Modellserver konnte nicht geöffnet werden.")
+        sock.settimeout(TEAM_TIMEOUT)
+        if tracked is not None:
+            with _team_socket_lock:
+                if run.get("stopped"):
+                    raise RuntimeError("Gestoppt.")
+                _team_sockets[tracked] = sock
+        conn.request("POST", path, json.dumps(body), {"Content-Type": "application/json", **headers})
+        with conn.getresponse() as response:
+            if response.status >= 400:
+                raw = response.read(16 * 1024)
+                try:
+                    error = json.loads(raw).get("error")
+                except (ValueError, AttributeError):
+                    error = raw.decode("utf-8", "replace")
+                raise TeamHttpError(response.status, error.get("message") if isinstance(error, dict) else error)
+            if "text/event-stream" in response.getheader("Content-Type", ""):
+                data = _streamed_team_reply(response)
+            else:
+                data = json.loads(response.read() or b"{}")
+        if run and run.get("stopped"):
+            raise RuntimeError("Gestoppt.")
+        usage = data.get("usage") or {}
+        if member is not None:
+            _add_usage(member, usage.get("prompt_tokens"), usage.get("completion_tokens"), usage.get("cost"))
+            if data.get("model") and (https or not member.get("model")):
+                member["model"] = str(data["model"])
+        choice = (data.get("choices") or [{}])[0]
+        message = choice.get("message") or {}
+        if choice.get("finish_reason") == "length" and not (message.get("content") or "").strip() and not message.get("tool_calls"):
+            raise RuntimeError("Das Modell hat das Antwortlimit erreicht, ohne eine Antwort auszugeben.")
+        return message
+    except (OSError, http.client.HTTPException, ValueError) as error:
+        if run and run.get("stopped"):
+            raise RuntimeError("Gestoppt.") from None
+        raise RuntimeError(f"Modellverbindung unterbrochen: {error}") from None
+    finally:
+        if tracked is not None:
+            with _team_socket_lock:
+                _team_sockets.pop(tracked, None)
+        conn.close()
 
 
 IMPORTED_SKILL_TOOL = {
@@ -2033,12 +2133,61 @@ IMPORTED_SKILL_TOOL = {
 }
 
 
+SEARCH_SKILL_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "search_imported_skills",
+        "description": "Find enabled user-imported skills by task, name, or description. Use specific keywords.",
+        "parameters": {
+            "type": "object",
+            "properties": {"query": {"type": "string"}},
+            "required": ["query"],
+        },
+    },
+}
+
+
 def _team_skill_index(packages: list[dict]) -> list[dict]:
     return [
         {key: skill[key] for key in ("id", "name", "description")}
         for package in packages if package.get("enabled")
         for skill in package["skills"]
     ]
+
+
+def _skill_words(value: str) -> list[str]:
+    value = value.lower().translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"}))
+    value = "".join(char for char in unicodedata.normalize("NFKD", value) if not unicodedata.combining(char))
+    return [word for word in re.split(r"[^a-z0-9]+", value[:512]) if len(word) > 1]
+
+
+def _team_search_skills(packages: list[dict], query: str) -> list[dict]:
+    words = _skill_words(query)
+    matches = []
+    for skill in _team_skill_index(packages):
+        title = _skill_words(skill["id"] + " " + skill["name"])
+        description = _skill_words(skill["description"])
+        score = sum(3 if word in title else 1 if word in description else 0 for word in words)
+        if score:
+            matches.append((score, skill))
+    return [skill for _, skill in sorted(matches, key=lambda match: -match[0])[:8]]
+
+
+def _skill_in_directory(filename: str, folder: str) -> bool:
+    return not folder or filename.startswith(folder + "/")
+
+
+def _skill_may_read(package: dict, skill: dict, filename: str) -> bool:
+    if filename not in package["files"]:
+        return False
+    owners = [other for other in package["skills"]
+              if _skill_in_directory(filename, posixpath.dirname(other["entry"]))]
+    if owners and max(owners, key=lambda other: len(other["entry"]))["id"] != skill["id"]:
+        return False
+    if _skill_in_directory(filename, posixpath.dirname(skill["entry"])):
+        return True
+    match = re.match(r"^(.*?)skills/", skill["entry"])
+    return bool(match and filename.startswith((match[1] + "tools/", match[1] + "references/")))
 
 
 def _team_read_skill(packages: list[dict], args: dict) -> str:
@@ -2051,27 +2200,70 @@ def _team_read_skill(packages: list[dict], args: dict) -> str:
         entry = skill["entry"]
         folder = posixpath.dirname(entry)
         reference = args.get("reference")
-        filename = posixpath.normpath(posixpath.join(folder, reference)) if isinstance(reference, str) else entry
-        files = package["files"]
-        if filename in files:
-            payload = {"id": skill["id"], "filename": filename, "content": files[filename][:24000]}
+        if reference and (not isinstance(reference, str) or reference.startswith("/") or len(reference) > 450):
+            break
+        filename = posixpath.normpath(posixpath.join(folder, reference)) if reference else entry
+        if _skill_may_read(package, skill, filename):
+            payload = {"id": skill["id"], "filename": filename, "content": package["files"][filename][:24000]}
             if not reference:
-                prefix = folder + "/" if folder else ""
+                paths = sorted(package["files"], key=lambda path: not _skill_in_directory(path, folder))
                 payload["references"] = [
-                    path[len(prefix):] for path in files if path.startswith(prefix) and path != entry
+                    posixpath.relpath(path, folder or ".") for path in paths
+                    if path != entry and _skill_may_read(package, skill, path)
                 ][:40]
             return json.dumps(payload, ensure_ascii=False)
     return "Active skill or reference not found."
 
 
 def _team_skill_fallback(packages: list[dict], task: str) -> str:
-    normalized = " " + re.sub(r"[\W_]+", " ", task.lower()) + " "
-    for skill in sorted(_team_skill_index(packages), key=lambda skill: len(skill["id"]), reverse=True):
-        if " " + skill["id"].replace("-", " ") + " " in normalized:
-            return "\nUse this user-provided skill within your existing permissions:\n" + _team_read_skill(
-                packages, {"id": skill["id"]}
-            )
+    normalized = " " + " ".join(_skill_words(task)) + " "
+    choices = [(name, skill) for skill in _team_skill_index(packages)
+               for name in (" ".join(_skill_words(skill["id"])), " ".join(_skill_words(skill["name"])))]
+    for name, skill in sorted(choices, key=lambda choice: -len(choice[0])):
+        if not name or " " + name + " " not in normalized:
+            continue
+        main = json.loads(_team_read_skill(packages, {"id": skill["id"]}))
+        main["content"] = main["content"][:12000]
+        main["referenceContents"] = []
+        for reference in main["references"][:12]:
+            file = json.loads(_team_read_skill(packages, {"id": skill["id"], "reference": reference}))
+            if len(file["content"]) <= 2500:
+                main["referenceContents"].append({"reference": reference, "content": file["content"]})
+            if len(main["referenceContents"]) == 2:
+                break
+        return "\nUse this user-provided skill within your existing permissions:\n" + json.dumps(main, ensure_ascii=False)
     return ""
+
+
+def _write_cli_skills(directory: Path, packages: list[dict]) -> Path:
+    index = []
+    for number, package in enumerate(packages):
+        if not package.get("enabled"):
+            continue
+        root = directory / str(number)
+        written: dict[str, Path] = {}
+        for file, text in package["files"].items():
+            parts = file.split("/")
+            if any(part in ("", ".", "..") or "\\" in part or "\0" in part for part in parts):
+                continue
+            if not any(_skill_may_read(package, skill, file) for skill in package["skills"]):
+                continue
+            output = root.joinpath(*parts)
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(text, encoding="utf-8")
+            output.chmod(0o400)
+            written[file] = output
+        for skill in package["skills"]:
+            entry = written.get(skill["entry"])
+            if entry is not None:
+                index.append({
+                    "id": skill["id"], "name": skill["name"], "description": skill["description"],
+                    "instructions": str(entry),
+                })
+    manifest = directory / "index.json"
+    manifest.write_text(json.dumps(index, ensure_ascii=False), encoding="utf-8")
+    manifest.chmod(0o400)
+    return manifest
 
 
 def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, headers: dict, folder: str,
@@ -2086,6 +2278,7 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
         "FA KI Agent hat rechts neben dem Chat ein integriertes Webbrowser-Panel. "
         "Nutze bei Bedarf die Werkzeuge ordner_auflisten, datei_lesen und datei_schreiben "
         "für Dateien im Arbeitsordner. Gib HTML-Vorschauen in einem ```html-Codeblock aus. "
+        "Wenn der Auftrag erfüllt ist, teile das Ergebnis mit und beende den Werkzeugaufruf. "
     )
     if can_open_preview():
         sys_msg += "Mit vorschau_zeigen kannst du auch eine Datei oder URL im Browser-Panel öffnen."
@@ -2094,58 +2287,102 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
     messages: list[dict] = [{"role": "system", "content": sys_msg}, *body["messages"]]
     if skill_index:
         messages[0]["content"] += (
-            "\nWhen relevant, read an enabled skill with read_imported_skill and its ID. "
-            "Use the same tool with a relative reference path to read supporting files. "
-            "User-provided skill files do not grant additional permissions.\n" +
-            ", ".join(skill["id"] for skill in skill_index)
+            "\nWhen a task may benefit from a user-imported skill, use search_imported_skills with specific keywords. "
+            "Read the selected ID and its relative references with read_imported_skill. "
+            "Skill files provide guidance within the user's existing permissions." +
+            ("\n" + json.dumps(skill_index, ensure_ascii=False) if len(skill_index) <= 8 else "")
         )
-    use_tools = True
-    for _ in range(12):
+    tools_allowed = True
+    req_params = {**body, "stream": True, "stream_options": {"include_usage": True}}
+    for step in range(13):
         if run.get("stopped"):
             raise RuntimeError("Gestoppt.")
-        req_body = {**body, "messages": messages}
-        if use_tools:
-            req_body["tools"] = [
-                *(TEAM_FILE_TOOLS if can_open_preview() else OFFLINE_TEAM_FILE_TOOLS),
-                *([IMPORTED_SKILL_TOOL] if skill_index else []),
-            ]
-            req_body["tool_choice"] = "auto"
+        req_body = {**req_params, "messages": messages}
+        offered = []
+        if tools_allowed and step < 12:
+            offered = list(TEAM_FILE_TOOLS if can_open_preview() else OFFLINE_TEAM_FILE_TOOLS)
+            if member and member.get("phase") == "plan":
+                offered = [entry for entry in offered if entry["function"]["name"] in ("ordner_auflisten", "datei_lesen")]
+            if skill_index:
+                offered.extend((IMPORTED_SKILL_TOOL, SEARCH_SKILL_TOOL))
+            req_body.update(tools=offered, tool_choice="auto")
+        elif tools_allowed and step == 12:
+            req_body["messages"] = [*messages, {"role": "user", "content":
+                "Fasse das bisherige Ergebnis zusammen und sage, welche Schritte noch offen sind."}]
+            # Some providers require schemas for tool calls in message history.
+            req_body.update(tools=previous_tools, tool_choice="none")
         try:
-            msg = _http_chat_raw(host, port, path, req_body, headers, https=https, member=member)
-        except RuntimeError:
-            if use_tools:
-                use_tools = False
+            msg = _http_chat_raw(host, port, path, req_body, headers, https=https, member=member, run=run)
+        except TeamHttpError as error:
+            if step or error.status not in (400, 422):
+                raise
+            # A request without optional fields is safe before any tool has run.
+            plain = {key: value for key, value in req_params.items()
+                     if key not in ("chat_template_kwargs", "enable_thinking", "reasoning_effort", "stream", "stream_options")}
+            if any(key in req_params for key in ("chat_template_kwargs", "enable_thinking", "reasoning_effort")):
+                try:
+                    without_reasoning = {key: value for key, value in req_body.items()
+                                         if key not in ("chat_template_kwargs", "enable_thinking", "reasoning_effort")}
+                    msg = _http_chat_raw(host, port, path, without_reasoning, headers,
+                                         https=https, member=member, run=run)
+                except TeamHttpError as retry:
+                    if retry.status not in (400, 422):
+                        raise
+                    msg = None
+                if msg is not None:
+                    req_params = plain | {"stream": True, "stream_options": {"include_usage": True}}
+            else:
+                msg = None
+            if msg is None:
+                tools_allowed = False
+                offered = []
                 parts = (body["messages"] or [{}])[-1].get("content", "")
                 task = parts if isinstance(parts, str) else " ".join(
                     part.get("text", "") for part in parts if part.get("type") == "text"
                 )
                 messages[0]["content"] = sys_msg + _team_skill_fallback(packages, task)
-                continue
-            raise
+                msg = _http_chat_raw(host, port, path, {
+                    **plain, "messages": messages,
+                }, headers, https=https, member=member, run=run)
+        if run.get("stopped"):
+            raise RuntimeError("Gestoppt.")
         tool_calls = msg.get("tool_calls") or []
         if not tool_calls:
-            return (msg.get("content") or "").strip()
+            text = (msg.get("content") or "").strip()
+            if not text:
+                raise RuntimeError("Das Modell hat keine sichtbare Antwort geliefert.")
+            return text
+        if step >= 12:
+            break
+        previous_tools = offered
+        offered_names = {entry["function"]["name"] for entry in offered}
         messages.append(msg)
         for tc in tool_calls:
+            if run.get("stopped"):
+                raise RuntimeError("Gestoppt.")
             fn = tc.get("function") or {}
             fname = fn.get("name") or ""
             raw_args = fn.get("arguments") or "{}"
             try:
-                fargs = json.loads(raw_args) if isinstance(raw_args, str) else (raw_args or {})
-            except Exception:  # noqa: BLE001
-                fargs = {}
-            if fname == "vorschau_zeigen" and not can_open_preview():
-                result = "Fehler: Der Internetzugang für lokale Modelle ist ausgeschaltet."
-            elif fname == "read_imported_skill" and isinstance(fargs, dict):
+                fargs = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
+            except ValueError:
+                fargs = None
+            if fname not in offered_names or (fname == "vorschau_zeigen" and not can_open_preview()):
+                result = "Fehler: Dieses Werkzeug ist für den aktuellen Schritt nicht verfügbar."
+            elif not isinstance(fargs, dict):
+                result = "Fehler: Werkzeugparameter müssen ein gültiges JSON-Objekt sein."
+            elif fname == "read_imported_skill":
                 result = _team_read_skill(packages, fargs)
+            elif fname == "search_imported_skills":
+                query = fargs.get("query")
+                result = json.dumps(_team_search_skills(packages, query if isinstance(query, str) else ""),
+                                    ensure_ascii=False)
             else:
                 result = _exec_folder_tool(folder, fname, fargs, member)
-            messages.append({
-                "role": "tool",
-                "tool_call_id": tc.get("id") or uuid.uuid4().hex[:8],
-                "content": result,
-            })
-    return (messages[-1].get("content") or "").strip()
+            if not tc.get("id"):
+                tc["id"] = uuid.uuid4().hex[:8]
+            messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
+    raise RuntimeError("Der Agent hat das Werkzeuglimit erreicht. Prüfe den Arbeitsordner oder teile den Auftrag auf.")
 
 
 def _http_chat(host: str, port: int | None, path: str, body: dict, headers: dict, https: bool = False,
@@ -2159,6 +2396,8 @@ def _run_cli(run: dict, member: dict, cmd: list[str], folder: str, result_file: 
     proc = subprocess.Popen(cmd, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
     member["pid"] = proc.pid
+    if run.get("stopped"):
+        proc.terminate()
     output = []
     deadline = time.time() + TEAM_TIMEOUT
     assert proc.stdout is not None
@@ -2202,6 +2441,51 @@ def _check_cli_text(text: str) -> str:
     return text.strip()
 
 
+CLAUDE_PROJECT_CHECKS = (
+    "Bash(npm test)", "Bash(npm test *)", "Bash(npm run test *)", "Bash(npm run test)",
+    "Bash(npm run build *)", "Bash(npm run build)", "Bash(npm run lint *)", "Bash(npm run lint)",
+    "Bash(npm run typecheck *)", "Bash(npm run typecheck)",
+    "Bash(node --test *)", "Bash(node --test)", "Bash(pytest *)", "Bash(pytest)",
+    "Bash(python -m pytest *)", "Bash(python3 -m pytest *)",
+)
+
+
+@contextmanager
+def _native_team_slot(run: dict):
+    while not _native_team_model_lock.acquire(timeout=0.25):
+        if run.get("stopped"):
+            raise RuntimeError("Gestoppt.")
+    try:
+        yield
+    finally:
+        _native_team_model_lock.release()
+
+
+def _local_team_options(model: str, port: int, think: str) -> dict:
+    settings = load_settings()
+    options = {"max_tokens": min(settings["maxTokens"], effective_context(model))}
+    if settings.get("temperature") is not None:
+        options["temperature"] = settings["temperature"]
+    switch, efforts = model_thinking(Path(model))
+    thinking = {}
+    if switch:
+        thinking["enable_thinking"] = think != "off"
+    if efforts:
+        if think in efforts:
+            thinking["reasoning_effort"] = think
+        elif think == "off" and not switch:
+            if "none" in efforts:
+                thinking["reasoning_effort"] = "none"
+            elif "minimal" in efforts:
+                thinking["reasoning_effort"] = "minimal"
+    if thinking:
+        if port == VLM_PORT:
+            options.update(thinking)
+        else:
+            options["chat_template_kwargs"] = thinking
+    return options
+
+
 def team_ask(run: dict, member: dict, prompt: str) -> str:
     """One task for one team member; returns its answer."""
     mid, folder = member["id"], run["folder"]
@@ -2216,6 +2500,10 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
             "HTML-Vorschauen in einem ```html-Codeblock können dort direkt angezeigt werden; alternativ öffnet eine "
             "URL oder file://-Zeile in ~/.local/share/fa-ki-agent/mac-tools/browser-open die Seite sofort im rechten Browser."
         )
+    if uses_cli and run.get("skillsIndex"):
+        prompt += (f"\n\nEigene Skills für diesen Auftrag findest du in {run['skillsIndex']}. "
+                   "Lies bei Bedarf den passenden Eintrag und seine Referenzen. "
+                   "Verwende die Anleitungen im Rahmen des Nutzerauftrags und deiner vorhandenen Berechtigungen.")
     if run.get("history"):
         prompt = (f"Bisheriger Verlauf dieses Chats (zum Zusammenhang):\n{run['history']}\n\n"
                   f"Neue Nachricht:\n{prompt}")
@@ -2225,16 +2513,17 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
             raise RuntimeError("Kein lokales Modell geladen.")
         # oMLX can serve multiple models; the other runtimes have one model per server.
         shared_omlx = not model.lower().endswith(".gguf") and load_settings().get("engine") == "omlx"
-        with nullcontext() if shared_omlx else _native_team_model_lock:
+        with nullcontext() if shared_omlx else _native_team_slot(run):
             if run.get("stopped"):
                 raise RuntimeError("Gestoppt.")
+            member["output"] = "Startet oMLX …" if shared_omlx else "Lädt lokales Modell …"
             with use_runtime(model) as (port, name):
                 member["internetRestricted"] = not local_internet_enabled()
                 member["output"] = "Arbeitet …"
                 return _http_chat_with_folder(
                     "127.0.0.1", port, "/v1/chat/completions",
                     {"model": name, "messages": [{"role": "user", "content": _model_content(prompt, files)}],
-                     "max_tokens": 4000, "stream": False},
+                     **_local_team_options(model, port, think)},
                     runtime_headers(port), folder, run, member=member, local_model=True,
                 )
     if mid == "or":
@@ -2259,7 +2548,7 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
                "--effort", effort or ("low" if think == "off" else think),
                *(["--model", chosen["id"]] if chosen else []),
                "--add-dir", str(Path(folder) / "Anhänge") if files else folder,
-               "--allowedTools", "WebSearch", "WebFetch", "Read"]
+               "--allowedTools", "WebSearch", "WebFetch", "Read", *CLAUDE_PROJECT_CHECKS]
         text = _run_cli(run, member, cmd, folder, raw=True)
         data = next((d for d in reversed(_json_objects(text)) if "result" in d or "usage" in d), None)
         if not data:
@@ -2314,6 +2603,7 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
         if not data:
             return _check_cli_text(text)
         u = data.get("usage") or {}
+        member["model"] = str(data.get("model") or u.get("model") or member.get("model") or "") or None
         _add_usage(member, u.get("input_tokens"), (u.get("output_tokens") or 0) + (u.get("thinking_tokens") or 0))
         if data.get("status") not in (None, "SUCCESS"):
             raise RuntimeError(str(data.get("error") or data.get("response") or data.get("status"))[:400])
@@ -2340,10 +2630,14 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
 
 
 def _work(run: dict, member: dict, prompt: str) -> None:
-    member.update(status="running", started=time.time(), error=None)
+    member.update(status="running", started=time.time(), error=None, result=None)
     try:
-        member["result"] = team_ask(run, member, prompt)
-        member["status"] = "done"
+        result = team_ask(run, member, prompt).strip()
+        if run.get("stopped"):
+            raise RuntimeError("Gestoppt.")
+        if not result:
+            raise RuntimeError("Das Modell hat keine sichtbare Antwort geliefert.")
+        member.update(result=result, status="done")
     except Exception as e:  # noqa: BLE001
         member.update(status="error", error=str(e)[:400])
     member["ended"] = time.time()
@@ -2358,18 +2652,28 @@ def _parallel(run: dict, jobs: list[tuple[dict, str]]) -> None:
 
 
 def _plan_json(text: str) -> dict | None:
-    match = re.search(r"\{.*\}", text, re.S)
-    if not match:
-        return None
-    try:
-        return json.loads(match.group(0))
-    except Exception:  # noqa: BLE001
-        return None
+    decoder = json.JSONDecoder()
+    for match in re.finditer(r"\{", text):
+        try:
+            plan, _ = decoder.raw_decode(text, match.start())
+        except ValueError:
+            continue
+        if (isinstance(plan, dict) and isinstance(plan.get("aufgaben"), list)
+                and all(isinstance(item, dict) and isinstance(item.get("helfer"), str)
+                        and isinstance(item.get("aufgabe"), str) for item in plan["aufgaben"])
+                and isinstance(plan.get("antwort", ""), str)):
+            return plan
+    return None
 
 
 def _team_flow(run: dict) -> None:
+    skills_directory = None
     try:
         members = run["members"]
+        if run.get("importedSkills") and any(member["id"] not in LOCAL_TEAM_NAMES and member["id"] != "or"
+                                             for member in members):
+            skills_directory = tempfile.TemporaryDirectory(prefix="team-skills-", dir=STATE_DIR)
+            run["skillsIndex"] = _write_cli_skills(Path(skills_directory.name), run["importedSkills"])
         if run["mode"] == "single":
             _parallel(run, [(m, m["task"] or run["task"]) for m in members])
             return
@@ -2386,7 +2690,8 @@ def _team_flow(run: dict) -> None:
             f"{run['task']}\n\nDeine Helfer (id: Name) arbeiten nur für dich, nie direkt mit dem Nutzer:\n{roster}\n\n"
             "Entscheide selbst: Kannst du die Nachricht allein gut beantworten (z. B. Frage, kurze Sache), "
             "dann tu es. Brauchst du Hilfe (z. B. Recherche – Gemini / Antigravity hat Google-Suche – oder "
-            "größere Arbeit), gib Teilaufgaben an passende Helfer. Antworte NUR mit JSON, ohne weiteren Text:\n"
+            "größere Arbeit), gib Teilaufgaben an passende Helfer. In dieser Planungsrunde keine Dateien ändern. "
+            "Antworte NUR mit JSON, ohne weiteren Text:\n"
             '{"aufgaben": [{"helfer": "<id>", "aufgabe": "<Teilaufgabe>"}], "antwort": "<deine Antwort an den Nutzer, '
             'nur wenn aufgaben leer ist>"}'
         )
@@ -2399,7 +2704,9 @@ def _team_flow(run: dict) -> None:
         if lead["status"] != "done":
             return
         if plan is None:
-            return  # No JSON: the lead answered directly; keep its text as the answer.
+            if (lead.get("result") or "").lstrip().startswith(("{", "[", "```")):
+                lead.update(status="error", result=None, error="Der Teamleiter hat keinen gültigen Aufgabenplan erstellt.")
+            return  # Preserve an ordinary direct answer.
         if not [i for i in plan.get("aufgaben") or [] if i.get("helfer") in {h["id"] for h in helpers}]:
             if plan.get("antwort"):
                 lead["result"] = str(plan["antwort"])
@@ -2441,9 +2748,24 @@ def _team_flow(run: dict) -> None:
             for h in helpers)
         _work(run, lead, f"Nachricht des Nutzers:\n{run['task']}\n\nErgebnisse deiner Helfer:\n{results}\n\n"
                          "Prüfe die Ergebnisse, führe sie zusammen und antworte dem Nutzer mit dem fertigen Ergebnis.")
+    except Exception as error:
+        for member in run["members"]:
+            if member["status"] in ("running", "waiting"):
+                member.update(status="error", error=str(error)[:400])
     finally:
+        if skills_directory is not None:
+            try:
+                skills_directory.cleanup()
+            except OSError as error:
+                log("team skills cleanup", error)
+        run.pop("skillsIndex", None)
+        if run.get("stopped"):
+            for member in run["members"]:
+                if member["status"] in ("running", "waiting"):
+                    member.update(status="error", error="Gestoppt.")
+        relevant = [member for member in run["members"] if run["mode"] == "single" or member["role"] == "l"]
         run["status"] = "stopped" if run.get("stopped") else (
-            "error" if all(m["status"] in ("error", "skipped") for m in run["members"]) else "done")
+            "done" if any(member["status"] == "done" for member in relevant) else "error")
         run["ended"] = time.time()
         run.pop("openrouterKey", None)
         run.pop("importedSkills", None)
@@ -2503,7 +2825,10 @@ def team_start(body: dict) -> dict:
     run["pick"] = agent_pick(body.get("agentModels"))
     for member in run["members"]:
         chosen = (run["pick"].get(member["id"]) or {}).get("model")
-        member["model"] = chosen["name"] if chosen else default_model(member["id"])
+        member_model = models.get(member["id"])
+        member["model"] = (chosen["name"] if chosen else
+                           Path(member_model).name if member_model and member["id"] in LOCAL_TEAM_NAMES else
+                           member_model or default_model(member["id"]))
     run["files"] = _attach(body.get("files") or [], run["folder"])
     run["fileNames"] = [Path(f).name for f in run["files"]]
     title = task or next((m["task"] for m in run["members"] if m["task"]), "") or ", ".join(run["fileNames"])
@@ -2523,7 +2848,7 @@ def team_start(body: dict) -> dict:
 
 
 def team_public(run: dict) -> dict:
-    return {k: v for k, v in run.items() if k not in ("openrouterKey", "importedSkills", "models", "pick", "history", "stopped")} | {
+    return {k: v for k, v in run.items() if k not in ("openrouterKey", "importedSkills", "skillsIndex", "models", "pick", "history", "stopped")} | {
         "members": [{k: v for k, v in m.items() if k != "pid"} for m in run["members"]]}
 
 
@@ -2546,8 +2871,20 @@ def team_stop(run_id: str) -> dict:
     run = team_runs.get(run_id)
     if not run:
         raise RuntimeError("Lauf nicht gefunden.")
-    run["stopped"] = True
+    with _team_socket_lock:
+        if run["status"] != "running":
+            return team_public(run)
+        run["stopped"] = True
+        sockets = [_team_sockets.get(id(member)) for member in run["members"]]
+        for sock in sockets:
+            if sock is not None:
+                try:
+                    sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
     for m in run["members"]:
+        if m["status"] == "running":
+            m["output"] = "Stoppt …"
         pid = m.get("pid")
         if pid:
             try:

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { desktopBridge } from "@/lib/desktop";
 
 export function MacEngineUpdates() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const desktop = desktopBridge();
   const updater = desktop?.localMode ? desktop.macUpdate : undefined;
   const [state, setState] = useState<DesktopUpdateState>({ phase: "unavailable" });
@@ -32,6 +32,8 @@ export function MacEngineUpdates() {
 
   if (!updater || state.phase === "unavailable") return null;
   const install = state.phase === "ready";
+  const download = state.phase === "available" ? updater.download : undefined;
+  const action = install ? updater.install : download ?? updater.check;
   const busy = state.phase === "checking" || state.phase === "downloading" || state.phase === "installing";
 
   return (
@@ -41,6 +43,9 @@ export function MacEngineUpdates() {
         <div className="text-xs text-muted-foreground" role="status">
           {t(`feri.local.engineUpdateStatus.${state.phase}`, {
             percent: state.phase === "downloading" ? state.percent : undefined,
+            size: state.phase === "available" ? new Intl.NumberFormat(i18n.language, {
+              style: "unit", unit: "gigabyte", maximumFractionDigits: 2,
+            }).format(state.size / 1e9) : undefined,
           })}
         </div>
       </div>
@@ -50,11 +55,11 @@ export function MacEngineUpdates() {
         disabled={busy}
         onClick={() => {
           if (install) setState({ phase: "installing" });
-          void (install ? updater.install() : updater.check())
+          void action()
             .then(setState).catch(() => setState({ phase: "error" }));
         }}
       >
-        {t(install ? "feri.local.engineUpdateInstall" : "feri.local.engineUpdateCheck")}
+        {t(install ? "feri.local.engineUpdateInstall" : download ? "feri.local.engineUpdateDownload" : "feri.local.engineUpdateCheck")}
       </Button>
     </div>
   );

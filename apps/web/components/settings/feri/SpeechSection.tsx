@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -19,6 +19,13 @@ export function SpeechSection({ ttsReady, sttReady }: { ttsReady: boolean; sttRe
   const [recording, setRecording] = useState(false);
   const [voices, setVoices] = useState<{ id: string; label: string }[]>([]);
   const [voice, setVoice] = useState("sohee");
+  const playback = useRef<{ abort: AbortController; release?: () => void } | null>(null);
+
+  useEffect(() => () => {
+    playback.current?.abort.abort();
+    playback.current?.release?.();
+    playback.current = null;
+  }, []);
 
   useEffect(() => {
     if (!ttsReady) return;
@@ -53,20 +60,42 @@ export function SpeechSection({ ttsReady, sttReady }: { ttsReady: boolean; sttRe
   };
 
   const listen = async () => {
+    if (playback.current) return;
+    const sample: { abort: AbortController; release?: () => void } = { abort: new AbortController() };
+    playback.current = sample;
     setPlaying(true);
+    function finish(error?: unknown) {
+      if (playback.current !== sample) return;
+      playback.current = null;
+      sample.release?.();
+      setPlaying(false);
+      if (error) toast.error(t("feri.common.error", { message: error instanceof Error ? error.message : String(error) }));
+    }
     try {
       const r = await fetch(apiUrl("/api/tts"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: t("feri.speech.sample") }),
+        signal: sample.abort.signal,
       });
       if (!r.ok) throw new Error(String(r.status));
-      const audio = new Audio(URL.createObjectURL(await r.blob()));
-      audio.onended = () => setPlaying(false);
+      const blob = await r.blob();
+      if (sample.abort.signal.aborted) return;
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio();
+      sample.release = () => {
+        audio.onended = null;
+        audio.onerror = null;
+        audio.pause();
+        audio.removeAttribute("src");
+        URL.revokeObjectURL(url);
+      };
+      audio.onended = () => finish();
+      audio.onerror = () => finish(t("feri.speech.playbackError"));
+      audio.src = url;
       await audio.play();
     } catch (error) {
-      setPlaying(false);
-      toast.error(t("feri.common.error", { message: (error as Error).message }));
+      finish(error);
     }
   };
 

@@ -1026,7 +1026,7 @@ describe("chat route setup boundary", () => {
       responseMessage: {
         id: "assistant-message",
         role: "assistant",
-        parts: [{ type: "text", text: "Partial" }],
+        parts: [{ type: "text", text: "Partial", state: "streaming" }],
       },
     });
 
@@ -1035,7 +1035,7 @@ describe("chat route setup boundary", () => {
       streamId: claim.streamId,
       assistantMessage: {
         id: "assistant-message",
-        parts: [{ type: "text", text: "Partial" }],
+        parts: [{ type: "text", text: "Partial", state: "done" }],
       },
       status: "aborted",
     });
@@ -1979,7 +1979,7 @@ describe("chat route setup boundary", () => {
       mocks.getImageCapability.mockReturnValue({ available: true, model: "external-image-model" });
       const response = await POST(request());
       expect(response.status).toBe(200);
-      expect(mocks.listEffectiveMcpServers).not.toHaveBeenCalled();
+      expect(mocks.listEffectiveMcpServers).toHaveBeenCalledOnce();
       expect(mocks.acquireMcpBinding).not.toHaveBeenCalled();
       expect(mocks.getSandboxStatus).not.toHaveBeenCalled();
       expect(mocks.toUIMessageStream).toHaveBeenCalledWith(expect.objectContaining({ tools: undefined }));
@@ -1989,7 +1989,37 @@ describe("chat route setup boundary", () => {
 
       mocks.getModelConfig.mockResolvedValue({ ...modelConfig });
       await POST(request());
-      expect(mocks.listEffectiveMcpServers).toHaveBeenCalledOnce();
+      expect(mocks.listEffectiveMcpServers).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps local Mac files available offline while excluding online tools", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "fa-offline-mac-tools-"));
+    writeFileSync(join(directory, "internet-access"), "off\n");
+    vi.stubEnv("FA_KI_AGENT_DESKTOP_LOCAL", "1");
+    vi.stubEnv("FERI_LOCAL_AI_TOKEN_FILE", join(directory, "token"));
+    try {
+      mocks.getModelConfig.mockResolvedValue({ ...modelConfig, baseUrl: "http://127.0.0.1:5095/v1" });
+      const mac = { id: "mac", name: "Mac", config: { transport: "http", url: "http://127.0.0.1:5094/mcp" } };
+      const remote = { id: "github", name: "GitHub", config: { transport: "http", url: "https://example.com/mcp" } };
+      mocks.listEffectiveMcpServers.mockResolvedValue([mac, remote]);
+      mocks.acquireMcpBinding.mockResolvedValue({
+        tools: { mcp_mac_read: { description: "Read a file" }, mcp_mac_shell: { description: "Run a command" } },
+        origins: {
+          mcp_mac_read: { serverId: "mac", toolName: "datei_lesen" },
+          mcp_mac_shell: { serverId: "mac", toolName: "befehl_ausfuehren" },
+        },
+        release: mocks.releaseMcpBinding,
+      });
+      expect((await POST(request())).status).toBe(200);
+      expect(mocks.acquireMcpBinding).toHaveBeenCalledWith(
+        { userId: "user", chatId: "chat" }, [mac],
+      );
+      expect(Object.keys(mocks.agentSettings[0].tools as object)).toContain("mcp_mac_read");
+      expect(Object.keys(mocks.agentSettings[0].tools as object)).not.toContain("mcp_mac_shell");
     } finally {
       vi.unstubAllEnvs();
       rmSync(directory, { recursive: true, force: true });

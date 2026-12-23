@@ -3,7 +3,7 @@
 // writing their address to `browser-open` in its folder.
 import { htmlPreviewDocument, MAX_PREVIEW_LENGTH } from "@fa-ki-agent/shared";
 import { app, shell, WebContentsView, type BrowserWindow } from "electron";
-import { existsSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -52,11 +52,14 @@ interface Panel {
   handle: WebContentsView;
   cssKey: string | null;
   preview: boolean;
+  previewDocument?: string;
   layout: () => void;
 }
 
 let panel: Panel | null = null;
 let panelRatio = 0.46;
+let previewExportDirectory: string | undefined;
+let previewExportCount = 0;
 
 const secure = { sandbox: true, contextIsolation: true, nodeIntegration: false } as const;
 
@@ -106,6 +109,23 @@ function barCommand(current: Panel, url: URL): void {
   if (url.pathname === "reload") contents.reload();
   if (url.pathname === "back" && contents.navigationHistory.canGoBack()) contents.navigationHistory.goBack();
   if (url.pathname === "external") {
+    if (current.previewDocument) {
+      try {
+        if (!previewExportDirectory) {
+          previewExportDirectory = mkdtempSync(path.join(app.getPath("temp"), "fa-ki-preview-"));
+          const directory = previewExportDirectory;
+          app.once("will-quit", () => rmSync(directory, { recursive: true, force: true }));
+        }
+        const file = path.join(previewExportDirectory, `preview-${++previewExportCount}.html`);
+        writeFileSync(file, current.previewDocument, { mode: 0o600 });
+        void shell.openPath(file).then(error => {
+          if (error) console.error("Could not open external preview", error);
+        }).catch(console.error);
+      } catch (error) {
+        console.error("Could not export HTML preview", error);
+      }
+      return;
+    }
     const address = contents.getURL();
     if (/^(https?|file):/.test(address)) void shell.openExternal(address);
   }
@@ -249,8 +269,11 @@ export async function showHtmlInSideBrowser(win: BrowserWindow, source: unknown)
 
   const document = htmlPreviewDocument(source)
     .replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-  const frame = '<!doctype html><meta charset="utf-8"><style>body{margin:0}iframe{display:block;width:100vw;height:100vh;border:0}</style>' +
+  const frame = '<!doctype html><meta charset="utf-8">' +
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; font-src data:; frame-src about: data:">` +
+    '<style>body{margin:0}iframe{display:block;width:100vw;height:100vh;border:0}</style>' +
     `<iframe title="HTML" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${document}"></iframe>`;
+  panel.previewDocument = frame;
   await panel.page.webContents.loadURL(`data:text/html;base64,${Buffer.from(frame).toString("base64")}`);
 }
 

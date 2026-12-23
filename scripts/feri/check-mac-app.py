@@ -1,6 +1,7 @@
 """Launch the installed Electron app and run a real local chat in its renderer."""
 
 import contextlib
+import io
 import json
 from pathlib import Path
 import re
@@ -8,6 +9,7 @@ import socket
 import subprocess
 import sys
 import time
+import zipfile
 
 import httpx
 from playwright.sync_api import sync_playwright
@@ -74,6 +76,34 @@ try:
         model.symlink_to(model_fixture)
         chat_hash = page.evaluate("window.location.hash")
         page.evaluate("window.location.hash = '/settings/tools'")
+        skill_zip = io.BytesIO()
+        with zipfile.ZipFile(skill_zip, "w") as archive:
+            archive.writestr(
+                "skills/audit/SKILL.md",
+                "---\nname: Prüfung Qualität\ndescription: Check the Mac build\n---\nRead the audit reference.",
+            )
+            archive.writestr("skills/audit/references/check.md", "FA_MAC_AUDIT_REFERENCE")
+        page.get_by_role("button", name=re.compile(r"^(Skill hinzufügen|Add skill)$")).click()
+        page.locator('input[type="file"][accept*="zip"]').set_input_files({
+            "name": "mac-audit.zip", "mimeType": "application/zip", "buffer": skill_zip.getvalue(),
+        })
+        page.get_by_role("button", name=re.compile(r"^(Importieren|Import)$")).click()
+        page.get_by_role("switch", name=re.compile(r"^Prüfung Qualität (aktiv|enabled)$")).wait_for(state="visible")
+        saved_skills = page.evaluate("""
+          async () => {
+            const response = await fetch("http://127.0.0.1:14718/api/feri/skills");
+            const { packages } = await response.json();
+            const value = packages.find(p => p.skills.some(s => s.id === "pruefung-qualitaet"));
+            if (!value?.enabled) return false;
+            const remove = await fetch("http://127.0.0.1:14718/api/feri/skills", {
+              method: "PATCH", headers: { "content-type": "application/json" },
+              body: JSON.stringify({ id: value.id, enabled: null }),
+            });
+            return remove.ok;
+          }
+        """)
+        assert saved_skills, "The ZIP skill was not saved and removed in the isolated test profile"
+        print("Skill-ZIP mit deutschem Namen im installierten App-Fenster importiert.", flush=True)
         internet_label = re.compile(r"^(Internetzugang für lokale Modelle|Internet access for local models)$")
         page.get_by_role("switch", name=internet_label, checked=True).click()
         page.get_by_role("switch", name=internet_label, checked=False).wait_for(state="visible")

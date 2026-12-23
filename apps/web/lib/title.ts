@@ -1,6 +1,7 @@
 import "server-only";
 import { generateText, type UIMessage } from "ai";
 import { CHAT_TITLE_TIMEOUT_MS } from "@fa-ki-agent/shared";
+import { usesLocalInternetSetting } from "@/lib/feri/local-model-internet";
 import { stripCitationMarkers } from "@/lib/citations";
 import { getChat, getChatTitleContext, setTitleIfNull } from "@/lib/db/chats";
 import { tryRecordGenerationUsage } from "@/lib/db/generationUsage";
@@ -89,10 +90,15 @@ async function generateChatTitle({
 
     // `enabled` controls chat-picker visibility. A dedicated task model is
     // intentionally allowed to remain hidden from chat.
-    const modelConfig = useOnlyFallback ? fallbackModelConfig : getTaskModelConfig() ?? fallbackModelConfig;
+    const taskModel = useOnlyFallback ? null : getTaskModelConfig();
+    const modelConfig = taskModel ?? fallbackModelConfig;
     if (!modelConfig) return null;
 
     const userParts = context.firstUserParts;
+    if (!taskModel && usesLocalInternetSetting(modelConfig.baseUrl)) {
+      const title = cleanGeneratedTitle(extractTextForTitle(userParts).split(/\s+/).slice(0, 6).join(" "));
+      return title ? await setTitleIfNull(chatId, title) : null;
+    }
     const prompt = buildTitlePromptText(userParts);
     if (!prompt) return null;
 

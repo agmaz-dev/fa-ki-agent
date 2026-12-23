@@ -61,7 +61,14 @@ def befehl_ausfuehren(befehl: str, ordner: str = "~", zeitlimit_sekunden: int = 
 @mcp.tool()
 def datei_lesen(pfad: str) -> str:
     """Liest eine Textdatei auf dem Mac."""
-    return _cut(_path(pfad).read_text(errors="replace"))
+    try:
+        return _cut(_path(pfad).read_text(errors="replace"))
+    except FileNotFoundError:
+        return f"Fehler: Datei nicht gefunden: {pfad}"
+    except IsADirectoryError:
+        return f"Fehler: Der Pfad ist ein Ordner: {pfad}"
+    except OSError as error:
+        return f"Fehler beim Lesen von {pfad}: {error.strerror or error}"
 
 
 @mcp.tool()
@@ -74,14 +81,15 @@ def datei_schreiben(pfad: str, inhalt: str) -> str:
 
 
 @mcp.tool()
-def ordner_auflisten(pfad: str = "~") -> str:
-    """Listet den Inhalt eines Ordners auf dem Mac."""
+def ordner_auflisten(pfad: str = "~", versteckte_dateien: bool = False) -> str:
+    """Listet einen Ordner auf. Mit versteckte_dateien auch Einträge wie .gitignore."""
     p = _path(pfad)
-    rows = []
-    for e in sorted(p.iterdir(), key=lambda x: x.name.lower()):
-        if e.name.startswith("."):
-            continue
-        rows.append(f"{'📁' if e.is_dir() else '📄'} {e.name}")
+    try:
+        entries = sorted(p.iterdir(), key=lambda entry: entry.name.casefold())
+    except OSError as error:
+        return f"Fehler beim Auflisten von {pfad}: {error.strerror or error}"
+    rows = [f"{'📁' if entry.is_dir() else '📄'} {entry.name}" for entry in entries
+            if versteckte_dateien or not entry.name.startswith(".")]
     return _cut(f"{p}\n" + "\n".join(rows))
 
 

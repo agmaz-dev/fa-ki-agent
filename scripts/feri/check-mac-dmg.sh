@@ -76,6 +76,7 @@ echo "da2572f16c06133561ce56accaa822216f2391ef4d37fba427801cd6736417d4  $gguf" |
 test_model_dir="$HOME/KI-Modelle/Modelle/CI-Qwen3"
 mkdir -p "$test_model_dir"
 ln -s "$gguf" "$test_model_dir/$(basename "$gguf")"
+"$python" -m unittest discover -s "$(dirname "$0")/mac-tools"
 "$python" "$(dirname "$0")/check-mac-services.py" "$resources"
 unlink "$test_model_dir/$(basename "$gguf")"
 rmdir "$test_model_dir" "$HOME/KI-Modelle/Modelle" "$HOME/KI-Modelle"

@@ -16,8 +16,11 @@ export type McpConnectionFactory = (
   server: McpServerRow,
 ) => Promise<McpConnection>;
 
+export type McpToolOrigins = Record<string, { serverId: string; toolName: string }>;
+
 export type McpBinding = {
   tools: ToolSet;
+  origins: McpToolOrigins;
   release(): Promise<void>;
 };
 
@@ -26,6 +29,7 @@ type RuntimeSnapshot = {
   servers: Map<string, McpServerView>;
   failedServerIds: Set<string>;
   tools: ToolSet;
+  origins: McpToolOrigins;
 };
 
 type McpServerView = {
@@ -134,7 +138,7 @@ export async function connectMcpServer(
   }
 }
 
-function toolsForServers(servers: Map<string, McpServerView>): ToolSet {
+function toolsForServers(servers: Map<string, McpServerView>) {
   const catalog = [...servers.values()].flatMap(({ server, connection }) =>
     Object.entries(connection.rawTools).map(([toolName, tool]) => ({
       server,
@@ -149,11 +153,14 @@ function toolsForServers(servers: Map<string, McpServerView>): ToolSet {
     })),
   );
   const tools: ToolSet = {};
-  catalog.forEach(({ tool }, index) => {
+  const origins: McpToolOrigins = {};
+  catalog.forEach(({ tool, server, toolName }, index) => {
     const name = names[index];
-    if (name) tools[name] = tool;
+    if (!name) return;
+    tools[name] = tool;
+    origins[name] = { serverId: server.id, toolName };
   });
-  return tools;
+  return { tools, origins };
 }
 
 /** Owns the live MCP connections for exactly one FA KI Agent conversation. */
@@ -184,6 +191,7 @@ export class McpRuntime {
       let released = false;
       return {
         tools: snapshot.tools,
+        origins: snapshot.origins,
         release: async () => {
           if (released) return;
           released = true;
@@ -216,7 +224,7 @@ export class McpRuntime {
         desiredRevision: "",
         servers,
         failedServerIds: new Set([...current.failedServerIds, serverId]),
-        tools: toolsForServers(servers),
+        ...toolsForServers(servers),
       };
       await this.publish(next);
     });
@@ -290,7 +298,7 @@ export class McpRuntime {
       desiredRevision: revision,
       servers: connectedServers,
       failedServerIds,
-      tools: toolsForServers(connectedServers),
+      ...toolsForServers(connectedServers),
     };
     await this.publish(next);
     return next;

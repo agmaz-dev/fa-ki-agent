@@ -79,8 +79,12 @@ function archiveEntries(bytes: Uint8Array) {
   }
 }
 
-function slug(value: string) {
-  return value.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+export function skillSlug(value: string, limit = 64) {
+  return value.toLowerCase()
+    .replace(/[äöüß]/g, character => ({ ä: "ae", ö: "oe", ü: "ue", ß: "ss" })[character]!)
+    .normalize("NFKD").replace(/\p{Mark}/gu, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+    .slice(0, limit).replace(/-+$/g, "");
 }
 
 function compact(value: unknown, length: number) {
@@ -102,7 +106,7 @@ function readSkill(entry: string, text: string, defaultName: string): ImportedSk
   }
   const folder = entry.includes("/") ? path.posix.basename(path.posix.dirname(entry)) : defaultName;
   name ||= folder;
-  const id = slug(name);
+  const id = skillSlug(name);
   if (!id || !text.slice(meta?.[0].length ?? 0).trim()) throw new SkillImportError("invalidSkill");
   return { id, name, description: description || name, entry };
 }
@@ -184,7 +188,9 @@ export function summarizeSkillPackages(packages: ImportedPackage[]): SkillPackag
 }
 
 export function inspectSkillImport(pending: PendingImport, existing: ImportedPackage[]): SkillImportPreview {
-  const seen = new Set(existing.flatMap(bundle => bundle.skills.map(skill => skill.id)));
+  const seen = new Set(existing.flatMap(bundle =>
+    bundle.skills.flatMap(skill => [skill.id, skillSlug(skill.name)]),
+  ));
   const duplicates: string[] = [];
   const skills = pending.skills.flatMap(({ id, name, description }) => {
     if (seen.has(id)) {
@@ -230,6 +236,24 @@ export function importedSkillIndex(packages: ImportedPackage[]) {
   );
 }
 
+function inDirectory(file: string, directory: string) {
+  return directory === "." || file.startsWith(directory + "/");
+}
+
+/** Skills can read their files and the package's explicitly shared resources. */
+function skillMayRead(bundle: ImportedPackage, skill: ImportedSkill, filename: string) {
+  if (!Object.hasOwn(bundle.files, filename)) return false;
+  const folder = path.posix.dirname(skill.entry);
+  const owningSkill = bundle.skills.filter(other => inDirectory(filename, path.posix.dirname(other.entry)))
+    .sort((a, b) => b.entry.length - a.entry.length)[0];
+  if (owningSkill && owningSkill.id !== skill.id) return false;
+  if (inDirectory(filename, folder)) return true;
+
+  const packageRoot = /^(.*?)skills\//.exec(skill.entry)?.[1];
+  return packageRoot !== undefined &&
+    ["tools", "references"].some(directory => filename.startsWith(packageRoot + directory + "/"));
+}
+
 export function readImportedSkill(packages: ImportedPackage[], id: string, reference?: string) {
   const bundle = packages.find(candidate =>
     candidate.enabled && candidate.skills.some(skill => skill.id === id),
@@ -237,12 +261,13 @@ export function readImportedSkill(packages: ImportedPackage[], id: string, refer
   const skill = bundle?.skills.find(candidate => candidate.id === id);
   if (!bundle || !skill) return null;
   const folder = path.posix.dirname(skill.entry);
+  if (reference && (reference.startsWith("/") || reference.length > 450)) return null;
   const filename = reference ? path.posix.normalize(path.posix.join(folder, reference)) : skill.entry;
-  if (!Object.hasOwn(bundle.files, filename)) return null;
-  const directory = folder === "." ? "" : folder + "/";
+  if (!skillMayRead(bundle, skill, filename)) return null;
   const references = reference ? undefined : Object.keys(bundle.files)
-    .filter(entry => entry !== skill.entry && entry.startsWith(directory))
+    .filter(entry => entry !== skill.entry && skillMayRead(bundle, skill, entry))
+    .sort((a, b) => Number(inDirectory(b, folder)) - Number(inDirectory(a, folder)))
     .slice(0, 40)
-    .map(entry => entry.slice(directory.length));
+    .map(entry => path.posix.relative(folder, entry));
   return { id, filename, content: bundle.files[filename].slice(0, MAX_SKILL_READ), references };
 }
