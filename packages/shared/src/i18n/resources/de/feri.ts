@@ -352,6 +352,12 @@ export const feri: Translation["feri"] = {
     unavailable: "Nicht bereit",
   },
   agents: {
+    testRequest: "Testanfrage von {{name}}",
+    allowTest: "Einmal ausführen",
+    denyTest: "Ablehnen",
+    testWarning: "Nur für vertrauenswürdige Projekte. Der Projektcode läuft auf deinem Mac und kann lokale Dateien lesen. Netzwerk gesperrt. Zeitlimit 90 Sekunden.",
+    testExit: "Exitcode {{code}}",
+    testEmpty: "Keine Ausgabe",
     description:
       "Programmier-Agenten in deinen Projektordnern starten, auf diesem Mac oder auf anderen Rechnern.",
     hostsTitle: "Rechner",
