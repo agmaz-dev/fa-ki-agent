@@ -93,6 +93,80 @@ class TeamTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "/plan"):
             service.team_start({"mode": "team", "task": "/plan review", "members": [{"id": "cc", "role": "l"}]})
 
+    def test_project_test_approval_is_single_use_and_scoped(self):
+        service = self.service
+        member = {"id": "lo"}
+        run = {"id": "run", "members": [member]}
+        results = []
+        with patch.object(service, "_test_process", return_value={"exit": 1, "reason": None, "output": "failed"}) as process:
+            for allow in (True, False):
+                thread = threading.Thread(target=lambda: results.append(
+                    service._request_project_test(run, member, "python", str(self.home))))
+                thread.start()
+                self.addCleanup(thread.join, 2)
+                for _ in range(100):
+                    if "testRequest" in member:
+                        break
+                    threading.Event().wait(0.01)
+                request = member["testRequest"]["request"]
+                self.assertEqual(process.call_count, 0 if allow else 1)
+                with self.assertRaises(ValueError):
+                    service.decide_project_test({"request": request, "id": "wrong", "allow": True})
+                with self.assertRaises(ValueError):
+                    service.decide_project_test({"request": request, "id": "run", "allow": "false"})
+                body = {"request": request, "id": "run", "allow": allow}
+                service.decide_project_test(body)
+                with self.assertRaises(ValueError):
+                    service.decide_project_test(body)
+                thread.join(2)
+                self.assertFalse(thread.is_alive())
+                self.assertNotIn("testRequest", member)
+            process.assert_called_once()
+            self.assertEqual(json.loads(results[0])["exit"], 1)
+            self.assertIn("nicht freigegeben", results[1])
+            self.assertEqual(len(member["testResults"]), 1)
+            self.assertNotIn("_testDenied", service.team_public(run)["members"][0])
+
+    def test_project_test_limits_and_stop(self):
+        service = self.service
+        with patch.object(service, "_test_process") as process, patch.object(service, "TEST_APPROVAL_TIMEOUT", 0):
+            for run in ({"_testCount": 3}, {}):
+                service._request_project_test(run, {}, "python", str(self.home))
+            with self.assertRaises(RuntimeError):
+                service._request_project_test({"stopped": True}, {}, "python", str(self.home))
+            with self.assertRaises(ValueError):
+                service._request_project_test({}, {}, "python -c anything", str(self.home))
+            self.assertFalse(service._pending_tests)
+            process.assert_not_called()
+
+    def test_project_test_tool_local_only(self):
+        service = self.service
+        for local, task, ids, allowed in ((True, "test", ["lo"], True), (True, "/plan test", ["lo"], False),
+                                          (False, "test", ["or"], False), (True, "test", ["lo", "cc"], False)):
+            run = {"id": "id", "task": task, "members": [{"id": i} for i in ids]}
+            with patch.object(service, "_http_chat_raw", return_value={"content": "OK"}) as chat:
+                service._http_chat_with_folder("localhost", 5099, "/", {"messages": []}, {}, str(self.home),
+                                               run, member=run["members"][0], local_model=local)
+            self.assertEqual("projekt_testen" in {t["function"]["name"] for t in chat.call_args.args[3]["tools"]},
+                             allowed)
+
+    @unittest.skipUnless(Path("/usr/bin/sandbox-exec").is_file(), "macOS only")
+    def test_mac_project_runner(self):
+        service = self.service
+        test = self.home / "test_sample.py"
+        test.write_text("import unittest\nclass Test(unittest.TestCase):\n def test_sum(self): self.assertEqual(2+2,4)\n")
+        command = service._test_command("python")
+        result = service._test_process(command, self.home, {})
+        self.assertEqual(result["exit"], 0, result)
+        self.assertIn("Ran 1 test", result["output"])
+        test.write_text("print('x'*12000)\nraise AssertionError('failed')\n")
+        result = service._test_process(command, self.home, {})
+        self.assertNotEqual(result["exit"], 0)
+        self.assertIn("failed", result["output"])
+        self.assertLessEqual(len(result["output"]), 6000)
+        with patch.object(service, "TEST_TIMEOUT", 0):
+            self.assertTrue(service._test_process(command, self.home, {})["reason"])
+
     def run_team(self, body):
         service = self.service
         with patch.object(service.threading, "Thread") as start, patch.object(service, "agent_pick", return_value={}):
