@@ -1906,7 +1906,9 @@ TEAM_FILE_TOOLS = [
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "pfad": {"type": "string", "description": "Relativer Pfad der Datei im Arbeitsordner"}
+                    "pfad": {"type": "string", "description": "Relativer Pfad der Datei im Arbeitsordner"},
+                    "ab_zeile": {"type": "integer", "minimum": 1},
+                    "zeilen": {"type": "integer", "minimum": 1}
                 },
                 "required": ["pfad"],
             },
@@ -1942,6 +1944,183 @@ TEAM_FILE_TOOLS = [
         },
     },
 ]
+
+
+def _coding_tool(name, description, required, **properties):
+    return {"type": "function", "function": {
+        "name": name, "description": description,
+        "parameters": {"type": "object", "required": required,
+                       "properties": {key: {"type": kind} for key, kind in properties.items()}},
+    }}
+
+
+TEAM_FILE_TOOLS.extend([
+    _coding_tool("projekt_suchen", "Find literal text with line numbers. Optional relative file glob, e.g. *.py.",
+                 ["text"], text="string", muster="string"),
+    _coding_tool("stelle_ersetzen", "Replace one unique exact text after reading. vorschau=true only shows a diff.",
+                 ["pfad", "alt", "neu"], pfad="string", alt="string", neu="string", vorschau="boolean"),
+    _coding_tool("syntax_pruefen", "Check Python or JSON syntax without running code.", ["pfad"], pfad="string"),
+    _coding_tool("aenderung_zurueck", "Undo last edit to an existing file in this task, only on user request.",
+                 ["pfad"], pfad="string"),
+])
+READ_ONLY_TOOLS = {"ordner_auflisten", "datei_lesen", "projekt_suchen", "syntax_pruefen"}
+EDIT_LOCK = threading.Lock()
+MAX_SOURCE = 4 * 1024 * 1024
+
+
+def _search_project(root, args):
+    import fnmatch
+
+    needle = args.get("text")
+    if not isinstance(needle, str) or not needle.strip() or "\n" in needle:
+        raise ValueError("Einzeiligen Suchtext angeben.")
+    pattern = args.get("muster") or "*"
+    hits = []
+    remaining = 32 * 1024 * 1024
+    deadline = time.monotonic() + 4
+    for directory, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in TEAM_SKIP_DIRS)
+        if time.monotonic() > deadline:
+            return "\n".join(hits + ["Suche zeitlich begrenzt."])
+        for filename in sorted(files):
+            if time.monotonic() > deadline:
+                return "\n".join(hits + ["Suche zeitlich begrenzt."])
+            if filename.startswith(".") or filename.lower().endswith((".key", ".pem", ".p12")):
+                continue
+            path = Path(directory) / filename
+            rel = str(path.relative_to(root))
+            if not fnmatch.fnmatchcase(rel, pattern) or path.is_symlink() or not path.is_file():
+                continue
+            try:
+                size = path.stat().st_size
+                if size > MAX_SOURCE:
+                    continue
+                remaining -= size
+                if remaining < 0:
+                    return "\n".join(hits + ["Suchlimit erreicht. Dateimuster eingrenzen."])
+                text = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeError):
+                continue
+            if "\0" in text:
+                continue
+            for number, line in enumerate(text.split("\n"), 1):
+                pos = line.find(needle)
+                if pos >= 0:
+                    hits.append(f"{rel}:{number}: {line[max(0, pos-70):pos+150]}")
+                    if len(hits) == 40:
+                        return "\n".join(hits + ["Trefferlimit erreicht."])
+    return "\n".join(hits) or "Keine Treffer in den durchsuchten Textdateien."
+
+
+def _diagnose(path, text):
+    try:
+        if path.suffix == ".py":
+            compile(text, str(path), "exec", dont_inherit=True)
+        elif path.suffix == ".json":
+            json.loads(text)
+        else:
+            return "Syntaxprüfung nur für .py und .json."
+    except (SyntaxError, json.JSONDecodeError) as error:
+        return f"Syntaxfehler in Zeile {error.lineno}: {error.msg}"
+    return "Syntax OK."
+
+
+def _source_action(folder, name, args, session):
+    import difflib
+
+    rel = args.get("pfad")
+    if not isinstance(rel, str) or not rel.strip():
+        raise ValueError("Dateipfad fehlt.")
+    path = _resolve_in_folder(folder, rel)
+    if any(part.lower() == ".git" for part in path.relative_to(Path(folder).resolve()).parts):
+        raise ValueError("Git-Metadaten sind geschützt.")
+    exists = path.exists()
+    if exists and (not path.is_file() or path.stat().st_size > MAX_SOURCE):
+        raise ValueError("Nur Textdateien bis 4 MiB.")
+    if not exists and name != "datei_schreiben":
+        raise ValueError("Datei nicht gefunden.")
+    data = path.read_bytes() if exists else b""
+    text = data.decode("utf-8")
+    if "\0" in text:
+        raise ValueError("Binärdatei.")
+    digest = hashlib.sha256(data).digest()
+    reads = session.setdefault("reads", {})
+    undo = session.setdefault("undo", {})
+    if name == "syntax_pruefen":
+        return _diagnose(path, text)
+    if name == "datei_lesen":
+        start = int(args.get("ab_zeile", 1))
+        count = int(args.get("zeilen", 500))
+        if start < 1 or count < 1:
+            raise ValueError("Zeilen beginnen bei 1.")
+        lines = text.split("\n")
+        part = "\n".join(lines[start-1:start-1+count])
+        complete = start == 1 and part == text and len(part) <= (MAX_LOCAL_TOOL_CHARS - 256)
+        reads[path] = (digest, complete)
+        if complete:
+            return text
+        return part[:(MAX_LOCAL_TOOL_CHARS - 256)] + f"\n[Ausschnitt ab Zeile {start}, insgesamt {len(lines)} Zeilen. Nur stelle_ersetzen verwenden.]"
+    if name == "aenderung_zurueck":
+        if not exists or path not in undo or undo[path][0] != digest:
+            raise ValueError("Keine passende Änderung oder Datei inzwischen verändert.")
+        updated = undo[path][1]
+    elif name == "datei_schreiben":
+        if exists and reads.get(path) != (digest, True):
+            raise ValueError("Vorher vollständig lesen oder stelle_ersetzen verwenden.")
+        if not exists and path in reads:
+            raise ValueError("Datei wurde zwischenzeitlich entfernt.")
+        updated = args.get("inhalt")
+        if not isinstance(updated, str) or (exists and not updated.strip()):
+            raise ValueError("Dateiinhalt fehlt oder ist leer.")
+    else:
+        if not isinstance(args.get("vorschau", False), bool):
+            raise ValueError("vorschau muss true oder false sein.")
+        if reads.get(path, (None,))[0] != digest:
+            raise ValueError("Datei zuerst neu lesen. Keine Änderung durchgeführt.")
+        old, new = args.get("alt"), args.get("neu")
+        if not isinstance(old, str) or not old or not isinstance(new, str):
+            raise ValueError("alt und neu als Text angeben.")
+        if "\r\n" in text and "\n" not in text.replace("\r\n", ""):
+            old, new = (v.replace("\r\n", "\n").replace("\n", "\r\n") for v in (old, new))
+        if text.find(old) < 0 or text.find(old) != text.rfind(old):
+            raise ValueError("Textstelle fehlt oder ist mehrdeutig. Mehr Kontext angeben.")
+        updated = text.replace(old, new, 1)
+        if not updated.strip():
+            raise ValueError("Die Änderung würde die Datei leeren.")
+    if updated == text and exists:
+        return "Unverändert."
+    output = updated.encode("utf-8")
+    if len(output) > MAX_SOURCE or "\0" in updated:
+        raise ValueError("Nur Textdateien bis 4 MiB.")
+    report = _diagnose(path, updated) if path.suffix in (".py", ".json") else ""
+    if name == "stelle_ersetzen" and args.get("vorschau") is True:
+        pos = text.index(old)
+        line = text.count("\n", 0, pos) + 1
+        diff = difflib.unified_diff(old.split("\n"), new.split("\n"), rel, rel, lineterm="")
+        return f"Vorschau ab Zeile {line}. {report}\n" + "\n".join(diff)[:6000]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    temp = Path(handle.name)
+    try:
+        with handle:
+            handle.write(output)
+        if exists:
+            shutil.copymode(path, temp)
+            if path.is_symlink() or path.read_bytes() != data:
+                raise ValueError("Datei inzwischen verändert.")
+            os.replace(temp, path)
+        else:
+            os.link(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+    reads.pop(path, None)
+    if name == "aenderung_zurueck":
+        undo.pop(path)
+    elif exists:
+        if len(undo) >= 8 and path not in undo:
+            undo.pop(next(iter(undo)))
+        undo[path] = (hashlib.sha256(output).digest(), text)
+    return f"Gespeichert: {rel} ({len(updated)} Zeichen). {report}"
 
 
 OFFLINE_TEAM_FILE_TOOLS = [tool for tool in TEAM_FILE_TOOLS if tool["function"]["name"] != "vorschau_zeigen"]
@@ -1984,7 +2163,7 @@ def _folder_overview(folder: str, limit: int = 60) -> str:
     return "\n".join(entries) if entries else "(leer)"
 
 
-def _exec_folder_tool(folder: str, name: str, args: dict, member: dict | None) -> str:
+def _exec_folder_tool(folder: str, name: str, args: dict, member: dict | None, session: dict | None = None) -> str:
     try:
         if name == "ordner_auflisten":
             rel = str(args.get("pfad") or ".")
@@ -1996,24 +2175,13 @@ def _exec_folder_tool(folder: str, name: str, args: dict, member: dict | None) -
             items = [f"{p.name}/" if p.is_dir() else p.name
                      for p in sorted(target.iterdir()) if p.name not in TEAM_SKIP_DIRS]
             return "\n".join(items[:200]) if items else "(leer)"
-        if name == "datei_lesen":
-            rel = str(args.get("pfad") or "")
+        if name == "projekt_suchen":
+            return _search_project(Path(folder).resolve(), args)
+        if name in {"datei_lesen", "datei_schreiben", "stelle_ersetzen", "syntax_pruefen", "aenderung_zurueck"}:
             if member is not None:
-                member["output"] = f"Liest {rel} …"
-            target = _resolve_in_folder(folder, rel)
-            if not target.is_file():
-                return f"Fehler: Datei nicht gefunden: {rel}"
-            text = target.read_text(encoding="utf-8", errors="replace")
-            return text[:32000] + ("\n… (gekürzt)" if len(text) > 32000 else "")
-        if name == "datei_schreiben":
-            rel = str(args.get("pfad") or "")
-            content = str(args.get("inhalt") or "")
-            if member is not None:
-                member["output"] = f"Schreibt {rel} …"
-            target = _resolve_in_folder(folder, rel)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(content, encoding="utf-8")
-            return f"Gespeichert: {rel} ({len(content)} Zeichen)"
+                member["output"] = f"{name}: {args.get('pfad', '')} …"
+            with EDIT_LOCK:
+                return _source_action(folder, name, args, session if session is not None else {})
         if name == "vorschau_zeigen":
             raw_target = str(args.get("ziel") or "").strip()
             if not raw_target:
@@ -2309,6 +2477,16 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
             "Skill files provide guidance within the user's existing permissions." +
             ("\n" + json.dumps(skill_index, ensure_ascii=False) if len(skill_index) <= 8 else "")
         )
+    session = {}
+    planning = ((member or {}).get("phase") == "plan" or _plan_requested(run.get("task"))
+                or _plan_requested((member or {}).get("task")))
+    messages[0]["content"] += (
+        " Read-only planning. Inspect the project and explain the plan without changing files." if planning else
+        " Search with projekt_suchen. Read relevant lines using datei_lesen (ab_zeile, zeilen). "
+        "Prefer stelle_ersetzen with unique context for existing files. Re-read after each change. "
+        "Check diagnostics and correct errors. Never claim tests ran without results. "
+        "Only use aenderung_zurueck on explicit request during this invocation."
+    )
     tools_allowed = True
     req_params = {**body, "stream": True, "stream_options": {"include_usage": True}}
     for step in range(13):
@@ -2318,8 +2496,8 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
         offered = []
         if tools_allowed and step < 12:
             offered = list(TEAM_FILE_TOOLS if can_open_preview() else OFFLINE_TEAM_FILE_TOOLS)
-            if member and member.get("phase") == "plan":
-                offered = [entry for entry in offered if entry["function"]["name"] in ("ordner_auflisten", "datei_lesen")]
+            if planning:
+                offered = [entry for entry in offered if entry["function"]["name"] in READ_ONLY_TOOLS]
             if skill_index:
                 offered.extend((IMPORTED_SKILL_TOOL, SEARCH_SKILL_TOOL))
             req_body.update(tools=offered, tool_choice="auto")
@@ -2395,7 +2573,7 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
                 result = json.dumps(_team_search_skills(packages, query if isinstance(query, str) else ""),
                                     ensure_ascii=False)
             else:
-                result = _exec_folder_tool(folder, fname, fargs, member)
+                result = _exec_folder_tool(folder, fname, fargs, member, session)
             if not tc.get("id"):
                 tc["id"] = uuid.uuid4().hex[:8]
             messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
@@ -2795,6 +2973,10 @@ def _team_flow(run: dict) -> None:
             log("team chats save", e)
 
 
+def _plan_requested(task):
+    return str(task or "").strip().split(maxsplit=1)[:1] == ["/plan"]
+
+
 def team_start(body: dict) -> dict:
     mode = "single" if body.get("mode") == "single" else "team"
     raw = [m for m in body.get("members") or [] if m.get("id") in TEAM_NAMES]
@@ -2818,6 +3000,11 @@ def team_start(body: dict) -> dict:
             task = "Sieh dir die angehängten Dateien an."
         if not task and any(not str(m.get("task") or "").strip() for m in raw):
             raise RuntimeError("Jeder eingeschaltete Agent braucht einen Auftrag.")
+    if _plan_requested(task) or any(_plan_requested(m.get("task")) for m in raw):
+        if body.get("files") or any(m["id"] not in LOCAL_TEAM_NAMES for m in raw):
+            raise RuntimeError("/plan nur mit lokalen Modellen ohne Dateianhänge verwenden.")
+        if not _plan_requested(task):
+            raise RuntimeError("/plan an den Anfang des gemeinsamen Auftrags setzen.")
     chat = team_chats.get(str(body.get("chatId") or ""))
     folder = str(body.get("folder") or "").strip() or (chat["folder"] if chat else "")
     if not folder:

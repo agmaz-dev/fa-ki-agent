@@ -26,6 +26,73 @@ class TeamTest(unittest.TestCase):
         with patch.dict(os.environ, HOME=temporary.name, LOCAL_AI_MODELS_DIR=temporary.name):
             spec.loader.exec_module(self.service)
 
+    def coding(self, name, **args):
+        if not hasattr(self, "session"):
+            self.session = {}
+        return self.service._exec_folder_tool(str(self.home), name, args, None, self.session)
+
+    def test_large_source_preview_edit_and_undo(self):
+        path = self.home / "large.py"
+        original = b"# unmodified\r\n" * 3000 + b"x = 1\r\ny = 2\r\n"
+        path.write_bytes(original)
+        path.chmod(0o755)
+        self.assertIn("Ausschnitt", self.coding("datei_lesen", pfad=path.name))
+        self.assertIn("Fehler", self.coding("datei_schreiben", pfad=path.name, inhalt="lost"))
+        self.assertIn("x = 1", self.coding("datei_lesen", pfad=path.name, ab_zeile=3001))
+        args = dict(pfad=path.name, alt="x = 1\ny = 2", neu="x = 2\ny = 3")
+        self.assertIn("+x = 2", self.coding("stelle_ersetzen", **args, vorschau=True))
+        self.assertEqual(path.read_bytes(), original)
+        self.assertIn("Syntax OK", self.coding("stelle_ersetzen", **args))
+        self.assertEqual(path.read_bytes(), original.replace(b"x = 1\r\ny = 2", b"x = 2\r\ny = 3"))
+        self.assertEqual(path.stat().st_mode & 0o777, 0o755)
+        self.assertIn("Gespeichert", self.coding("aenderung_zurueck", pfad=path.name))
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_conflicts_and_duplicate_matches(self):
+        path = self.home / "app.txt"
+        path.write_text("aaa")
+        self.coding("datei_lesen", pfad=path.name)
+        self.assertIn("mehrdeutig", self.coding("stelle_ersetzen", pfad=path.name, alt="aa", neu="b"))
+        other = {}
+        call = self.service._exec_folder_tool
+        call(str(self.home), "datei_lesen", {"pfad": path.name}, None, other)
+        self.assertIn("Gespeichert", self.coding("stelle_ersetzen", pfad=path.name, alt="aaa", neu="bbb"))
+        self.assertIn("Fehler", call(str(self.home), "datei_schreiben",
+                                     {"pfad": path.name, "inhalt": "stale"}, None, other))
+        path.write_text("manual edit")
+        self.assertIn("Fehler", self.coding("aenderung_zurueck", pfad=path.name))
+        self.assertEqual(path.read_text(), "manual edit")
+
+    def test_project_search_skips_hidden_files_links_and_dependencies(self):
+        for directory in ("src", ".git", "node_modules"):
+            target = self.home / directory / "code.py"
+            target.parent.mkdir()
+            target.write_text("# file\nmarker = 1")
+        (self.home / "link.py").symlink_to(target)
+        (self.home / ".env").write_text("marker")
+        self.assertEqual(self.coding("projekt_suchen", text="marker"), "src/code.py:2: marker = 1")
+        self.assertIn("Keine Treffer", self.coding("projekt_suchen", text="marker", muster="*.ts"))
+        self.assertIn("Fehler", self.coding("datei_schreiben", pfad="../outside.txt", inhalt="bad"))
+
+    def test_syntax_feedback_without_execution(self):
+        self.assertIn("Syntaxfehler", self.coding("datei_schreiben", pfad="src/data.json", inhalt="{"))
+        self.assertIn("Syntaxfehler", self.coding("syntax_pruefen", pfad="src/data.json"))
+        self.assertIn("Syntax OK", self.coding("datei_schreiben", pfad="src/code.py", inhalt="raise Exception()"))
+        self.assertIn("Fehler", self.coding("datei_schreiben", pfad="src/code.py"))
+
+    def test_plan_rejects_writes_even_when_model_requests_them(self):
+        service = self.service
+        message = {"tool_calls": [{"id": "bad", "function": {"name": "datei_schreiben",
+                   "arguments": json.dumps({"pfad": "bad.txt", "inhalt": "bad"})}}]}
+        with patch.object(service, "_http_chat_raw", side_effect=[message, {"content": "Plan"}]) as chat:
+            service._http_chat_with_folder("localhost", 5099, "/", {"messages": []}, {}, str(self.home),
+                                           {"task": "/plan review"}, local_model=True)
+        self.assertFalse((self.home / "bad.txt").exists())
+        names = {t["function"]["name"] for t in chat.call_args_list[0].args[3]["tools"]}
+        self.assertEqual(names, service.READ_ONLY_TOOLS)
+        with self.assertRaisesRegex(RuntimeError, "/plan"):
+            service.team_start({"mode": "team", "task": "/plan review", "members": [{"id": "cc", "role": "l"}]})
+
     def run_team(self, body):
         service = self.service
         with patch.object(service.threading, "Thread") as start, patch.object(service, "agent_pick", return_value={}):
