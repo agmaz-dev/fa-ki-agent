@@ -194,24 +194,27 @@ export class ChatContextManager {
     );
     if ((force || !this.fits(withSummary())) && userIndices.length > 1) {
       // Retain a token-bounded suffix of complete user/assistant/tool turns.
-      // Always preserve the newest user turn, even if it requires an error.
+      // Manual /compact always compacts all older turns and keeps only the newest turn.
       let retainedTurn = userIndices.length - 1;
-      const pinnedTokens = pinned.reduce(
-        (n, message) => n + countMessageTokens(message),
-        0,
-      );
-      const target = Math.min(
-        (this.options.inputTokens * 0.4) / this.calibration,
-        this.options.inputTokens / this.calibration -
-          pinnedTokens -
-          Math.min(2048, this.options.inputTokens / 8) -
-          64,
-      );
-      while (
-        retainedTurn > 1 &&
-        this.estimate(active.slice(userIndices[retainedTurn - 1])) <= target
-      )
-        retainedTurn--;
+      if (!force) {
+        const pinnedTokens = pinned.reduce(
+          (n, message) => n + countMessageTokens(message),
+          0,
+        );
+        const target = Math.min(
+          (this.options.inputTokens * 0.4) / this.calibration,
+          32_000 / this.calibration,
+          this.options.inputTokens / this.calibration -
+            pinnedTokens -
+            Math.min(2048, this.options.inputTokens / 8) -
+            64,
+        );
+        while (
+          retainedTurn > 1 &&
+          this.estimate(active.slice(userIndices[retainedTurn - 1])) <= target
+        )
+          retainedTurn--;
+      }
       const boundary = userIndices[retainedTurn];
       const summary = await this.summarizeOrThrow(
         contextText(active.slice(0, boundary)),

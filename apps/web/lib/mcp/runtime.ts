@@ -9,6 +9,7 @@ import {
   MCP_TOOL_TIMEOUT_MS,
   mcpSetupSignal,
 } from "@/lib/mcp/client";
+import { formatMcpToolOutputForModel } from "@/lib/mcp/model-output";
 
 type ConnectionState = { connected: boolean };
 
@@ -70,6 +71,9 @@ function timeoutTool(tool: ToolSet[string]): ToolSet[string] {
         ? AbortSignal.any([options.abortSignal, timeoutSignal])
         : timeoutSignal;
       return execute(input, { ...options, abortSignal });
+    },
+    toModelOutput({ output }: { output: unknown }) {
+      return formatMcpToolOutputForModel(output);
     },
   } as ToolSet[string];
 }

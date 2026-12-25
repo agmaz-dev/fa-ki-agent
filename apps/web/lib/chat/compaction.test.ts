@@ -315,6 +315,30 @@ describe("automatic chat compaction", () => {
     ]);
   });
 
+  it("manually compacts all older turns even on a 1M context window", async () => {
+    const { manager, options } = setup({
+      inputTokens: 800_000,
+      userMessageIds: ["u1", "u2", "u3", "u4"],
+    });
+    const messages = [
+      user("Turn 1: Remember ORCHID-47"),
+      assistant("Noted 1"),
+      user("Turn 2: Extra context"),
+      assistant("Noted 2"),
+      user("Turn 3: More work"),
+      assistant("Noted 3"),
+      user("Turn 4: Latest question"),
+      assistant("Latest reply"),
+    ];
+    const result = await manager.prepare(messages, [], true);
+    expect(result.slice(-2)).toEqual(messages.slice(-2));
+    expect(result).toHaveLength(3);
+    expect(options.onCheckpoint).toHaveBeenCalledWith(
+      "u4",
+      expect.stringContaining("ORCHID-47"),
+    );
+  });
+
   it("does not claim manual compaction when there is no older turn", async () => {
     const { manager, options } = setup();
     await expect(

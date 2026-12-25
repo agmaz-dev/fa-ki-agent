@@ -148,6 +148,7 @@ import {
 } from "@/lib/skills/context";
 import { listEffectiveMcpServers } from "@/lib/db/mcpServers";
 import { acquireMcpBinding } from "@/lib/mcp/manager";
+import { sanitizeModelToolResults } from "@/lib/mcp/model-output";
 import { desktopConnectorTools, isBundledMacTools } from "@/lib/chat/connector-tools";
 import { ensureChatTitle } from "@/lib/title";
 import { guardOnlineTools, localModelInternetEnabled, usesLocalInternetSetting } from "@/lib/feri/local-model-internet";
@@ -588,37 +589,39 @@ export async function runChat(
     outputTokens: readChunkTokens(contextBudget?.inputTokens),
     info: sandboxInfo,
   });
-  const convertedMessages = ensureSkillDocuments(
-    await convertToModelMessages(
-      withBridgedToolCalls(
-        withSkillDocuments(
-          withOpenUIActionContext(
-            withRecentOpenUIPrograms(withResponseStyle(inlined)),
+  const convertedMessages = sanitizeModelToolResults(
+    ensureSkillDocuments(
+      await convertToModelMessages(
+        withBridgedToolCalls(
+          withSkillDocuments(
+            withOpenUIActionContext(
+              withRecentOpenUIPrograms(withResponseStyle(inlined)),
+            ),
+            skills,
           ),
-          skills,
+          replayedToolNames,
+        ).map((message) =>
+          message.role === "assistant"
+            ? { ...message, parts: joinContinuationTextParts(message.parts) }
+            : message,
         ),
-        replayedToolNames,
-      ).map((message) =>
-        message.role === "assistant"
-          ? { ...message, parts: joinContinuationTextParts(message.parts) }
-          : message,
-      ),
-      {
-        tools: {
-          ...chatTools,
-          ...imageTools,
-          ...openuiTools,
-          ...fileTools,
-          ...documentTools,
-          ...codeTools,
-          ...skillTools,
+        {
+          tools: {
+            ...chatTools,
+            ...imageTools,
+            ...openuiTools,
+            ...fileTools,
+            ...documentTools,
+            ...codeTools,
+            ...skillTools,
+          },
+          // An intentional stop can persist a tool call before its result arrives.
+          // Keep partial text/reasoning, but do not replay an unmatched call.
+          ignoreIncompleteToolCalls: true,
         },
-        // An intentional stop can persist a tool call before its result arrives.
-        // Keep partial text/reasoning, but do not replay an unmatched call.
-        ignoreIncompleteToolCalls: true,
-      },
+      ),
+      conversationSkills,
     ),
-    conversationSkills,
   );
   // A checkpoint remains useful if the next model has an unknown window.
   // Include it once here when automatic budget management is unavailable.

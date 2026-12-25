@@ -1,5 +1,6 @@
 """Run with python3 -m unittest discover -s scripts/feri/local-ai."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -122,6 +123,30 @@ class EngineTest(unittest.TestCase):
                 self.assertIn(command, start.call_args.args[0])
                 self.assertEqual(s.runtime_headers(port), {})
                 start.call_args.kwargs["stdout"].close()
+
+    def test_sanitize_local_messages_strips_base64_and_caps_oversized_tools(self):
+        s = self.s
+        screenshot_payload = json.dumps({
+            "content": [
+                {"type": "image", "data": "A" * 200_000, "mimeType": "image/jpeg"},
+                {"type": "text", "text": "Titel: Startseite\nAdresse: https://example.test"},
+            ],
+        })
+        messages = [
+            {"role": "user", "content": "Öffne die Seite"},
+            {"role": "tool", "tool_call_id": "call-1", "content": screenshot_payload},
+            {"role": "tool", "tool_call_id": "call-2", "content": "x" * (s.MAX_LOCAL_TOOL_CHARS + 5000)},
+            {"role": "tool", "tool_call_id": "call-3", "content": "kurze normale Ausgabe"},
+        ]
+        self.assertTrue(s.sanitize_local_messages(messages))
+        self.assertEqual(messages[0]["content"], "Öffne die Seite")
+        self.assertIn("[image (image/jpeg), im Chat angezeigt]", messages[1]["content"])
+        self.assertIn("Titel: Startseite", messages[1]["content"])
+        self.assertLess(len(messages[1]["content"]), 300)
+        self.assertIn("weitere Zeichen gekürzt", messages[2]["content"])
+        self.assertLessEqual(len(messages[2]["content"]), s.MAX_LOCAL_TOOL_CHARS)
+        self.assertEqual(messages[3]["content"], "kurze normale Ausgabe")
+        self.assertFalse(s.sanitize_local_messages(messages))
 
 
 class ContextTest(unittest.TestCase):

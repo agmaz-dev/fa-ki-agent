@@ -3,8 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import type { MCPClient } from "@ai-sdk/mcp";
-import type { ToolSet } from "ai";
+import type { ModelMessage, ToolSet } from "ai";
 import type { McpServerRow } from "@/lib/db/mcpServers";
+import {
+  formatMcpToolOutputForModel,
+  MAX_MCP_MODEL_OUTPUT_CHARS,
+  sanitizeModelToolResults,
+} from "./model-output";
 import {
   McpConnection,
   McpRuntime,
@@ -242,5 +247,78 @@ describe("conversation MCP runtime", () => {
 
     await binding.release();
     expect(connected.close).toHaveBeenCalledOnce();
+  });
+});
+
+describe("MCP model output sanitization", () => {
+  it("strips base64 screenshots while preserving visible page text", () => {
+    const formatted = formatMcpToolOutputForModel({
+      content: [
+        { type: "image", data: "A".repeat(200_000), mimeType: "image/jpeg" },
+        { type: "text", text: "Titel: Demo\nAdresse: https://example.test" },
+      ],
+    });
+    expect(formatted.type).toBe("text");
+    expect(formatted.value).toContain("[image (image/jpeg), im Chat angezeigt]");
+    expect(formatted.value).toContain("Titel: Demo");
+    expect(formatted.value.length).toBeLessThan(200);
+  });
+
+  it("caps oversized MCP text outputs and sanitizes replayed history", () => {
+    const huge = "x".repeat(MAX_MCP_MODEL_OUTPUT_CHARS + 5_000);
+    const formatted = formatMcpToolOutputForModel({
+      content: [{ type: "text", text: huge }],
+    });
+    expect(formatted.value).toContain("weitere Zeichen gekürzt");
+    expect(formatted.value.length).toBeLessThanOrEqual(MAX_MCP_MODEL_OUTPUT_CHARS);
+
+    const messages: ModelMessage[] = [
+      { role: "user", content: "Öffne die Vorschau" },
+      {
+        role: "tool",
+        content: [
+          {
+            type: "tool-result",
+            toolCallId: "call-1",
+            toolName: "mcp__Mac__seite_oeffnen",
+            output: {
+              type: "json",
+              value: {
+                content: [
+                  { type: "image", data: "B".repeat(150_000), mimeType: "image/jpeg" },
+                  { type: "text", text: "Titel: Vorschau" },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      {
+        role: "tool",
+        content: [
+          {
+            type: "tool-result",
+            toolCallId: "call-2",
+            toolName: "web_search",
+            output: { type: "json", value: { ok: true } },
+          },
+        ],
+      },
+    ];
+    const sanitized = sanitizeModelToolResults(messages);
+    expect(sanitized[0]).toBe(messages[0]);
+    expect(sanitized[2]).toBe(messages[2]);
+    expect(sanitized[1]).toMatchObject({
+      role: "tool",
+      content: [
+        {
+          toolCallId: "call-1",
+          output: {
+            type: "text",
+            value: expect.stringContaining("[image (image/jpeg), im Chat angezeigt]"),
+          },
+        },
+      ],
+    });
   });
 });

@@ -21,7 +21,7 @@ from starlette.responses import JSONResponse
 PORT = int(os.environ.get("MAC_TOOLS_PORT", "5094"))
 TOKEN = Path(os.environ["MAC_TOOLS_TOKEN_FILE"]).read_text().strip()
 HOME = Path.home()
-MAX_OUTPUT = 100_000
+MAX_OUTPUT = 24_000
 
 mcp = MCPServer(
     name="mac",
@@ -29,6 +29,7 @@ mcp = MCPServer(
     instructions=(
         "Werkzeuge für den Mac des Nutzers (macOS). Befehle laufen als der Nutzer. "
         "Vor Löschen, Überschreiben oder Installieren den Nutzer fragen. "
+        "Große Dateien nicht komplett, sondern mit zeile_von/zeile_bis oder gezielter Suche lesen. "
         "E-Mails: mail_konten, mails_suchen, mail_lesen; Antworten nur als mail_entwurf, nie selbst senden."
     ),
 )
@@ -39,7 +40,12 @@ def _path(pfad: str) -> Path:
 
 
 def _cut(text: str) -> str:
-    return text if len(text) <= MAX_OUTPUT else text[:MAX_OUTPUT] + "\n… (gekürzt)"
+    if len(text) <= MAX_OUTPUT:
+        return text
+    notice = "\n… ({omitted} weitere Zeichen gekürzt – für große Dateien gezielt zeile_von/zeile_bis oder Suche nutzen)"
+    keep = max(0, MAX_OUTPUT - len(notice) - 12)
+    omitted = len(text) - keep
+    return text[:keep] + notice.format(omitted=omitted)
 
 
 @mcp.tool()
@@ -59,16 +65,27 @@ def befehl_ausfuehren(befehl: str, ordner: str = "~", zeitlimit_sekunden: int = 
 
 
 @mcp.tool()
-def datei_lesen(pfad: str) -> str:
-    """Liest eine Textdatei auf dem Mac."""
+def datei_lesen(pfad: str, zeile_von: int = 0, zeile_bis: int = 0) -> str:
+    """Liest eine Textdatei auf dem Mac (optional nur den 1-basierten Zeilenbereich zeile_von..zeile_bis)."""
     try:
-        return _cut(_path(pfad).read_text(errors="replace"))
+        text = _path(pfad).read_text(errors="replace")
     except FileNotFoundError:
         return f"Fehler: Datei nicht gefunden: {pfad}"
     except IsADirectoryError:
         return f"Fehler: Der Pfad ist ein Ordner: {pfad}"
     except OSError as error:
         return f"Fehler beim Lesen von {pfad}: {error.strerror or error}"
+    if zeile_von > 0 or zeile_bis > 0:
+        lines = text.splitlines()
+        total = len(lines)
+        start = max(1, int(zeile_von))
+        end = min(total, int(zeile_bis)) if zeile_bis > 0 else total
+        if start > total:
+            return f"Datei hat nur {total} Zeilen (angefragt ab Zeile {start})."
+        if end < start:
+            end = start
+        return _cut(f"Zeilen {start}-{end} von {total}:\n" + "\n".join(lines[start - 1:end]))
+    return _cut(text)
 
 
 @mcp.tool()

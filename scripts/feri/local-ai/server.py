@@ -2916,6 +2916,99 @@ def gb_text(n: int) -> str:
     return f"{n / 1024**3:.1f}".replace(".", ",")
 
 
+MAX_LOCAL_TOOL_CHARS = 28_000
+_DATA_URL_BASE64_RE = re.compile(
+    r"data:(?:image|audio|video|application)/[^;,\s\"']+;base64,[A-Za-z0-9+/=]{256,}"
+)
+
+
+def _truncate_local_tool_text(text: str) -> str:
+    if len(text) <= MAX_LOCAL_TOOL_CHARS:
+        return text
+    notice = "\n… ({omitted} weitere Zeichen gekürzt, damit das Kontextfenster klein bleibt)"
+    keep = max(0, MAX_LOCAL_TOOL_CHARS - len(notice) - 12)
+    omitted = len(text) - keep
+    return text[:keep] + notice.format(omitted=omitted)
+
+
+def _strip_mcp_binary_payloads(value):
+    if isinstance(value, dict):
+        kind = value.get("type")
+        if kind in ("image", "audio") and isinstance(value.get("data"), str) and len(value["data"]) > 256:
+            mime = value.get("mimeType") or value.get("mediaType") or kind
+            return f"[{kind} ({mime}), im Chat angezeigt]"
+        if kind == "resource" and isinstance(value.get("resource"), dict):
+            res = value["resource"]
+            if isinstance(res.get("blob"), str) and len(res["blob"]) > 256:
+                mime = res.get("mimeType") or "binary"
+                return f"[Ressource ({mime}), im Chat angezeigt]"
+        out = {}
+        for k, v in value.items():
+            if k in ("data", "blob") and isinstance(v, str) and len(v) > 2000:
+                out[k] = f"[{len(v)} Zeichen Binärdaten ausgelassen]"
+            else:
+                out[k] = _strip_mcp_binary_payloads(v)
+        return out
+    if isinstance(value, list):
+        return [_strip_mcp_binary_payloads(item) for item in value]
+    if isinstance(value, str):
+        return _DATA_URL_BASE64_RE.sub("[Binärdaten im Chat angezeigt]", value)
+    return value
+
+
+def sanitize_local_tool_content(content: str) -> str:
+    cleaned = content
+    if (
+        len(cleaned) > MAX_LOCAL_TOOL_CHARS
+        or "base64," in cleaned
+        or ('"image"' in cleaned and '"data"' in cleaned)
+        or ('"audio"' in cleaned and '"data"' in cleaned)
+        or ('"blob"' in cleaned and '"resource"' in cleaned)
+    ):
+        stripped = cleaned.lstrip()
+        if stripped.startswith(("{", "[")):
+            try:
+                parsed = json.loads(cleaned)
+            except ValueError:
+                parsed = None
+            if isinstance(parsed, dict) and isinstance(parsed.get("content"), list):
+                parts = []
+                for item in parsed["content"]:
+                    if isinstance(item, dict) and item.get("type") == "text" and isinstance(item.get("text"), str):
+                        parts.append(_DATA_URL_BASE64_RE.sub("[Binärdaten im Chat angezeigt]", item["text"]))
+                    elif isinstance(item, dict) and item.get("type") in ("image", "audio"):
+                        mime = item.get("mimeType") or item.get("mediaType") or item["type"]
+                        parts.append(f"[{item['type']} ({mime}), im Chat angezeigt]")
+                    else:
+                        parts.append(json.dumps(_strip_mcp_binary_payloads(item), ensure_ascii=False))
+                if any(parts):
+                    cleaned = "\n\n".join(p for p in parts if p)
+                elif parsed.get("structuredContent") is not None:
+                    cleaned = json.dumps(_strip_mcp_binary_payloads(parsed["structuredContent"]), ensure_ascii=False)
+                else:
+                    cleaned = ""
+            elif parsed is not None:
+                cleaned = json.dumps(_strip_mcp_binary_payloads(parsed), ensure_ascii=False)
+        cleaned = _DATA_URL_BASE64_RE.sub("[Binärdaten im Chat angezeigt]", cleaned)
+    return _truncate_local_tool_text(cleaned)
+
+
+def sanitize_local_messages(messages) -> bool:
+    if not isinstance(messages, list):
+        return False
+    changed = False
+    for msg in messages:
+        if not isinstance(msg, dict) or msg.get("role") != "tool":
+            continue
+        content = msg.get("content")
+        if isinstance(content, str):
+            updated = sanitize_local_tool_content(content)
+            if updated != content:
+                msg["content"] = updated
+                changed = True
+    return changed
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "FeriLocalAI/1.0"
 
@@ -2968,6 +3061,8 @@ class Handler(BaseHTTPRequestHandler):
                 changed = True
             if isinstance(body, dict) and cfg.get("temperature") is not None:
                 body["temperature"] = cfg["temperature"]
+                changed = True
+            if isinstance(body, dict) and sanitize_local_messages(body.get("messages")):
                 changed = True
             if isinstance(body, dict) and str(model).lower().endswith(".gguf") and "gemma" in str(model).lower():
                 if "tools" in body or "tool_choice" in body:

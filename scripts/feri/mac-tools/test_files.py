@@ -27,6 +27,23 @@ class MacFilesTest(unittest.TestCase):
         self.assertIn("Datei nicht gefunden", self.tools.datei_lesen(str(self.directory / "missing")))
         self.assertIn("ist ein Ordner", self.tools.datei_lesen(str(self.directory)))
 
+    def test_file_read_supports_line_ranges_and_caps_large_outputs(self):
+        file = self.directory / "lines.txt"
+        file.write_text("\n".join(f"Zeile {i}" for i in range(1, 11)))
+        self.assertEqual(
+            self.tools.datei_lesen(str(file), zeile_von=2, zeile_bis=4),
+            "Zeilen 2-4 von 10:\nZeile 2\nZeile 3\nZeile 4",
+        )
+        self.assertIn("nur 10 Zeilen", self.tools.datei_lesen(str(file), zeile_von=20))
+
+        huge = self.directory / "huge.txt"
+        huge.write_text("x" * (self.tools.MAX_OUTPUT + 5000))
+        result = self.tools.datei_lesen(str(huge))
+        self.assertLessEqual(self.tools.MAX_OUTPUT, 24_000)
+        self.assertIn("weitere Zeichen gekürzt", result)
+        self.assertLessEqual(len(result), self.tools.MAX_OUTPUT)
+        self.assertEqual(self.tools._cut(result), result)
+
     def test_hidden_project_files_are_opt_in(self):
         (self.directory / ".gitignore").write_text("dist/")
         (self.directory / "main.js").touch()
