@@ -1955,15 +1955,18 @@ def _coding_tool(name, description, required, **properties):
 
 
 TEAM_FILE_TOOLS.extend([
+    _coding_tool("projekt_uebersicht", "Map top-level symbols with line numbers and direct imports. "
+                 "Optional subfolder pfad and glob muster. Python, JS, TS, JSX and TSX.", [],
+                 pfad="string", muster="string"),
     _coding_tool("projekt_suchen", "Find literal text with line numbers. Optional relative file glob, e.g. *.py.",
                  ["text"], text="string", muster="string"),
     _coding_tool("stelle_ersetzen", "Replace one unique exact text after reading. vorschau=true only shows a diff.",
                  ["pfad", "alt", "neu"], pfad="string", alt="string", neu="string", vorschau="boolean"),
-    _coding_tool("syntax_pruefen", "Check Python or JSON syntax without running code.", ["pfad"], pfad="string"),
+    _coding_tool("syntax_pruefen", "Check Python, JSON, JS, TS, JSX or TSX syntax without running code.", ["pfad"], pfad="string"),
     _coding_tool("aenderung_zurueck", "Undo last edit to an existing file in this task, only on user request.",
                  ["pfad"], pfad="string"),
 ])
-READ_ONLY_TOOLS = {"ordner_auflisten", "datei_lesen", "projekt_suchen", "syntax_pruefen"}
+READ_ONLY_TOOLS = {"projekt_uebersicht", "ordner_auflisten", "datei_lesen", "projekt_suchen", "syntax_pruefen"}
 EDIT_LOCK = threading.Lock()
 MAX_SOURCE = 4 * 1024 * 1024
 
@@ -2012,6 +2015,96 @@ def _search_project(root, args):
     return "\n".join(hits) or "Keine Treffer in den durchsuchten Textdateien."
 
 
+JS_FILES = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts"}
+
+
+def _typescript_outline(files):
+    base = Path(os.environ.get("FA_SOURCE_TOOLS", Path(__file__).resolve().parent))
+    compiler = base / "typescript.js"
+    if not os.environ.get("FA_SOURCE_TOOLS"):
+        compiler = base.parents[2] / "node_modules/typescript/lib/typescript.js"
+    node = shutil.which("node")
+    if not node or not compiler.is_file():
+        raise ValueError("TypeScript-Parser nicht verfügbar.")
+    try:
+        process = subprocess.run([node, "--max-old-space-size=256", str(base / "source-map.cjs"), str(compiler)],
+                                 input=json.dumps(files).encode(), cwd=base, env={"PATH": "/usr/bin:/bin"},
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=8, check=True)
+        return json.loads(process.stdout)
+    except (subprocess.SubprocessError, OSError, ValueError) as error:
+        raise ValueError("TypeScript-Analyse abgebrochen.") from error
+
+
+def _python_outline(text):
+    import ast
+
+    symbols, imports = [], []
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError) as exc:
+        return {"error": str(exc)[:240], "symbols": [], "imports": []}
+    for item in tree.body:
+        if isinstance(item, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            symbols.append([item.lineno, item.name[:100]])
+        elif isinstance(item, ast.Import):
+            imports.extend(alias.name[:160] for alias in item.names)
+        elif isinstance(item, ast.ImportFrom):
+            imports.append(("." * item.level + (item.module or ""))[:160])
+    return {"symbols": symbols[:60], "imports": imports[:40], "error": None}
+
+
+def _project_outline(root, args):
+    import fnmatch
+
+    target = _resolve_in_folder(str(root), args.get("pfad") or ".")
+    if not target.is_dir() or any(p.startswith(".") or p in TEAM_SKIP_DIRS for p in target.relative_to(root).parts):
+        raise ValueError("Sichtbaren Projektordner wählen.")
+    sources = {}
+    pending = []
+    remaining = 2 * 1024 * 1024
+    deadline = time.monotonic() + 3
+    for directory, dirs, names in os.walk(target):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in TEAM_SKIP_DIRS)
+        if time.monotonic() > deadline or len(sources) >= 60 or remaining <= 0:
+            break
+        for name in sorted(names):
+            if time.monotonic() > deadline or len(sources) >= 60 or remaining <= 0:
+                break
+            path = Path(directory) / name
+            if name.startswith(".") or path.suffix not in JS_FILES | {".py"}:
+                continue
+            rel = str(path.relative_to(root))
+            if not fnmatch.fnmatchcase(rel, args.get("muster") or "*") or path.is_symlink() or not path.is_file():
+                continue
+            try:
+                size = path.stat().st_size
+                if size > 512 * 1024:
+                    continue
+                remaining -= size
+                if remaining < 0:
+                    break
+                content = path.read_text(encoding="utf-8")
+            except (UnicodeError, OSError):
+                continue
+            if path.suffix == ".py":
+                sources[rel] = _python_outline(content)
+            else:
+                pending.append((rel, content))
+                sources[rel] = None
+    if pending:
+        try:
+            for (rel, _), record in zip(pending, _typescript_outline(pending)):
+                sources[rel] = record
+        except ValueError as exc:
+            for rel, _ in pending:
+                sources[rel] = {"error": str(exc)}
+    lines = ["Projektübersicht (Auswahl, max. 60 Dateien, 512 KiB je Datei). Symbole mit Zeile und direkte Importe:"]
+    for rel, record in sources.items():
+        lines.append(rel + " " + json.dumps(record, ensure_ascii=False))
+    result = "\n".join(lines)
+    return result if len(result) <= 14000 else result[:13900] + "\nGekürzt. pfad oder muster eingrenzen."
+
+
 def _diagnose(path, text):
     try:
         if path.suffix == ".py":
@@ -2019,7 +2112,14 @@ def _diagnose(path, text):
         elif path.suffix == ".json":
             json.loads(text)
         else:
-            return "Syntaxprüfung nur für .py und .json."
+            if path.suffix not in JS_FILES:
+                return "Unterstützt werden Python, JSON, JavaScript und TypeScript einschließlich JSX und TSX."
+            try:
+                issue = _typescript_outline([(path.name, text)])[0]["error"]
+            except ValueError as exc:
+                return str(exc)
+            if issue:
+                return "Syntaxfehler: " + issue
     except (SyntaxError, json.JSONDecodeError) as error:
         return f"Syntaxfehler in Zeile {error.lineno}: {error.msg}"
     return "Syntax OK."
@@ -2092,7 +2192,7 @@ def _source_action(folder, name, args, session):
     output = updated.encode("utf-8")
     if len(output) > MAX_SOURCE or "\0" in updated:
         raise ValueError("Nur Textdateien bis 4 MiB.")
-    report = _diagnose(path, updated) if path.suffix in (".py", ".json") else ""
+    report = _diagnose(path, updated) if path.suffix in JS_FILES | {".py", ".json"} else ""
     if name == "stelle_ersetzen" and args.get("vorschau") is True:
         pos = text.index(old)
         line = text.count("\n", 0, pos) + 1
@@ -2175,6 +2275,8 @@ def _exec_folder_tool(folder: str, name: str, args: dict, member: dict | None, s
             items = [f"{p.name}/" if p.is_dir() else p.name
                      for p in sorted(target.iterdir()) if p.name not in TEAM_SKIP_DIRS]
             return "\n".join(items[:200]) if items else "(leer)"
+        if name == "projekt_uebersicht":
+            return _project_outline(Path(folder).resolve(), args)
         if name == "projekt_suchen":
             return _search_project(Path(folder).resolve(), args)
         if name in {"datei_lesen", "datei_schreiben", "stelle_ersetzen", "syntax_pruefen", "aenderung_zurueck"}:
@@ -2465,7 +2567,7 @@ _pending_tests = {}
 
 def _test_command(runner):
     if runner == "python":
-        return [sys.executable, "-I", "-B", "-m", "unittest", "discover"]
+        return [sys.executable, "-I", "-B", "-u", "-m", "unittest", "discover"]
     if runner == "node":
         node = shutil.which("node", path=os.environ.get("PATH", ""))
         if node and os.path.isabs(node):
@@ -2596,7 +2698,7 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
                 or _plan_requested((member or {}).get("task")))
     messages[0]["content"] += (
         " Read-only planning. Inspect the project and explain the plan without changing files." if planning else
-        " Search with projekt_suchen. Read relevant lines using datei_lesen (ab_zeile, zeilen). "
+        " Map symbols and imports with projekt_uebersicht. Search with projekt_suchen. Read relevant lines using datei_lesen (ab_zeile, zeilen). "
         "Prefer stelle_ersetzen with unique context for existing files. Re-read after each change. "
         "Check diagnostics and correct errors. Never claim tests ran without results. "
         "Only use aenderung_zurueck on explicit request during this invocation."

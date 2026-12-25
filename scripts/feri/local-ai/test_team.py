@@ -164,8 +164,42 @@ class TeamTest(unittest.TestCase):
         self.assertNotEqual(result["exit"], 0)
         self.assertIn("failed", result["output"])
         self.assertLessEqual(len(result["output"]), 6000)
+        if shutil.which("node"):
+            (self.home / "sample.test.cjs").write_text("require('node:test')('addition', () => {});")
+            result = service._test_process(service._test_command("node"), self.home, {})
+            self.assertEqual(result["exit"], 0, result)
+            self.assertIn("addition", result["output"])
         with patch.object(service, "TEST_TIMEOUT", 0):
             self.assertTrue(service._test_process(command, self.home, {})["reason"])
+
+    def test_project_map_includes_symbols_and_imports_without_execution(self):
+        src = self.home / "src"
+        src.mkdir()
+        (src / "example.py").write_text("import json\nfrom .tools import read\nclass Example: pass\n"
+                                       "async def compute(): pass\nraise RuntimeError('must never run')\n")
+        (src / "broken.py").write_text("class :")
+        (src / "link.py").symlink_to(src / "example.py")
+        (src / ".hidden.py").write_text("class Secret: pass")
+        result = self.coding("projekt_uebersicht", pfad="src", muster="*.py")
+        self.assertIn('[3, "Example"]', result)
+        self.assertIn('[4, "compute"]', result)
+        self.assertIn('"json", ".tools"', result)
+        self.assertIn("broken.py", result)
+        self.assertNotIn("link.py", result)
+        self.assertNotIn("Secret", result)
+        self.assertIn("Fehler", self.coding("projekt_uebersicht", pfad=".."))
+
+    def test_typescript_parser_when_dependencies_installed(self):
+        if not (Path(__file__).resolve().parents[3] / "node_modules/typescript/lib/typescript.js").is_file():
+            self.skipTest("Run after npm ci")
+        (self.home / "App.tsx").write_text("import React from 'react';\nexport const App = () => <main/>;\n"
+                                          "throw new Error('never execute');")
+        result = self.coding("projekt_uebersicht", muster="*.tsx")
+        self.assertIn('[2, "App"]', result)
+        self.assertIn('"react"', result)
+        self.assertIn("Syntax OK", self.coding("syntax_pruefen", pfad="App.tsx"))
+        (self.home / "bad.ts").write_text("const x: number = ;")
+        self.assertIn("Syntaxfehler", self.coding("syntax_pruefen", pfad="bad.ts"))
 
     def run_team(self, body):
         service = self.service
