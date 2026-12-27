@@ -393,6 +393,13 @@ export const feri: Translation["feri"] = {
     changeGitDirtyWarning: "Hatte bereits ungesicherte Git-Änderungen",
     changeNewFile: "Neue Datei",
     changeConflicts: "{{count}} Datei(en) wegen fremder Änderungen geschützt.",
+    activityLive: "Live-Aktivität",
+    activityDone: "Arbeitsschritte",
+    activitySteps: "{{count}} Schritte",
+    activityThinking: "Gedankengang",
+    activityWriting: "Schreibt live",
+    activityTool: "Werkzeug",
+    activityGuard: "Schutz",
     description:
       "Programmier-Agenten in deinen Projektordnern starten, auf diesem Mac oder auf anderen Rechnern.",
     hostsTitle: "Rechner",

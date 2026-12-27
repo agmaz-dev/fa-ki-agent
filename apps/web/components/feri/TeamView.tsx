@@ -189,7 +189,9 @@ export function TeamView() {
 
   const runs = chat.data?.runs ?? [];
   const running = runs.find((r) => r.status === "running");
-  const lastUpdate = JSON.stringify(runs.at(-1)?.members.map((m) => [m.status, m.result?.length, m.output.length]));
+  const lastUpdate = JSON.stringify(
+    runs.at(-1)?.members.map((m) => [m.status, m.result?.length, m.output.length, m.activity?.length ?? 0, m.liveThink?.length ?? 0, m.liveText?.length ?? 0]),
+  );
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
   }, [runs.length, lastUpdate]);
@@ -1097,6 +1099,103 @@ function statusLabel(t: TFunction, m: TeamMember) {
   return t("feri.agents.stopped");
 }
 
+function MemberActivity({ member: m, compact = false }: { member: TeamMember; compact?: boolean }) {
+  const { t } = useTranslation();
+  const isRunning = m.status === "running";
+  const items = m.activity ?? [];
+  const hasLive = isRunning && Boolean(m.liveThink || m.liveText || (m.output && m.output !== "Arbeitet …"));
+  const [toggled, setToggled] = useState<boolean | null>(null);
+  const open = toggled ?? isRunning;
+
+  if (!items.length && !hasLive) return null;
+
+  const latestTitle =
+    (isRunning && m.output && m.output !== "Arbeitet …" ? m.output : "") ||
+    items.at(-1)?.title ||
+    "";
+
+  const kindBadge = (kind: string) => {
+    if (kind === "tool") return { label: t("feri.agents.activityTool"), cls: "bg-blue-500/15 text-blue-700 dark:text-blue-300" };
+    if (kind === "think") return { label: t("feri.agents.activityThinking"), cls: "bg-purple-500/15 text-purple-700 dark:text-purple-300" };
+    if (kind === "guard") return { label: t("feri.agents.activityGuard"), cls: "bg-amber-500/15 text-amber-700 dark:text-amber-300" };
+    if (kind === "error") return { label: t("feri.agents.failed"), cls: "bg-red-500/15 text-red-700 dark:text-red-300" };
+    return { label: "Info", cls: "bg-muted text-muted-foreground" };
+  };
+
+  return (
+    <div className={cn("rounded-lg border bg-muted/20 text-xs", compact && "mt-1.5 bg-background")}>
+      <button
+        type="button"
+        onClick={() => setToggled(!open)}
+        className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-muted-foreground hover:text-foreground"
+      >
+        {isRunning && <Loader2 className={cn("size-3 shrink-0", motionClasses.spinner)} />}
+        <span className="font-medium text-foreground">
+          {isRunning ? t("feri.agents.activityLive") : t("feri.agents.activityDone")}
+        </span>
+        {items.length > 0 && (
+          <span className="text-[11px] text-muted-foreground">
+            · {t("feri.agents.activitySteps", { count: items.length })}
+          </span>
+        )}
+        {latestTitle && <span className="min-w-0 flex-1 truncate text-[11px]">{latestTitle}</span>}
+        <ChevronDown className={cn("ml-auto size-3.5 shrink-0 transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="space-y-2 border-t px-2.5 py-2">
+          {items.length > 0 && (
+            <ol className="max-h-44 space-y-1 overflow-y-auto pr-1">
+              {items.map((item, idx) => {
+                const badge = kindBadge(item.kind);
+                return (
+                  <li key={`${item.t}-${idx}`} className="flex items-start gap-1.5 leading-snug">
+                    <span className={cn("mt-0.5 shrink-0 rounded px-1 py-0.5 text-[10px] font-medium", badge.cls)}>
+                      {badge.label}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <span className="font-mono text-[11px] text-foreground">{item.title}</span>
+                      {item.detail && (
+                        <span className="ml-1.5 text-[11px] text-muted-foreground break-words">
+                          {item.detail}
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          {isRunning && m.liveThink && (
+            <div className="rounded-md border border-dashed bg-background/70 px-2 py-1.5">
+              <div className="mb-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                {t("feri.agents.activityThinking")}
+              </div>
+              <pre className="max-h-28 overflow-y-auto font-mono text-[11px] whitespace-pre-wrap text-muted-foreground">
+                {m.liveThink.slice(-1200)}
+              </pre>
+            </div>
+          )}
+          {isRunning && m.liveText && (
+            <div className="rounded-md border bg-background px-2 py-1.5">
+              <div className="mb-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                {t("feri.agents.activityWriting")}
+              </div>
+              <pre className="max-h-32 overflow-y-auto font-sans text-xs whitespace-pre-wrap text-foreground">
+                {m.liveText.slice(-1500)}
+              </pre>
+            </div>
+          )}
+          {isRunning && !m.liveThink && !m.liveText && m.output && m.output !== "Arbeitet …" && (
+            <pre className="max-h-28 overflow-y-auto rounded-md border bg-background px-2 py-1.5 text-[11px] whitespace-pre-wrap text-muted-foreground">
+              {m.output.slice(-1200)}
+            </pre>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** An agent's answer; for a lead, its helpers' work folds in underneath. */
 function Reply({
   id,
@@ -1111,7 +1210,6 @@ function Reply({
 }) {
   const { t } = useTranslation();
   const busy = m.status === "running" || m.status === "waiting";
-  const live = m.status === "running" && m.output && m.output !== "Arbeitet …" ? m.output : "";
   return (
     <div className="flex gap-3">
       <div className="flex size-7 shrink-0 items-center justify-center rounded-md border bg-background">
@@ -1140,6 +1238,7 @@ function Reply({
           )}
         </div>
         {helpers.length > 0 && <HelperWork helpers={helpers} />}
+        <MemberActivity member={m} />
         {m.status === "done" && m.result && (
           <div className="select-text">
             <Markdown internetRestricted={m.internetRestricted}>{m.result}</Markdown>
@@ -1151,24 +1250,21 @@ function Reply({
           </div>
         )}
         {m.status === "error" && <p className="text-sm text-destructive whitespace-pre-wrap">{m.error}</p>}
-        {live && (
-          <pre className="max-h-40 overflow-y-auto rounded-md border bg-muted/30 px-2.5 py-2 text-[11px] whitespace-pre-wrap text-muted-foreground">
-            {live.slice(-1500)}
-          </pre>
-        )}
       </div>
     </div>
   );
 }
 
-/** What the lead handed to its helpers; folded, since helpers report to the lead, not to the user. */
+/** What the lead handed to its helpers; opens automatically while a helper is working so live steps stay visible. */
 function HelperWork({ helpers }: { helpers: TeamMember[] }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const anyRunning = helpers.some((h) => h.status === "running");
+  const [toggled, setToggled] = useState<boolean | null>(null);
+  const open = toggled ?? anyRunning;
   return (
     <div className="rounded-lg border bg-card text-xs">
-      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-muted-foreground">
-        <Users className="size-3.5" />
+      <button type="button" onClick={() => setToggled(!open)} className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-muted-foreground">
+        {anyRunning ? <Loader2 className={cn("size-3.5 shrink-0", motionClasses.spinner)} /> : <Users className="size-3.5" />}
         <span className="flex-1 truncate">
           {t("feri.agents.helpersWorked")}: {helpers.map((h) => `${h.name} · ${statusLabel(t, h)}`).join(", ")}
         </span>
@@ -1192,6 +1288,7 @@ function HelperWork({ helpers }: { helpers: TeamMember[] }) {
                 )}
               </div>
               {h.task && <p className="mt-0.5 text-muted-foreground">{h.task}</p>}
+              <MemberActivity member={h} compact />
               {(h.result || h.error) && (
                 <div className="mt-1 max-h-48 overflow-y-auto rounded-md border bg-background px-2 py-1.5 whitespace-pre-wrap select-text">
                   {h.result || h.error}

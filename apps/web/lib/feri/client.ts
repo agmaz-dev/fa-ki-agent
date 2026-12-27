@@ -352,6 +352,13 @@ export interface PendingShellRequest {
   created: number;
 }
 
+export interface MemberActivityItem {
+  t: number;
+  kind: "status" | "think" | "tool" | "text" | "guard" | "error";
+  title: string;
+  detail?: string;
+}
+
 export interface TeamMember {
   testRequest?: { request: string; command: string; folder: string; kind?: "test" | "shell"; canRemember?: boolean };
   testResults?: { command: string; exit: number; reason: string | null; output: string }[];
@@ -365,6 +372,9 @@ export interface TeamMember {
   status: "waiting" | "running" | "done" | "error" | "skipped";
   phase?: "plan" | "wait" | "final";
   output: string;
+  activity?: MemberActivityItem[];
+  liveThink?: string;
+  liveText?: string;
   result: string | null;
   error: string | null;
   started?: number;
@@ -419,6 +429,6 @@ export function useTeamChat(id: string) {
     queryFn: () => localAi<TeamChat>(`team/chat?id=${encodeURIComponent(id)}`),
     enabled: !!id,
     retry: false,
-    refetchInterval: (query) => (query.state.data?.runs.some((r) => r.status === "running") ? 1500 : false),
+    refetchInterval: (query) => (query.state.data?.runs.some((r) => r.status === "running") ? 750 : false),
   });
 }

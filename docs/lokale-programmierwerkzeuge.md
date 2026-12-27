@@ -29,6 +29,11 @@ Für jeden eingeschalteten Agenten lässt sich im Team- oder Einzelmodus eine Fa
 
 Arbeiten mehrere Helfer gleichzeitig im selben Auftrag, verhindert eine Dateisperre pro Auftrag (`_fileClaims`) zusammen mit der SHA-256-Lesekontrolle, dass zwei Helfer gleichzeitig dieselbe Datei überschreiben. Der Leiter erhält zusätzlich die Übersicht aller geänderten Dateien je Helfer.
 
+## Live-Aktivität & automatischer Endlosschleifen-Wächter
+
+- **Aufklappbarer Live-Aktivitäts-Spalt (`TeamView`):** Während Leiter oder Helfer arbeiten, zeigt jede Karte in Echtzeit (Polling alle 750 ms) die ausgeführten Werkzeuge samt Dateipfad/Ergebnis, laufende Gedankengänge (`liveThink`) sowie gestreamte Ausgaben (`liveText`). Nach Abschluss faltet sich der Spalt kompakt zusammen und bleibt jederzeit einsehbar.
+- **Automatischer Endlosschleifen-Wächter (`StreamLoopError`):** `_streamed_team_reply` erkennt wiederholte Denk- oder Textschleifen sowie ausufernde ungeschlossene `<think>`-Blöcke und zu lange Helfer-Einzelschritte (`150 s` bzw. ~16k Denkzeichen) frühzeitig, beendet den hängenden Stream sofort sauber und übergibt direkt mit ausdrücklichem Übernahmehinweis an den Leiter.
+
 ## Dauerhafte Änderungshistorie, Diff-Ansicht & Git-Schutz
 
 Jede Dateiänderung eines Auftrags wird als Diff (`+`/`-` Zeilen) samt SHA-256-Prüfsummen und vorherigem Zustand persistent unter `~/.local/share/fa-ki-agent/local-ai/changes/<runId>.json` (Dateirechte `0600`) gespeichert – auch über Chatgrenzen und App-Neustarts hinweg.

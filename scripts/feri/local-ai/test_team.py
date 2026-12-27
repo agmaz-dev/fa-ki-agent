@@ -971,3 +971,96 @@ class TeamTest(unittest.TestCase):
         tc = service._exec_folder_tool(str(proj), "typen_pruefen", {"pfad": "src/app.ts"}, None)
         self.assertIn("TS2345", tc)
         self.assertIn("TypeScript LSP", tc)
+
+    def test_stream_loop_guard_live_activity_and_leader_takeover(self):
+        service = self.service
+
+        # Normal varied code must not trigger false-positive loop detection.
+        normal_code = "\n".join(f"export const item_{i}: number = computeValue({i}, 'label-{i}');" for i in range(40))
+        self.assertIsNone(service._detect_stream_loop(normal_code, is_reasoning=False))
+
+        # Back-to-back repeated thinking loop is caught immediately.
+        loop_phrase = "Let me check the file again because maybe it changed in the folder. "
+        self.assertIsNotNone(service._detect_stream_loop(loop_phrase * 12, is_reasoning=True))
+
+        # Repeated identical lines in reasoning are caught immediately.
+        line_loop = "\n".join(["Wait, let me double check the exact path inside the folder."] * 10 + ["x" * 200])
+        self.assertIsNotNone(service._detect_stream_loop(line_loop, is_reasoning=True))
+
+        # Live streaming populates liveText/activity cleanly during normal SSE replies.
+        def sse_lines(events):
+            for ev in events:
+                yield f"data: {json.dumps(ev)}\n".encode("utf-8")
+            yield b"data: [DONE]\n"
+
+        member = {"id": "lo2", "name": "Lokales Modell 2", "role": "h", "output": "", "activity": []}
+        run = {"id": "rlive01", "mode": "team", "stopped": False}
+        ok_stream = sse_lines([
+            {"choices": [{"index": 0, "delta": {"reasoning_content": "Prüfe src/pricing.ts zuerst."}}]},
+            {"choices": [{"index": 0, "delta": {"content": "Fertig geprüft."}}]},
+            {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]},
+        ])
+        parsed = service._streamed_team_reply(ok_stream, member=member, run=run)
+        self.assertEqual(parsed["choices"][0]["message"]["content"], "Fertig geprüft.")
+        self.assertTrue(any(ev["kind"] == "think" and "pricing.ts" in ev["detail"] for ev in member["activity"]))
+
+        # Runaway repetition loop in SSE stream raises StreamLoopError immediately.
+        bad_stream = sse_lines([
+            {"choices": [{"index": 0, "delta": {"reasoning_content": loop_phrase}}]}
+            for _ in range(20)
+        ])
+        with self.assertRaises(service.StreamLoopError):
+            service._streamed_team_reply(bad_stream, member=member, run=run)
+
+        # Unclosed <think> runaway exceeding helper budget raises StreamLoopError.
+        with patch.object(service, "STREAM_REASONING_CHAR_LIMIT_HELPER", 800):
+            unclosed_think = sse_lines([
+                {"choices": [{"index": 0, "delta": {"content": "<think>" + ("abcde12345 " * 30)}}]}
+                for _ in range(5)
+            ])
+            with self.assertRaises(service.StreamLoopError):
+                service._streamed_team_reply(unclosed_think, member=member, run=run)
+
+        # Tool calls in _http_chat_with_folder record structured activity entries.
+        proj = self.home / "live_act_proj"
+        proj.mkdir()
+        (proj / "hello.py").write_text("x = 1\n")
+        tool_member = {"id": "lo", "name": "Lokales Modell", "role": "l", "workRole": "dev", "output": "", "activity": []}
+        tool_run = {"id": "rlive02", "mode": "single", "task": "Liste Dateien", "members": [tool_member], "stopped": False}
+        replies = iter([
+            {"content": "", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "ordner_auflisten", "arguments": '{"pfad":"."}'}}]},
+            {"content": "Gefunden: hello.py"},
+        ])
+        with patch.object(service, "_http_chat_raw", side_effect=lambda *a, **k: next(replies)):
+            ans = service._http_chat_with_folder("localhost", 5099, "/", {"messages": []}, {}, str(proj), tool_run, member=tool_member, local_model=True)
+        self.assertIn("hello.py", ans)
+        self.assertTrue(any(ev["kind"] == "tool" and "ordner_auflisten" in ev["title"] and "hello.py" in ev["detail"] for ev in tool_member["activity"]))
+
+        # When a helper aborts with StreamLoopError in _team_flow, the lead logs a guard takeover and finishes the task.
+        lead = {"id": "lo", "name": "Lokales Modell", "role": "l", "workRole": "auto", "status": "waiting", "output": "", "activity": [], "result": None, "error": None}
+        helper = {"id": "lo2", "name": "Lokales Modell 2", "role": "h", "workRole": "dev", "status": "waiting", "output": "", "activity": [], "result": None, "error": None}
+        team_run = {
+            "id": "rlive03", "mode": "team", "task": "Erstelle preview.html", "status": "running",
+            "folder": str(proj), "members": [lead, helper], "models": {"lo": "big", "lo2": "small"},
+            "changes": [], "chatId": "",
+        }
+        seen_lead_prompts = []
+
+        def fake_team_ask(r, m, prompt):
+            if m["id"] == "lo" and m.get("phase") == "plan":
+                return json.dumps({"aufgaben": [{"helfer": "lo2", "aufgabe": "Baue preview.html"}], "antwort": ""})
+            if m["id"] == "lo2":
+                raise service.StreamLoopError("Endlosschleifen-Schutz im Denkvorgang: Wiederholte Textschleife.")
+            seen_lead_prompts.append(prompt)
+            return "Leiter hat übernommen und preview.html fertiggestellt."
+
+        with patch.object(service, "team_ask", side_effect=fake_team_ask), \
+                patch.object(service, "_save_team_chats"):
+            service._team_flow(team_run)
+
+        self.assertEqual(helper["status"], "error")
+        self.assertIn("Endlosschleifen-Schutz", helper["error"])
+        self.assertEqual(lead["status"], "done")
+        self.assertEqual(team_run["status"], "done")
+        self.assertTrue(any(ev["kind"] == "guard" and "Übernimmt" in ev["title"] for ev in lead["activity"]))
+        self.assertTrue(seen_lead_prompts and "WICHTIG: Mindestens ein Helfer wurde wegen einer Endlosschleife" in seen_lead_prompts[0])

@@ -3225,15 +3225,118 @@ class TeamHttpError(RuntimeError):
         super().__init__(str(message or f"HTTP {status}")[:300])
 
 
+class StreamLoopError(RuntimeError):
+    """Raised when a streaming model enters a repetition/thinking loop or exceeds its helper step budget."""
+
+
 _team_socket_lock = threading.Lock()
 _team_sockets: dict[int, socket.socket] = {}
 
+STREAM_REASONING_CHAR_LIMIT_HELPER = 16_000
+STREAM_REASONING_CHAR_LIMIT_LEAD = 28_000
+STREAM_HELPER_STEP_TIMEOUT = 150.0
 
-def _streamed_team_reply(response) -> dict:
+
+def _member_event(member: dict | None, kind: str, title: str, detail: str = "") -> dict | None:
+    if member is None:
+        return None
+    entry = {
+        "t": round(time.time(), 2),
+        "kind": kind,
+        "title": str(title or "")[:160],
+        "detail": str(detail or "")[:240],
+    }
+    log_list = member.setdefault("activity", [])
+    log_list.append(entry)
+    if len(log_list) > 60:
+        del log_list[:-60]
+    return entry
+
+
+def _detect_stream_loop(text: str, is_reasoning: bool = False) -> str | None:
+    """Detect degenerate repetition loops of any period (28..450 chars) quickly without code false-positives."""
+    if len(text) < 600:
+        return None
+    window = text[-2400:]
+    # 1. Exact back-to-back repeated block of ANY period length (28..450 chars).
+    anchor_len = 28
+    anchor = window[-anchor_len:]
+    if len(anchor.strip()) >= 16:
+        search_end = len(window) - anchor_len
+        min_pos = max(0, search_end - 450)
+        pos = window.rfind(anchor, min_pos, search_end)
+        while pos != -1:
+            period = search_end - pos
+            if period >= 28 and len(window) >= period * 4:
+                unit = window[-period:]
+                if len(unit.strip()) >= 16 and window.endswith(unit * 4):
+                    return f"Wiederholte Textschleife ({period} Zeichen mehrfach identisch)."
+            if pos <= min_pos:
+                break
+            pos = window.rfind(anchor, min_pos, pos)
+    # 2. Repeated identical non-trivial lines in the tail window.
+    lines = [ln.strip() for ln in window.splitlines() if len(ln.strip()) >= 25]
+    if len(lines) >= 8:
+        recent = lines[-16:]
+        counts: dict[str, int] = {}
+        for ln in recent:
+            counts[ln] = counts.get(ln, 0) + 1
+        threshold = 6 if is_reasoning else 8
+        if max(counts.values()) >= threshold:
+            return "Wiederholte Zeilenschleife erkannt."
+    return None
+
+
+def _summarize_tool_args(name: str, args: dict | None) -> str:
+    if not isinstance(args, dict):
+        return ""
+    if name in ("datei_lesen", "datei_schreiben", "stelle_ersetzen", "syntax_pruefen", "aenderung_zurueck", "typen_pruefen", "projekt_uebersicht"):
+        parts = [str(args.get("pfad") or ".")]
+        if args.get("ab_zeile"):
+            parts.append(f"Z.{args['ab_zeile']}")
+        if args.get("vorschau"):
+            parts.append("Vorschau")
+        return " · ".join(parts)
+    if name == "projekt_suchen":
+        return f"„{str(args.get('text') or '')[:60]}“"
+    if name == "code_intelligenz":
+        parts = [str(args.get("aktion") or "status")]
+        if args.get("pfad"):
+            parts.append(str(args["pfad"]))
+        if args.get("symbol"):
+            parts.append(str(args["symbol"]))
+        return " · ".join(parts)
+    if name == "projekt_befehl":
+        return str(args.get("befehl") or "")[:100]
+    if name == "projekt_testen":
+        return str(args.get("runner") or "")[:60]
+    if name == "vorschau_zeigen":
+        return str(args.get("ziel") or "")[:100]
+    if name == "ordner_auflisten":
+        return str(args.get("pfad") or ".")
+    if name in ("read_imported_skill", "search_imported_skills"):
+        return str(args.get("id") or args.get("query") or "")[:80]
+    return ""
+
+
+def _streamed_team_reply(response, member: dict | None = None, run: dict | None = None) -> dict:
     message = {"role": "assistant", "content": ""}
+    reasoning_parts: list[str] = []
+    reasoning_len = 0
+    content_len = 0
     calls: dict[int, dict] = {}
     result: dict = {"choices": [{"message": message}]}
+    is_helper = bool(member is not None and member.get("role") == "h" and (run or {}).get("mode") == "team")
+    reasoning_limit = STREAM_REASONING_CHAR_LIMIT_HELPER if is_helper else STREAM_REASONING_CHAR_LIMIT_LEAD
+    step_deadline = (time.monotonic() + STREAM_HELPER_STEP_TIMEOUT) if is_helper else None
+    last_emit = 0.0
+    last_loop_check_r = 0
+    last_loop_check_c = 0
     for line in response:
+        if run and run.get("stopped"):
+            raise RuntimeError("Gestoppt.")
+        if step_deadline is not None and time.monotonic() > step_deadline:
+            raise StreamLoopError("Helfer hat das Schritt-Zeitlimit überschritten und wurde an den Leiter übergeben.")
         if not line.startswith(b"data:"):
             continue
         chunk = line[5:].strip()
@@ -3246,13 +3349,23 @@ def _streamed_team_reply(response) -> dict:
         for key in ("model", "usage"):
             if data.get(key):
                 result[key] = data[key]
+        changed = False
         for choice in data.get("choices", []):
             if choice.get("index", 0) != 0:
                 continue
             if choice.get("finish_reason"):
                 result["choices"][0]["finish_reason"] = choice["finish_reason"]
             delta = choice.get("delta") or {}
-            message["content"] += delta.get("content") or ""
+            r_piece = delta.get("reasoning_content") or delta.get("reasoning") or ""
+            if isinstance(r_piece, str) and r_piece:
+                reasoning_parts.append(r_piece)
+                reasoning_len += len(r_piece)
+                changed = True
+            c_piece = delta.get("content") or ""
+            if isinstance(c_piece, str) and c_piece:
+                message["content"] += c_piece
+                content_len += len(c_piece)
+                changed = True
             for call in delta.get("tool_calls") or []:
                 slot = calls.setdefault(call.get("index", 0), {
                     "type": "function", "id": "", "function": {"name": "", "arguments": ""},
@@ -3263,6 +3376,54 @@ def _streamed_team_reply(response) -> dict:
                     slot["type"] = call["type"]
                 for key in ("name", "arguments"):
                     slot["function"][key] += (call.get("function") or {}).get(key) or ""
+                changed = True
+        if reasoning_len > reasoning_limit and not calls and content_len == 0:
+            raise StreamLoopError(
+                "Endlosschleifen-Schutz: Zu langer Gedankengang ohne Ergebnis – abgebrochen."
+            )
+        if (
+            not calls
+            and content_len > reasoning_limit
+            and "<think>" in message["content"][:200]
+            and "</think>" not in message["content"]
+        ):
+            raise StreamLoopError(
+                "Endlosschleifen-Schutz: Offener Gedankengang überschreitet das Limit – abgebrochen."
+            )
+        if reasoning_len - last_loop_check_r >= 240:
+            last_loop_check_r = reasoning_len
+            r_tail = "".join(reasoning_parts[-64:])[-2600:]
+            loop_reason = _detect_stream_loop(r_tail, is_reasoning=True)
+            if loop_reason:
+                raise StreamLoopError(f"Endlosschleifen-Schutz im Denkvorgang: {loop_reason}")
+        if content_len - last_loop_check_c >= 240:
+            last_loop_check_c = content_len
+            loop_reason = _detect_stream_loop(message["content"][-2600:], is_reasoning=False)
+            if loop_reason:
+                raise StreamLoopError(f"Endlosschleifen-Schutz in der Ausgabe: {loop_reason}")
+        if member is not None and changed:
+            now = time.monotonic()
+            if now - last_emit >= 0.25:
+                last_emit = now
+                if reasoning_parts:
+                    member["liveThink"] = "".join(reasoning_parts)[-2000:]
+                if message["content"]:
+                    member["liveText"] = message["content"][-2000:]
+                if calls:
+                    names = [c["function"]["name"] for c in calls.values() if c["function"]["name"]]
+                    member["output"] = f"Bereitet Werkzeug vor: {', '.join(names[:3])} …" if names else "Bereitet Werkzeug vor …"
+                elif message["content"].strip():
+                    member["output"] = f"Schreibt Antwort ({content_len} Zeichen) …"
+                elif reasoning_len > 0:
+                    member["output"] = f"Denkt nach ({reasoning_len} Zeichen) …"
+    if member is not None:
+        if reasoning_parts:
+            summary_think = " ".join("".join(reasoning_parts).strip().split())
+            if summary_think:
+                _member_event(member, "think", "Gedankengang", summary_think[:220])
+        if message["content"]:
+            member["liveText"] = message["content"][-2000:]
+        member.pop("liveThink", None)
     if calls:
         message["tool_calls"] = [calls[index] for index in sorted(calls)]
     return result
@@ -3293,7 +3454,7 @@ def _http_chat_raw(host: str, port: int | None, path: str, body: dict, headers: 
                     error = raw.decode("utf-8", "replace")
                 raise TeamHttpError(response.status, error.get("message") if isinstance(error, dict) else error)
             if "text/event-stream" in response.getheader("Content-Type", ""):
-                data = _streamed_team_reply(response)
+                data = _streamed_team_reply(response, member=member, run=run)
             else:
                 data = json.loads(response.read() or b"{}")
         if run and run.get("stopped"):
@@ -3308,6 +3469,12 @@ def _http_chat_raw(host: str, port: int | None, path: str, body: dict, headers: 
         if choice.get("finish_reason") == "length" and not (message.get("content") or "").strip() and not message.get("tool_calls"):
             raise RuntimeError("Das Modell hat das Antwortlimit erreicht, ohne eine Antwort auszugeben.")
         return message
+    except StreamLoopError as error:
+        if member is not None:
+            member.pop("liveThink", None)
+            _member_event(member, "guard", "Endlosschleife gestoppt", str(error))
+            member["output"] = str(error)
+        raise
     except (OSError, http.client.HTTPException, ValueError) as error:
         if run and run.get("stopped"):
             raise RuntimeError("Gestoppt.") from None
@@ -3973,6 +4140,8 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
                 fargs = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
             except ValueError:
                 fargs = None
+            tool_summary = _summarize_tool_args(fname, fargs)
+            ev = _member_event(member, "tool", f"{fname}" + (f" ({tool_summary})" if tool_summary else ""), "Läuft …")
             if fname not in offered_names or (fname == "vorschau_zeigen" and not can_open_preview()):
                 result = "Fehler: Dieses Werkzeug ist für den aktuellen Schritt nicht verfügbar."
             elif not isinstance(fargs, dict):
@@ -3995,6 +4164,9 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
                                     ensure_ascii=False)
             else:
                 result = _exec_folder_tool(folder, fname, fargs, member, session)
+            if ev is not None:
+                first_line = next((ln.strip() for ln in str(result or "").splitlines() if ln.strip()), "OK")
+                ev["detail"] = first_line[:220]
             if not tc.get("id"):
                 tc["id"] = uuid.uuid4().hex[:8]
             messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
@@ -4012,6 +4184,7 @@ def _run_cli(run: dict, member: dict, cmd: list[str], folder: str, result_file: 
     proc = subprocess.Popen(cmd, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
     member["pid"] = proc.pid
+    _member_event(member, "status", f"{member.get('name') or 'Agent'} gestartet", Path(cmd[0]).name)
     if run.get("stopped"):
         proc.terminate()
     output = []
@@ -4133,9 +4306,11 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
             if run.get("stopped"):
                 raise RuntimeError("Gestoppt.")
             member["output"] = "Startet oMLX …" if shared_omlx else "Lädt lokales Modell …"
+            _member_event(member, "status", member["output"], Path(model).name)
             with use_runtime(model) as (port, name):
                 member["internetRestricted"] = not local_internet_enabled()
                 member["output"] = "Arbeitet …"
+                _member_event(member, "status", "Modell bereit", name)
                 return _http_chat_with_folder(
                     "127.0.0.1", port, "/v1/chat/completions",
                     {"model": name, "messages": [{"role": "user", "content": _model_content(prompt, files)}],
@@ -4247,6 +4422,8 @@ def team_ask(run: dict, member: dict, prompt: str) -> str:
 
 def _work(run: dict, member: dict, prompt: str) -> None:
     member.update(status="running", started=time.time(), error=None, result=None)
+    member.pop("liveThink", None)
+    member.pop("liveText", None)
     try:
         result = team_ask(run, member, prompt).strip()
         if run.get("stopped"):
@@ -4255,8 +4432,13 @@ def _work(run: dict, member: dict, prompt: str) -> None:
             raise RuntimeError("Das Modell hat keine sichtbare Antwort geliefert.")
         member.update(result=result, status="done")
     except Exception as e:  # noqa: BLE001
-        member.update(status="error", error=str(e)[:400])
+        err_msg = str(e)[:400]
+        if not isinstance(e, StreamLoopError):
+            _member_event(member, "error", "Abgebrochen", err_msg)
+        member.update(status="error", error=err_msg)
     finally:
+        member.pop("liveThink", None)
+        member.pop("liveText", None)
         _release_member_claims(run, member)
     member["ended"] = time.time()
 
@@ -4364,11 +4546,16 @@ def _team_flow(run: dict) -> None:
         _parallel(run, jobs)
         if run.get("stopped"):
             return
-        # 3. The lead brings the results together.
+        # 3. The lead brings the results together (and takes over immediately if a helper failed/looped).
         lead["phase"] = "final"
+        failed_helpers = [h for h in helpers if h["status"] != "done"]
+        if failed_helpers:
+            failed_names = ", ".join(TEAM_NAMES[h["id"]] for h in failed_helpers)
+            _member_event(lead, "guard", f"Übernimmt nach Helfer-Abbruch ({failed_names})",
+                          "Erledigt den offenen Teil direkt selbstständig.")
         results = "\n\n".join(
             f"### {TEAM_NAMES[h['id']]}\n" + (_tail(h.get("result") or "", 8000) if h["status"] == "done"
-                                              else f"(Fehler: {h.get('error')})")
+                                              else f"(Fehler/Abbruch: {h.get('error')})")
             for h in helpers)
         touched = run.get("touchedFiles") or []
         touched_note = (
@@ -4376,7 +4563,13 @@ def _team_flow(run: dict) -> None:
             "\n".join(f"- {item['path']} ({item.get('memberName') or item.get('memberId')})" for item in touched)
             if touched else ""
         )
-        _work(run, lead, f"Nachricht des Nutzers:\n{run['task']}\n\nErgebnisse deiner Helfer:\n{results}{touched_note}\n\n"
+        takeover_note = (
+            "\n\nWICHTIG: Mindestens ein Helfer wurde wegen einer Endlosschleife oder eines Fehlers abgebrochen. "
+            "Prüfe kurz, was im Projektordner schon vorhanden ist, übernimm den offenen Teil selbstständig direkt mit deinen Werkzeugen "
+            "und liefere dem Nutzer das komplette fertige Ergebnis."
+            if failed_helpers else ""
+        )
+        _work(run, lead, f"Nachricht des Nutzers:\n{run['task']}\n\nErgebnisse deiner Helfer:\n{results}{touched_note}{takeover_note}\n\n"
                          "Prüfe die Ergebnisse, führe sie zusammen und antworte dem Nutzer mit dem fertigen Ergebnis.")
     except Exception as error:
         for member in run["members"]:
@@ -4474,7 +4667,7 @@ def team_start(body: dict) -> dict:
         "members": [{"id": m["id"], "name": TEAM_NAMES[m["id"]], "role": m.get("role", "h"),
                      "workRole": _normalize_work_role(m.get("workRole")),
                      "task": str(m.get("task") or "").strip(), "status": "waiting", "output": "",
-                     "result": None, "error": None} for m in raw],
+                     "activity": [], "result": None, "error": None} for m in raw],
     }
     run["pick"] = agent_pick(body.get("agentModels"))
     for member in run["members"]:
