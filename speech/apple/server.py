@@ -8,6 +8,7 @@ import logging
 import os
 from pathlib import Path
 import queue
+import re
 import secrets
 import select
 import struct
@@ -15,6 +16,8 @@ import subprocess
 import tempfile
 import threading
 import time
+import unicodedata
+import wave
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 
@@ -41,6 +44,8 @@ QWEN_TTS_SEED = 7  # the same text always sounds the same
 STT_MODEL = "parakeet-tdt-0.6b-v3"
 MAX_UPLOAD = 25 * 1024 * 1024
 MAX_AUDIO_SECONDS = 600
+VOICE_MIN_SECONDS = 1.5
+VOICE_MAX_SECONDS = 25
 FORMATS = {"pcm": "audio/pcm", "wav": "audio/wav", "mp3": "audio/mpeg",
            "flac": "audio/flac", "opus": "audio/ogg", "aac": "audio/aac"}
 log = logging.getLogger("fa-ki-agent.speech")
@@ -49,6 +54,83 @@ log = logging.getLogger("fa-ki-agent.speech")
 def ffmpeg() -> str:
     import imageio_ffmpeg
     return imageio_ffmpeg.get_ffmpeg_exe()
+
+
+def decode_voice_wav(blob: bytes) -> tuple[bytes, np.ndarray, float]:
+    """Decode any audio file/recording into a 24 kHz 16-bit mono WAV + 16 kHz float32 waveform for STT."""
+    try:
+        with tempfile.TemporaryDirectory(prefix="fa-ki-agent-voice-") as directory:
+            source = Path(directory) / "upload"
+            source.write_bytes(blob)
+            result = subprocess.run(
+                [ffmpeg(), "-nostdin", "-v", "error", "-i", str(source), "-vn",
+                 "-t", str(VOICE_MAX_SECONDS), "-f", "s16le", "-ac", "1", "-ar", "24000", "pipe:1"],
+                capture_output=True, timeout=30,
+            )
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("Audio-Umwandlung dauerte zu lange.") from exc
+    if result.returncode:
+        raise ValueError("Audiodatei konnte nicht gelesen werden (unterstützt: WAV, MP3, M4A, WebM, OGG, FLAC).")
+    pcm = result.stdout
+    samples = len(pcm) // 2
+    duration = samples / 24000.0
+    if duration < VOICE_MIN_SECONDS:
+        raise ValueError(f"Aufnahme zu kurz ({duration:.1f} s) – bitte mindestens 2 Sekunden deutlich sprechen.")
+    wav_buf = io.BytesIO()
+    with wave.open(wav_buf, "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(24000)
+        out.writeframes(pcm[:samples * 2])
+    pcm_f32 = np.frombuffer(pcm[:samples * 2], dtype="<i2").astype(np.float32) / 32768.0
+    target_len = max(1, int(round(len(pcm_f32) * 16000 / 24000)))
+    waveform_16k = np.interp(
+        np.linspace(0, len(pcm_f32) - 1, target_len),
+        np.arange(len(pcm_f32)),
+        pcm_f32,
+    ).astype(np.float32)
+    return wav_buf.getvalue(), waveform_16k, duration
+
+
+def _voice_slug(label: str, reserved: set[str], existing: set[str]) -> str:
+    clean = label.strip().lower().translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"}))
+    clean = "".join(ch for ch in unicodedata.normalize("NFKD", clean) if not unicodedata.combining(ch))
+    slug = re.sub(r"[^a-z0-9]+", "-", clean).strip("-")[:32] or "stimme"
+    base = slug
+    idx = 2
+    while slug in reserved or slug in existing:
+        slug = f"{base[:28]}-{idx}"
+        idx += 1
+    return slug
+
+
+def builtin_voice_ids() -> set[str]:
+    builtin_dir = voice_directories()[0]
+    if not builtin_dir.is_dir():
+        return {TTS_VOICE}
+    ids = {TTS_VOICE}
+    for meta in builtin_dir.glob("*.json"):
+        if meta.with_suffix(".wav").is_file():
+            ids.add(meta.stem.lower())
+    return ids
+
+
+def custom_voice_ids() -> list[str]:
+    own_dir = voice_directories()[1]
+    if not own_dir.is_dir():
+        return []
+    builtins = builtin_voice_ids()
+    found = []
+    for meta in sorted(own_dir.glob("*.json")):
+        key = meta.stem.lower()
+        if key not in builtins and meta.with_suffix(".wav").is_file():
+            try:
+                data = json.loads(meta.read_text())
+            except (OSError, ValueError):
+                continue
+            if isinstance(data.get("text"), str) and data["text"].strip():
+                found.append(key)
+    return found
 
 
 def decode(blob: bytes) -> np.ndarray:
@@ -348,8 +430,90 @@ def create_app(config: dict, model_factory=Models) -> FastAPI:
     async def voices():
         voices = available_voices()
         listed = [{"id": key, "label": value["label"]} for key, value in voices.items()]
-        listed.sort(key=lambda voice: voice["id"] != TTS_VOICE)
-        return {"default": TTS_VOICE, "voices": listed}
+        listed.sort(key=lambda voice: (voice["id"] != TTS_VOICE, voice["id"] != "eigene", voice["label"].casefold()))
+        return {"default": TTS_VOICE, "voices": listed, "custom": custom_voice_ids()}
+
+    @app.post("/v1/voices")
+    async def create_voice(request: Request, file: UploadFile = File(...),
+                           label: str = Form(...), text: str = Form("")):
+        if "tts" not in enabled:
+            raise HTTPException(503, "TTS is disabled")
+        clean_label = " ".join(label.strip().split())[:40]
+        if not clean_label:
+            raise HTTPException(400, "Bitte einen Namen für die Stimme angeben.")
+        blob = await file.read(MAX_UPLOAD + 1)
+        await file.close()
+        if len(blob) > MAX_UPLOAD:
+            raise HTTPException(413, "Upload too large")
+        if not blob:
+            raise HTTPException(400, "Leere Audiodatei.")
+        try:
+            wav_bytes, waveform_16k, duration = decode_voice_wav(blob)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+        transcript = " ".join(text.strip().split())[:1000]
+        if not transcript:
+            if "stt" not in enabled:
+                raise HTTPException(400, "Bitte den gesprochenen Text angeben (Spracherkennung ist deaktiviert).")
+            worker.reserve()
+            stopped = threading.Event()
+
+            def run_stt():
+                return "" if stopped.is_set() else worker.models.transcribe(waveform_16k, stopped)
+
+            future = worker.submit(run_stt)
+            try:
+                while not future.done():
+                    if await request.is_disconnected():
+                        stopped.set()
+                        return JSONResponse({"error": "disconnected"}, status_code=499)
+                    await asyncio.sleep(0.05)
+                transcript = " ".join((await asyncio.shield(future) or "").strip().split())[:1000]
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+            finally:
+                stopped.set()
+                future.add_done_callback(lambda done: done.exception() if not done.cancelled() else None)
+            if not transcript:
+                raise HTTPException(400, "Kein gesprochener Text erkannt – bitte klarer sprechen oder den Text kurz eingeben.")
+
+        own_dir = voice_directories()[1]
+        own_dir.mkdir(parents=True, exist_ok=True)
+        existing = set(available_voices().keys())
+        slug = _voice_slug(clean_label, builtin_voice_ids(), existing)
+        wav_path = own_dir / f"{slug}.wav"
+        meta_path = own_dir / f"{slug}.json"
+        wav_tmp = own_dir / f"{slug}.wav.tmp"
+        meta_tmp = own_dir / f"{slug}.json.tmp"
+        wav_tmp.write_bytes(wav_bytes)
+        wav_tmp.replace(wav_path)
+        meta_payload = {"label": clean_label, "text": transcript, "temperature": 0.6}
+        meta_tmp.write_text(json.dumps(meta_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        meta_tmp.replace(meta_path)
+        return JSONResponse({
+            "id": slug,
+            "label": clean_label,
+            "text": transcript,
+            "durationSeconds": round(duration, 1),
+            "custom": True,
+        }, status_code=201)
+
+    @app.delete("/v1/voices/{voice_id}")
+    async def delete_voice(voice_id: str):
+        key = voice_id.strip().lower()
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,40}", key):
+            raise HTTPException(400, "Ungültige Stimmen-ID.")
+        if key in builtin_voice_ids():
+            raise HTTPException(400, "Eingebaute Stimmen können nicht gelöscht werden.")
+        own_dir = voice_directories()[1]
+        wav_path = own_dir / f"{key}.wav"
+        meta_path = own_dir / f"{key}.json"
+        if not wav_path.is_file() and not meta_path.is_file():
+            raise HTTPException(404, "Stimme nicht gefunden.")
+        wav_path.unlink(missing_ok=True)
+        meta_path.unlink(missing_ok=True)
+        return {"deleted": key}
 
     @app.post("/v1/audio/transcriptions")
     async def transcription(request: Request, file: UploadFile = File(...),

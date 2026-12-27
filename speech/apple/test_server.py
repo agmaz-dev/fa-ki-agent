@@ -284,6 +284,64 @@ class OwnVoiceTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
         self.assertEqual(FakeModels.spoken_voices, ["eigene", "sohee"])
 
+    def test_create_voice_auto_transcribes_converts_and_deletes_custom_voice(self):
+        import wave
+        # Build a real 2-second MP3 clip so ffmpeg conversion to 24 kHz mono WAV is tested end-to-end.
+        pcm = (np.sin(np.arange(24000 * 2) * 2 * np.pi * 220 / 24000) * 12000).astype("<i2").tobytes()
+        encoder = server.AudioEncoder("mp3")
+        try:
+            mp3_blob = encoder.write(pcm) + encoder.finish()
+        finally:
+            encoder.close()
+
+        config = {"capabilities": ["tts", "stt"], "token": "t", "revision": "test", "cache_directory": self.directory.name}
+        client = TestClient(server.create_app(config, FakeModels))
+        client.headers["Authorization"] = "Bearer t"
+        with client:
+            # Upload MP3 without text -> auto-transcribes via STT and stores 24 kHz mono WAV.
+            created = client.post(
+                "/v1/voices",
+                files={"file": ("probe.mp3", mp3_blob, "audio/mpeg")},
+                data={"label": "Dritte Stimme"},
+            )
+            self.assertEqual(created.status_code, 201, created.text)
+            body = created.json()
+            self.assertEqual(body["id"], "dritte-stimme")
+            self.assertEqual(body["label"], "Dritte Stimme")
+            self.assertEqual(body["text"], "A real transcript")
+            self.assertGreaterEqual(body["durationSeconds"], 1.9)
+
+            wav_file = Path(self.directory.name) / "voices" / "dritte-stimme.wav"
+            self.assertTrue(wav_file.is_file())
+            with wave.open(str(wav_file), "rb") as audio:
+                self.assertEqual((audio.getframerate(), audio.getnchannels(), audio.getsampwidth()), (24000, 1, 2))
+
+            listed = client.get("/v1/voices").json()
+            self.assertIn({"id": "dritte-stimme", "label": "Dritte Stimme"}, listed["voices"])
+            self.assertIn("dritte-stimme", listed["custom"])
+            self.assertNotIn("sohee", listed["custom"])
+
+            # Too-short clip is rejected cleanly.
+            short_pcm = (np.sin(np.arange(12000) * 2 * np.pi * 220 / 24000) * 12000).astype("<i2").tobytes()
+            short_enc = server.AudioEncoder("mp3")
+            try:
+                short_blob = short_enc.write(short_pcm) + short_enc.finish()
+            finally:
+                short_enc.close()
+            too_short = client.post(
+                "/v1/voices",
+                files={"file": ("short.mp3", short_blob, "audio/mpeg")},
+                data={"label": "Kurz", "text": "Hi"},
+            )
+            self.assertEqual(too_short.status_code, 400)
+
+            # Built-in voices cannot be deleted; custom voices can.
+            self.assertEqual(client.delete("/v1/voices/sohee").status_code, 400)
+            deleted = client.delete("/v1/voices/dritte-stimme")
+            self.assertEqual(deleted.status_code, 200)
+            self.assertFalse(wav_file.exists())
+            self.assertNotIn("dritte-stimme", client.get("/v1/voices").json()["custom"])
+
 
 class SpokenGermanTests(unittest.TestCase):
     def test_numbers_money_dates_and_law_are_spoken(self):
