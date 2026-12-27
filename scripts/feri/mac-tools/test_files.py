@@ -126,3 +126,45 @@ class MacFilesTest(unittest.TestCase):
 
             outside = self.tools.code_intelligenz("definition", str(self.directory), "../outside.py", "x")
             self.assertIn("außerhalb", outside)
+
+    def test_large_repo_file_glob_and_flexible_piped_shell_in_normal_chat(self):
+        # 1. dateien_suchen handles nested globs, pagination, and skips hidden/node_modules/symlinks/keys.
+        (self.directory / "apps/web").mkdir(parents=True)
+        (self.directory / "node_modules/pkg").mkdir(parents=True)
+        (self.directory / ".git").mkdir()
+        for i in range(15):
+            (self.directory / f"apps/web/view_{i:02d}.tsx").write_text("export const x = 1;\n")
+        (self.directory / "node_modules/pkg/ignored.tsx").write_text("x\n")
+        (self.directory / ".git/ignored.tsx").write_text("x\n")
+        (self.directory / "secret.pem").write_text("SECRET\n")
+        (self.directory / "link.tsx").symlink_to(self.directory / "apps/web/view_00.tsx")
+
+        page1 = self.tools.dateien_suchen(str(self.directory), muster="apps/**/*.tsx", ab=0, anzahl=10)
+        self.assertIn("1-10 von 15", page1)
+        self.assertIn("apps/web/view_00.tsx", page1)
+        self.assertNotIn("node_modules", page1)
+        self.assertNotIn("link.tsx", page1)
+        self.assertIn("ab=10", page1)
+
+        page2 = self.tools.dateien_suchen(str(self.directory), muster="*.tsx", ab=10, anzahl=10)
+        self.assertIn("11-15 von 15", page2)
+        self.assertIn("apps/web/view_14.tsx", page2)
+
+        # 2. Safe read-only pipe runs via run_sandboxed_pipeline; online npm ci requests approval and enables network.
+        with patch.object(self.tools.SHELL_POLICY, "resolve_safe_argv", side_effect=lambda argv, _r: [f"/usr/bin/{argv[0]}", *argv[1:]]), \
+                patch.object(self.tools.SHELL_POLICY, "run_sandboxed_pipeline",
+                             return_value={"exit": 0, "reason": None, "output": "commit 1\ncommit 2"}) as run_pipe:
+            piped = self.tools.projekt_befehl("git log --oneline | head -n 2", str(self.directory))
+            self.assertIn("Exit-Code 0", piped)
+            self.assertIn("commit 1", piped)
+            run_pipe.assert_called_once()
+
+        with patch.object(self.tools, "_request_chat_shell_approval", return_value="allow_once") as ask, \
+                patch.object(self.tools.SHELL_POLICY, "resolve_safe_argv", return_value=["/usr/bin/true"]), \
+                patch.object(self.tools.SHELL_POLICY, "run_sandboxed_command",
+                             return_value={"exit": 0, "reason": None, "output": "added 10 packages"}) as run_cmd:
+            installed = self.tools.projekt_befehl("npm ci", str(self.directory))
+            self.assertIn("Exit-Code 0", installed)
+            ask.assert_called_once()
+            self.assertTrue(run_cmd.call_args.kwargs["allow_network"])
+            self.assertTrue(run_cmd.call_args.kwargs["allow_project_write"])

@@ -93,6 +93,7 @@ chmod 755 "$services/install.sh"
 cp scripts/feri/local-ai/server.py "$services/local-ai-server.py"
 cp scripts/feri/shell_policy.py "$services/shell_policy.py"
 cp scripts/feri/code_intel.py "$services/code_intel.py"
+cp scripts/feri/git_worktrees.py "$services/git_worktrees.py"
 cp scripts/feri/local-ai/source-map.cjs "$services/source-map.cjs"
 cp node_modules/typescript/lib/typescript.js "$services/typescript.js"
 cp node_modules/typescript/LICENSE.txt "$services/typescript-LICENSE.txt"
@@ -107,6 +108,8 @@ printf 'export function greet(name: string): string { return "Hi " + name; }\n' 
 printf 'import { greet } from "./util";\nexport const msg = greet("FA");\n' > "$lsp_smoke/app.ts"
 printf '{"root":"%s","action":"definition","file":"app.ts","symbol":"greet"}\n' "$lsp_smoke" | \
   "$backend/runtime/bin/node" "$services/source-map.cjs" "$services/typescript.js" --lsp | grep -q '"file":"util.ts"'
+printf '{"root":"%s","action":"definition","file":"app.ts","symbol":"greet"}\n{"action":"__shutdown__"}\n' "$lsp_smoke" | \
+  "$backend/runtime/bin/node" "$services/source-map.cjs" "$services/typescript.js" --lsp-daemon | grep -q '"daemon":true'
 rm -rf "$lsp_smoke"
 cp scripts/feri/mac-tools/server.py "$services/mac-tools-server.py"
 git rev-parse --short HEAD > "$services/VERSION" 2>/dev/null || date +%Y%m%d%H%M > "$services/VERSION"

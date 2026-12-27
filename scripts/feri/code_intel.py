@@ -12,15 +12,21 @@ Combines:
 from __future__ import annotations
 
 import ast
+import atexit
+import hashlib
 import json
 import os
 from pathlib import Path
+import select
 import shutil
 import subprocess
+import threading
 import time
 
 JS_EXTS = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"}
 SKIP_DIRS = {".git", "node_modules", ".next", "__pycache__", ".venv", "venv", "dist", "build", "coverage", ".turbo"}
+LSP_IDLE_SECONDS = 600.0  # Auto-evict warm LSP daemons after 10 minutes idle.
+MAX_WARM_STDIO_DAEMONS = 4
 
 # External LSP server commands by language group.
 LSP_CANDIDATES: dict[str, list[tuple[str, list[str]]]] = {
@@ -53,23 +59,30 @@ def _find_compiler_tools() -> tuple[str | None, Path | None, Path | None]:
     """Locate bundled node, source-map.cjs, and typescript.js (both in repo and bundled app)."""
     env_dir = os.environ.get("FA_SOURCE_TOOLS")
     here = Path(__file__).resolve().parent
-    candidates = []
+    app_services = Path("/Applications/FA KI Agent.app/Contents/Resources/fa-ki-agent-services")
+
+    script_candidates = []
+    compiler_candidates = []
     if env_dir:
         p = Path(env_dir)
-        candidates.append((p / "source-map.cjs", p / "typescript.js"))
+        script_candidates.append(p / "source-map.cjs")
+        compiler_candidates.append(p / "typescript.js")
     # Repo layout (scripts/feri/code_intel.py -> local-ai/source-map.cjs + node_modules/typescript)
-    candidates.append((here / "local-ai/source-map.cjs", here.parents[1] / "node_modules/typescript/lib/typescript.js"))
+    script_candidates.append(here / "local-ai/source-map.cjs")
+    compiler_candidates.append(here.parents[1] / "node_modules/typescript/lib/typescript.js")
     # Installed layout (~/.local/share/fa-ki-agent/{local-ai,mac-tools}/code_intel.py)
-    candidates.append((here / "source-map.cjs", here / "typescript.js"))
+    script_candidates.append(here / "source-map.cjs")
+    compiler_candidates.append(here / "typescript.js")
     # Bundled app resources fallback
-    app_services = Path("/Applications/FA KI Agent.app/Contents/Resources/fa-ki-agent-services")
-    candidates.append((app_services / "source-map.cjs", app_services / "typescript.js"))
+    script_candidates.append(app_services / "source-map.cjs")
+    compiler_candidates.append(app_services / "typescript.js")
 
     search_path = os.environ.get("PATH", "") + ":/Applications/FA KI Agent.app/Contents/Resources/fa-ki-agent-local/runtime/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
     node = shutil.which("node", path=search_path)
-    for script, compiler in candidates:
-        if script.is_file() and compiler.is_file():
-            return node, script, compiler
+    script = next((p for p in script_candidates if p.is_file()), None)
+    compiler = next((p for p in compiler_candidates if p.is_file()), None)
+    if node and script and compiler:
+        return node, script, compiler
     return node, None, None
 
 
@@ -115,22 +128,165 @@ def lsp_status(root: Path) -> dict:
         "folder": str(root),
         "hasNodeModules": (root / "node_modules").is_dir(),
         "hasTsConfig": (root / "tsconfig.json").is_file(),
+        "persistent": True,
+        "activeDaemons": _active_daemon_summary(),
         "engines": engines,
     }
 
 
-def _run_ts_lsp(root: Path, action: str, rel_file: str = "", symbol: str = "", line: int = 0, col: int = 0) -> dict:
-    node, script, compiler = _find_compiler_tools()
-    if not node or not script or not compiler:
-        return {"engine": "ts-language-service", "error": "TypeScript LanguageService ist nicht verfügbar."}
-    payload = {
-        "root": str(root),
-        "action": action,
-        "file": rel_file or None,
-        "symbol": symbol or "",
-        "line": int(line or 0),
-        "col": int(col or 0),
-    }
+# --- Persistent Warm LSP Daemon Pool (TypeScript + External JSON-RPC) -----
+
+_LSP_POOL_LOCK = threading.Lock()
+_TS_DAEMONS: dict[tuple[str, str], "_TsLspDaemon"] = {}
+_STDIO_DAEMONS: dict[tuple[str, str, str], "_StdioLspDaemon"] = {}
+_REAPER_STARTED = False
+
+
+def _ensure_reaper() -> None:
+    global _REAPER_STARTED
+    if _REAPER_STARTED:
+        return
+    _REAPER_STARTED = True
+
+    def _reap_loop() -> None:
+        while True:
+            time.sleep(30.0)
+            try:
+                close_idle_lsp_daemons()
+            except Exception:
+                pass
+
+    t = threading.Thread(target=_reap_loop, name="faki-lsp-reaper", daemon=True)
+    t.start()
+
+
+def _active_daemon_summary() -> list[dict]:
+    now = time.monotonic()
+    out: list[dict] = []
+    with _LSP_POOL_LOCK:
+        for d in _TS_DAEMONS.values():
+            if d.is_alive():
+                out.append({
+                    "engine": "ts-language-service",
+                    "pid": d.proc.pid if d.proc else None,
+                    "idleSeconds": round(max(0.0, now - d.last_used), 1),
+                    "roots": sorted(d.roots),
+                })
+        for (_, lang, srv_name), d in _STDIO_DAEMONS.items():
+            if d.is_alive():
+                out.append({
+                    "engine": srv_name,
+                    "lang": lang,
+                    "pid": d.proc.pid if d.proc else None,
+                    "idleSeconds": round(max(0.0, now - d.last_used), 1),
+                    "root": str(d.root),
+                })
+    return out
+
+
+class _TsLspDaemon:
+    """Persistent warm Node/TypeScript LanguageService daemon speaking NDJSON over stdio."""
+
+    def __init__(self, node: str, script: Path, compiler: Path) -> None:
+        self.node = node
+        self.script = script
+        self.compiler = compiler
+        self.lock = threading.Lock()
+        self.proc: subprocess.Popen | None = None
+        self.last_used = time.monotonic()
+        self.roots: set[str] = set()
+
+    def is_alive(self) -> bool:
+        return self.proc is not None and self.proc.poll() is None
+
+    def _start(self) -> None:
+        self.close()
+        self.proc = subprocess.Popen(
+            [self.node, "--max-old-space-size=1024", str(self.script), str(self.compiler), "--lsp-daemon"],
+            cwd=self.script.parent,
+            env={"PATH": "/usr/bin:/bin"},
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        self.last_used = time.monotonic()
+
+    def _read_line(self, deadline: float) -> bytes | None:
+        assert self.proc is not None and self.proc.stdout is not None
+        fd = self.proc.stdout.fileno()
+        buf = bytearray()
+        while True:
+            rem = deadline - time.monotonic()
+            if rem <= 0:
+                return None
+            ready, _, _ = select.select([fd], [], [], min(rem, 0.25))
+            if not ready:
+                if self.proc.poll() is not None:
+                    return None
+                continue
+            ch = os.read(fd, 1)
+            if not ch:
+                return None
+            if ch == b"\n":
+                return bytes(buf)
+            buf.extend(ch)
+            if len(buf) > 8 * 1024 * 1024:
+                return None
+
+    def query(self, payload: dict, timeout: float = 15.0) -> dict:
+        with self.lock:
+            for attempt in range(2):
+                if not self.is_alive():
+                    self._start()
+                assert self.proc is not None and self.proc.stdin is not None
+                try:
+                    raw = (json.dumps(payload) + "\n").encode("utf-8")
+                    self.proc.stdin.write(raw)
+                    self.proc.stdin.flush()
+                    line = self._read_line(time.monotonic() + timeout)
+                    if line is None:
+                        raise RuntimeError("TypeScript-Daemon antwortete nicht rechtzeitig.")
+                    data = json.loads(line.decode("utf-8"))
+                    self.last_used = time.monotonic()
+                    if payload.get("root"):
+                        self.roots.add(str(payload["root"]))
+                    return data
+                except (OSError, ValueError, RuntimeError):
+                    self.close()
+                    if attempt == 1:
+                        raise
+        raise RuntimeError("TypeScript-Daemon nicht verfügbar.")
+
+    def close(self) -> None:
+        proc = self.proc
+        self.proc = None
+        if proc is None:
+            return
+        try:
+            if proc.stdin is not None and proc.poll() is None:
+                proc.stdin.write(b'{"action":"__shutdown__"}\n')
+                proc.stdin.flush()
+        except Exception:
+            pass
+        for stream in (proc.stdin, proc.stdout):
+            if stream is not None:
+                try:
+                    stream.close()
+                except Exception:
+                    pass
+        try:
+            proc.terminate()
+            proc.wait(timeout=1)
+        except Exception:
+            try:
+                proc.kill()
+                proc.wait(timeout=1)
+            except Exception:
+                pass
+
+
+def _run_ts_lsp_oneshot(node: str, script: Path, compiler: Path, payload: dict) -> dict:
     try:
         proc = subprocess.run(
             [node, "--max-old-space-size=512", str(script), str(compiler), "--lsp"],
@@ -147,7 +303,32 @@ def _run_ts_lsp(root: Path, action: str, rel_file: str = "", symbol: str = "", l
         return {"engine": "ts-language-service", "error": f"TypeScript-LSP-Abfrage abgebrochen: {exc}"}
 
 
-# --- Standard JSON-RPC LSP client over stdio ------------------------------
+def _run_ts_lsp(root: Path, action: str, rel_file: str = "", symbol: str = "", line: int = 0, col: int = 0) -> dict:
+    node, script, compiler = _find_compiler_tools()
+    if not node or not script or not compiler:
+        return {"engine": "ts-language-service", "error": "TypeScript LanguageService ist nicht verfügbar."}
+    payload = {
+        "root": str(root.resolve()),
+        "action": action,
+        "file": rel_file or None,
+        "symbol": symbol or "",
+        "line": int(line or 0),
+        "col": int(col or 0),
+    }
+    key = (str(script.resolve()), str(compiler.resolve()))
+    with _LSP_POOL_LOCK:
+        _ensure_reaper()
+        daemon = _TS_DAEMONS.get(key)
+        if daemon is None:
+            daemon = _TsLspDaemon(node, script, compiler)
+            _TS_DAEMONS[key] = daemon
+    try:
+        return daemon.query(payload, timeout=15.0)
+    except Exception:
+        return _run_ts_lsp_oneshot(node, script, compiler, payload)
+
+
+# --- Standard JSON-RPC LSP client over stdio (Persistent Warm Pool) -------
 
 def _lsp_send(proc: subprocess.Popen, payload: dict) -> None:
     body = json.dumps(payload).encode("utf-8")
@@ -158,8 +339,6 @@ def _lsp_send(proc: subprocess.Popen, payload: dict) -> None:
 
 
 def _lsp_read_message(proc: subprocess.Popen, deadline: float) -> dict | None:
-    import select
-
     assert proc.stdout is not None
     fd = proc.stdout.fileno()
     header_buf = bytearray()
@@ -221,50 +400,86 @@ def _locate_symbol_in_text(text: str, symbol: str, line_hint: int = 0) -> tuple[
     return None
 
 
-def _run_stdio_lsp(server_name: str, argv: list[str], root: Path, lang: str, action: str,
-                   rel_file: str, symbol: str = "", line: int = 0, col: int = 0, timeout: float = 10.0) -> dict:
-    target = (root / rel_file).resolve()
-    if not target.is_file():
-        return {"engine": server_name, "error": f"Datei nicht gefunden: {rel_file}"}
-    text = target.read_text(encoding="utf-8", errors="replace")
-    uri = target.as_uri()
-    root_uri = root.as_uri()
+class _StdioLspDaemon:
+    """Persistent JSON-RPC stdio LSP process per (root, lang, server) with didOpen/didChange sync."""
 
-    if action in ("definition", "references", "hover"):
-        if line > 0 and col > 0:
-            pos_line, pos_col = line - 1, col - 1
-        else:
-            found = _locate_symbol_in_text(text, symbol, line)
-            if found is None:
-                return {"engine": server_name, "error": f"Symbol '{symbol}' in {rel_file} nicht gefunden."}
-            pos_line, pos_col = found
-    else:
-        pos_line, pos_col = 0, 0
+    def __init__(self, server_name: str, argv: list[str], root: Path, lang: str) -> None:
+        self.server_name = server_name
+        self.argv = list(argv)
+        self.root = root.resolve()
+        self.lang = lang
+        self.lock = threading.Lock()
+        self.proc: subprocess.Popen | None = None
+        self.req_id = 0
+        self.opened: dict[str, tuple[int, bytes]] = {}  # uri -> (version, sha256)
+        self.diag_cache: dict[str, list[dict]] = {}     # uri -> parsed diagnostics
+        self.last_used = time.monotonic()
 
-    proc = subprocess.Popen(
-        argv, cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL, start_new_session=True,
-    )
-    deadline = time.monotonic() + timeout
-    diagnostics: list[dict] = []
-    try:
-        def reply_if_server_request(msg: dict) -> bool:
-            """Answer server-to-client JSON-RPC requests (e.g. workspace/configuration) so real LSPs never stall."""
-            if "method" in msg and "id" in msg:
-                res_val = [{}] if msg.get("method") == "workspace/configuration" else None
-                _lsp_send(proc, {"jsonrpc": "2.0", "id": msg["id"], "result": res_val})
-                return True
-            return False
+    def is_alive(self) -> bool:
+        return self.proc is not None and self.proc.poll() is None
 
-        _lsp_send(proc, {
-            "jsonrpc": "2.0", "id": 1, "method": "initialize",
+    def _next_id(self) -> int:
+        self.req_id += 1
+        return self.req_id
+
+    def _rel_from_uri(self, file_uri: str) -> str:
+        from urllib.parse import unquote, urlparse
+        p = Path(unquote(urlparse(file_uri).path)).resolve()
+        try:
+            return str(p.relative_to(self.root))
+        except ValueError:
+            return p.name
+
+    def _handle_incoming(self, msg: dict) -> bool:
+        """Handle server-to-client requests and publishDiagnostics notifications."""
+        assert self.proc is not None
+        if "method" in msg and "id" in msg:
+            res_val = [{}] if msg.get("method") == "workspace/configuration" else None
+            _lsp_send(self.proc, {"jsonrpc": "2.0", "id": msg["id"], "result": res_val})
+            return True
+        if msg.get("method") == "textDocument/publishDiagnostics":
+            params = msg.get("params") or {}
+            pub_uri = params.get("uri")
+            if isinstance(pub_uri, str):
+                rel = self._rel_from_uri(pub_uri)
+                parsed: list[dict] = []
+                for d in (params.get("diagnostics") or [])[:40]:
+                    rng = (d.get("range") or {}).get("start") or {}
+                    sev = {1: "error", 2: "warning", 3: "info", 4: "hint"}.get(d.get("severity"), "error")
+                    parsed.append({
+                        "file": rel,
+                        "line": int(rng.get("line", 0)) + 1,
+                        "col": int(rng.get("character", 0)) + 1,
+                        "code": str(d.get("code") or self.server_name.upper()),
+                        "severity": sev,
+                        "message": str(d.get("message") or "")[:300],
+                    })
+                self.diag_cache[pub_uri] = parsed
+            return True
+        return False
+
+    def _start(self, timeout: float) -> None:
+        self.close()
+        self.proc = subprocess.Popen(
+            self.argv, cwd=self.root, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, start_new_session=True,
+        )
+        self.opened.clear()
+        self.diag_cache.clear()
+        self.req_id = 0
+        root_uri = self.root.as_uri()
+        init_id = self._next_id()
+        deadline = time.monotonic() + timeout
+        _lsp_send(self.proc, {
+            "jsonrpc": "2.0", "id": init_id, "method": "initialize",
             "params": {
                 "processId": os.getpid(),
                 "rootUri": root_uri,
-                "workspaceFolders": [{"uri": root_uri, "name": root.name}],
+                "workspaceFolders": [{"uri": root_uri, "name": self.root.name}],
                 "capabilities": {
                     "workspace": {"configuration": True},
                     "textDocument": {
+                        "synchronization": {"didSave": True},
                         "definition": {},
                         "references": {},
                         "hover": {"contentFormat": ["plaintext", "markdown"]},
@@ -274,98 +489,154 @@ def _run_stdio_lsp(server_name: str, argv: list[str], root: Path, lang: str, act
             },
         })
         while True:
-            msg = _lsp_read_message(proc, deadline)
+            msg = _lsp_read_message(self.proc, deadline)
             if msg is None:
-                return {"engine": server_name, "error": "LSP-Server hat nicht rechtzeitig geantwortet."}
-            if reply_if_server_request(msg):
+                self.close()
+                raise RuntimeError("LSP-Server hat bei initialize nicht rechtzeitig geantwortet.")
+            if self._handle_incoming(msg):
                 continue
-            if msg.get("id") == 1:
+            if msg.get("id") == init_id:
                 break
-        _lsp_send(proc, {"jsonrpc": "2.0", "method": "initialized", "params": {}})
-        _lsp_send(proc, {
-            "jsonrpc": "2.0", "method": "textDocument/didOpen",
-            "params": {"textDocument": {"uri": uri, "languageId": lang, "version": 1, "text": text}},
-        })
+        _lsp_send(self.proc, {"jsonrpc": "2.0", "method": "initialized", "params": {}})
+        self.last_used = time.monotonic()
 
-        def rel_from_uri(file_uri: str) -> str:
-            from urllib.parse import unquote, urlparse
-            p = Path(unquote(urlparse(file_uri).path)).resolve()
-            try:
-                return str(p.relative_to(root))
-            except ValueError:
-                return p.name
-
-        if action == "diagnostics":
-            diag_deadline = min(deadline, time.monotonic() + 3.5)
-            while time.monotonic() < diag_deadline:
-                msg = _lsp_read_message(proc, diag_deadline)
-                if msg is None:
-                    break
-                if reply_if_server_request(msg):
-                    continue
-                if msg.get("method") == "textDocument/publishDiagnostics":
-                    params = msg.get("params") or {}
-                    if params.get("uri") == uri:
-                        for d in (params.get("diagnostics") or [])[:40]:
-                            rng = (d.get("range") or {}).get("start") or {}
-                            sev = {1: "error", 2: "warning", 3: "info", 4: "hint"}.get(d.get("severity"), "error")
-                            diagnostics.append({
-                                "file": rel_file,
-                                "line": int(rng.get("line", 0)) + 1,
-                                "col": int(rng.get("character", 0)) + 1,
-                                "code": str(d.get("code") or server_name.upper()),
-                                "severity": sev,
-                                "message": str(d.get("message") or "")[:300],
-                            })
-                        break
-            return {"engine": server_name, "files": 1, "diagnostics": diagnostics}
-
-        method_map = {
-            "definition": "textDocument/definition",
-            "references": "textDocument/references",
-            "hover": "textDocument/hover",
-        }
-        params: dict = {"textDocument": {"uri": uri}, "position": {"line": pos_line, "character": pos_col}}
-        if action == "references":
-            params["context"] = {"includeDeclaration": True}
-        _lsp_send(proc, {"jsonrpc": "2.0", "id": 2, "method": method_map[action], "params": params})
-        result = None
-        while True:
-            msg = _lsp_read_message(proc, deadline)
-            if msg is None:
-                return {"engine": server_name, "error": "LSP-Abfrage abgelaufen."}
-            if reply_if_server_request(msg):
-                continue
-            if msg.get("id") == 2:
-                result = msg.get("result")
-                break
-
-        if action == "hover":
-            contents = (result or {}).get("contents")
-            if isinstance(contents, dict):
-                sig = str(contents.get("value") or "")
-            elif isinstance(contents, list):
-                sig = "\n".join(c.get("value", "") if isinstance(c, dict) else str(c) for c in contents)
-            else:
-                sig = str(contents or "")
-            return {"engine": server_name, "signature": sig[:600] or None, "documentation": None}
-
-        items = result if isinstance(result, list) else ([result] if isinstance(result, dict) else [])
-        out = []
-        for item in items[:40]:
-            target_uri = item.get("targetUri") or item.get("uri") or ""
-            rng = (item.get("targetSelectionRange") or item.get("range") or {}).get("start") or {}
-            out.append({
-                "file": rel_from_uri(target_uri),
-                "line": int(rng.get("line", 0)) + 1,
-                "col": int(rng.get("character", 0)) + 1,
+    def _sync_document(self, uri: str, text: str) -> bool:
+        """Send didOpen or didChange if file is new or modified. Returns True when synced/dirty."""
+        assert self.proc is not None
+        digest = hashlib.sha256(text.encode("utf-8")).digest()
+        prev = self.opened.get(uri)
+        if prev is None:
+            self.opened[uri] = (1, digest)
+            self.diag_cache.pop(uri, None)
+            _lsp_send(self.proc, {
+                "jsonrpc": "2.0", "method": "textDocument/didOpen",
+                "params": {"textDocument": {"uri": uri, "languageId": self.lang, "version": 1, "text": text}},
             })
-        key = "definitions" if action == "definition" else "references"
-        return {"engine": server_name, key: out}
-    finally:
+            return True
+        if prev[1] != digest:
+            ver = prev[0] + 1
+            self.opened[uri] = (ver, digest)
+            self.diag_cache.pop(uri, None)
+            _lsp_send(self.proc, {
+                "jsonrpc": "2.0", "method": "textDocument/didChange",
+                "params": {
+                    "textDocument": {"uri": uri, "version": ver},
+                    "contentChanges": [{"text": text}],
+                },
+            })
+            return True
+        return False
+
+    def query(self, action: str, rel_file: str, symbol: str = "", line: int = 0, col: int = 0,
+              timeout: float = 10.0) -> dict:
+        target = (self.root / rel_file).resolve()
+        if not target.is_file():
+            return {"engine": self.server_name, "error": f"Datei nicht gefunden: {rel_file}"}
+        text = target.read_text(encoding="utf-8", errors="replace")
+        uri = target.as_uri()
+
+        if action in ("definition", "references", "hover"):
+            if line > 0 and col > 0:
+                pos_line, pos_col = line - 1, col - 1
+            else:
+                found = _locate_symbol_in_text(text, symbol, line)
+                if found is None:
+                    return {"engine": self.server_name, "error": f"Symbol '{symbol}' in {rel_file} nicht gefunden."}
+                pos_line, pos_col = found
+        else:
+            pos_line, pos_col = 0, 0
+
+        with self.lock:
+            for attempt in range(2):
+                try:
+                    if not self.is_alive():
+                        self._start(timeout)
+                    assert self.proc is not None
+                    changed = self._sync_document(uri, text)
+                    deadline = time.monotonic() + timeout
+
+                    if action == "diagnostics":
+                        if changed or uri not in self.diag_cache:
+                            diag_deadline = min(deadline, time.monotonic() + 3.5)
+                            while time.monotonic() < diag_deadline:
+                                msg = _lsp_read_message(self.proc, diag_deadline)
+                                if msg is None:
+                                    break
+                                self._handle_incoming(msg)
+                                if uri in self.diag_cache:
+                                    break
+                        self.last_used = time.monotonic()
+                        return {
+                            "engine": self.server_name,
+                            "daemon": True,
+                            "daemonPid": self.proc.pid,
+                            "files": 1,
+                            "diagnostics": list(self.diag_cache.get(uri, [])),
+                        }
+
+                    method_map = {
+                        "definition": "textDocument/definition",
+                        "references": "textDocument/references",
+                        "hover": "textDocument/hover",
+                    }
+                    req_id = self._next_id()
+                    params: dict = {"textDocument": {"uri": uri}, "position": {"line": pos_line, "character": pos_col}}
+                    if action == "references":
+                        params["context"] = {"includeDeclaration": True}
+                    _lsp_send(self.proc, {"jsonrpc": "2.0", "id": req_id, "method": method_map[action], "params": params})
+                    result = None
+                    while True:
+                        msg = _lsp_read_message(self.proc, deadline)
+                        if msg is None:
+                            raise RuntimeError("LSP-Abfrage abgelaufen.")
+                        if msg.get("id") == req_id:
+                            result = msg.get("result")
+                            break
+                        self._handle_incoming(msg)
+
+                    self.last_used = time.monotonic()
+                    if action == "hover":
+                        contents = (result or {}).get("contents")
+                        if isinstance(contents, dict):
+                            sig = str(contents.get("value") or "")
+                        elif isinstance(contents, list):
+                            sig = "\n".join(c.get("value", "") if isinstance(c, dict) else str(c) for c in contents)
+                        else:
+                            sig = str(contents or "")
+                        return {
+                            "engine": self.server_name, "daemon": True, "daemonPid": self.proc.pid,
+                            "signature": sig[:600] or None, "documentation": None,
+                        }
+
+                    items = result if isinstance(result, list) else ([result] if isinstance(result, dict) else [])
+                    out = []
+                    for item in items[:40]:
+                        target_uri = item.get("targetUri") or item.get("uri") or ""
+                        rng = (item.get("targetSelectionRange") or item.get("range") or {}).get("start") or {}
+                        out.append({
+                            "file": self._rel_from_uri(target_uri),
+                            "line": int(rng.get("line", 0)) + 1,
+                            "col": int(rng.get("character", 0)) + 1,
+                        })
+                    key = "definitions" if action == "definition" else "references"
+                    return {"engine": self.server_name, "daemon": True, "daemonPid": self.proc.pid, key: out}
+                except (OSError, ValueError, RuntimeError) as exc:
+                    self.close()
+                    if attempt == 1:
+                        return {"engine": self.server_name, "error": str(exc)[:300]}
+        return {"engine": self.server_name, "error": "LSP-Server nicht verfügbar."}
+
+    def close(self) -> None:
+        proc = self.proc
+        self.proc = None
+        self.opened.clear()
+        self.diag_cache.clear()
+        if proc is None:
+            return
         try:
-            _lsp_send(proc, {"jsonrpc": "2.0", "id": 99, "method": "shutdown", "params": None})
-            _lsp_send(proc, {"jsonrpc": "2.0", "method": "exit", "params": None})
+            if proc.stdin is not None and proc.poll() is None:
+                _lsp_send(proc, {"jsonrpc": "2.0", "id": 999999, "method": "shutdown", "params": None})
+                _lsp_send(proc, {"jsonrpc": "2.0", "method": "exit", "params": None})
         except Exception:
             pass
         for stream in (proc.stdin, proc.stdout):
@@ -383,6 +654,57 @@ def _run_stdio_lsp(server_name: str, argv: list[str], root: Path, lang: str, act
                 proc.wait(timeout=1)
             except Exception:
                 pass
+
+
+def _run_stdio_lsp(server_name: str, argv: list[str], root: Path, lang: str, action: str,
+                   rel_file: str, symbol: str = "", line: int = 0, col: int = 0, timeout: float = 10.0) -> dict:
+    key = (str(root.resolve()), lang, server_name)
+    evict: _StdioLspDaemon | None = None
+    with _LSP_POOL_LOCK:
+        _ensure_reaper()
+        daemon = _STDIO_DAEMONS.get(key)
+        if daemon is None or daemon.argv != list(argv):
+            if daemon is not None:
+                evict = daemon
+            elif len(_STDIO_DAEMONS) >= MAX_WARM_STDIO_DAEMONS:
+                oldest_key = min(_STDIO_DAEMONS, key=lambda k: _STDIO_DAEMONS[k].last_used)
+                evict = _STDIO_DAEMONS.pop(oldest_key)
+            daemon = _StdioLspDaemon(server_name, argv, root, lang)
+            _STDIO_DAEMONS[key] = daemon
+    if evict is not None:
+        evict.close()
+    return daemon.query(action, rel_file, symbol=symbol, line=line, col=col, timeout=timeout)
+
+
+def close_idle_lsp_daemons(max_idle: float = LSP_IDLE_SECONDS) -> int:
+    """Close warm LSP daemons that have been idle longer than max_idle seconds."""
+    now = time.monotonic()
+    to_close: list = []
+    with _LSP_POOL_LOCK:
+        for key, d in list(_TS_DAEMONS.items()):
+            if not d.is_alive() or (now - d.last_used) >= max_idle:
+                to_close.append(_TS_DAEMONS.pop(key))
+        for key, d in list(_STDIO_DAEMONS.items()):
+            if not d.is_alive() or (now - d.last_used) >= max_idle:
+                to_close.append(_STDIO_DAEMONS.pop(key))
+    for d in to_close:
+        d.close()
+    return len(to_close)
+
+
+def shutdown_all_lsp_daemons() -> None:
+    """Cleanly terminate all warm background LSP daemons."""
+    to_close: list = []
+    with _LSP_POOL_LOCK:
+        to_close.extend(_TS_DAEMONS.values())
+        to_close.extend(_STDIO_DAEMONS.values())
+        _TS_DAEMONS.clear()
+        _STDIO_DAEMONS.clear()
+    for d in to_close:
+        d.close()
+
+
+atexit.register(shutdown_all_lsp_daemons)
 
 
 # --- Built-in zero-execution Python AST Code Intelligence -----------------

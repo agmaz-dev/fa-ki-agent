@@ -1064,3 +1064,338 @@ class TeamTest(unittest.TestCase):
         self.assertEqual(team_run["status"], "done")
         self.assertTrue(any(ev["kind"] == "guard" and "Übernimmt" in ev["title"] for ev in lead["activity"]))
         self.assertTrue(seen_lead_prompts and "WICHTIG: Mindestens ein Helfer wurde wegen einer Endlosschleife" in seen_lead_prompts[0])
+
+    def test_large_repo_file_glob_paginated_search_outline_overflow_and_compaction(self):
+        service = self.service
+        proj = self.home / "big_repo"
+        (proj / "apps/web").mkdir(parents=True)
+        (proj / "services/api").mkdir(parents=True)
+        (proj / "node_modules/dep").mkdir(parents=True)
+        (proj / ".git").mkdir()
+
+        # Create 255 source files (exceeding the 240 direct-outline cap) to test large-repo behavior.
+        for i in range(255):
+            folder = proj / ("apps/web" if i < 180 else "services/api")
+            (folder / f"mod_{i:03d}.py").write_text(f"def fn_{i}():\n    return 'needle_token_{i}'\n")
+        (proj / "node_modules/dep/skip.py").write_text("needle_token_skip\n")
+        (proj / ".git/skip.py").write_text("needle_token_git\n")
+        (proj / "secret.key").write_text("needle_token_key\n")
+        (proj / "symlink.py").symlink_to(proj / "apps/web/mod_000.py")
+
+        # 1. dateien_suchen scans all 255 files with pagination and globbing (no 120-file ceiling).
+        self.assertIn("dateien_suchen", service.READ_ONLY_TOOLS)
+        p1 = service._exec_folder_tool(str(proj), "dateien_suchen", {"muster": "*.py", "ab": 0, "anzahl": 50}, None)
+        self.assertIn("1-50 von 255", p1)
+        self.assertIn("ab=50", p1)
+        self.assertNotIn("node_modules", p1)
+        self.assertNotIn("symlink.py", p1)
+        p_sub = service._exec_folder_tool(str(proj), "dateien_suchen", {"muster": "services/**/*.py"}, None)
+        self.assertIn("1-75 von 75", p_sub)
+        self.assertIn("services/api/mod_254.py", p_sub)
+
+        # 2. projekt_suchen paginates cleanly with both rg (if present) and pure Python fallback.
+        s1 = service._exec_folder_tool(str(proj), "projekt_suchen", {"text": "needle_token_", "ab_treffer": 0, "anzahl": 25}, None)
+        self.assertIn("Trefferlimit erreicht (zeige 1-25)", s1)
+        self.assertIn("ab_treffer=25", s1)
+        self.assertNotIn("needle_token_skip", s1)
+        self.assertNotIn("needle_token_key", s1)
+        with patch.object(service, "_search_project_rg", return_value=None):
+            s_py = service._exec_folder_tool(str(proj), "projekt_suchen", {
+                "text": "needle_token_", "pfad": "services/api", "ab_treffer": 70, "anzahl": 10,
+            }, None)
+            self.assertIn("services/api/mod_254.py", s_py)
+            self.assertNotIn("Trefferlimit erreicht", s_py)
+
+        # 3. projekt_uebersicht maps up to 240 files and appends subfolder summary for the remaining 15.
+        outline = service._exec_folder_tool(str(proj), "projekt_uebersicht", {}, None)
+        self.assertIn("Weitere 15 nicht direkt kartierte Code-Dateien", outline)
+        self.assertIn("services/api: 15 Dateien", outline)
+
+        # 4. Default maxSteps raised to 64 (configurable up to 100 in .fa-ki-agent.json).
+        self.assertEqual(service.SHELL_POLICY.load_project_rules(proj)["maxSteps"], 64)
+        (proj / ".fa-ki-agent.json").write_text(json.dumps({"maxSteps": 96}))
+        self.assertEqual(service.SHELL_POLICY.load_project_rules(proj)["maxSteps"], 96)
+        (proj / ".fa-ki-agent.json").write_text(json.dumps({"maxSteps": 999}))
+        self.assertEqual(service.SHELL_POLICY.load_project_rules(proj)["maxSteps"], 100)
+
+        # 5. High-water-mark context compaction leaves small conversations untouched and compacts bulky history once.
+        small_msgs = [
+            {"role": "system", "content": "sys"},
+            {"role": "user", "content": "task"},
+            {"role": "tool", "tool_call_id": "t1", "content": "short result"},
+        ]
+        self.assertEqual(service._compact_agent_messages(small_msgs), 0)
+        self.assertEqual(small_msgs[2]["content"], "short result")
+
+        bulky_msgs = [{"role": "system", "content": "sys"}, {"role": "user", "content": "big task"}]
+        for i in range(10):
+            bulky_msgs.append({"role": "assistant", "content": f"step {i}"})
+            bulky_msgs.append({"role": "tool", "tool_call_id": f"t{i}", "content": f"BEGIN_{i}_" + ("x" * 8000) + f"_END_{i}"})
+        compacted_count = service._compact_agent_messages(bulky_msgs)
+        self.assertGreater(compacted_count, 0)
+        self.assertTrue(bulky_msgs[3]["content"].startswith("[Kompaktiert"))
+        self.assertIn("BEGIN_0_", bulky_msgs[3]["content"])
+        self.assertIn("_END_0", bulky_msgs[3]["content"])
+        # Recent tail messages stay intact verbatim.
+        self.assertFalse(bulky_msgs[-1]["content"].startswith("[Kompaktiert"))
+        # Calling again immediately does not mutate already-compacted messages.
+        self.assertEqual(service._compact_agent_messages(bulky_msgs), 0)
+
+    def test_persistent_warm_lsp_daemons_reuse_process_sync_edits_and_evict_idle(self):
+        service = self.service
+        ci = service.CODE_INTEL
+        self.addCleanup(ci.shutdown_all_lsp_daemons)
+        proj = self.home / "warm-lsp"
+        proj.mkdir()
+        app_py = proj / "app.py"
+        app_py.write_text("value = broken_var\n")
+
+        # Mock JSON-RPC server tracking initialize count and handling both didOpen and didChange!
+        init_log = proj / "init_count.txt"
+        mock_lsp = proj / "_warm_mock_lsp.py"
+        mock_lsp.write_text(
+            "import json, os, sys\n"
+            f"INIT_LOG = {str(init_log)!r}\n"
+            "def read_msg():\n"
+            "    hdr = b''\n"
+            "    while b'\\r\\n\\r\\n' not in hdr:\n"
+            "        ch = sys.stdin.buffer.read(1)\n"
+            "        if not ch: return None\n"
+            "        hdr += ch\n"
+            "    n = 0\n"
+            "    for ln in hdr.decode('ascii').split('\\r\\n'):\n"
+            "        if ln.lower().startswith('content-length:'): n = int(ln.split(':', 1)[1])\n"
+            "    return json.loads(sys.stdin.buffer.read(n).decode('utf-8'))\n"
+            "def send(obj):\n"
+            "    b = json.dumps(obj).encode('utf-8')\n"
+            "    sys.stdout.buffer.write(f'Content-Length: {len(b)}\\r\\n\\r\\n'.encode('ascii') + b)\n"
+            "    sys.stdout.buffer.flush()\n"
+            "def publish(uri, text):\n"
+            "    diags = []\n"
+            "    if 'broken_var' in text:\n"
+            "        diags.append({'range':{'start':{'line':0,'character':8}},'severity':1,'code':'E_BROKEN','message':'broken_var undefined'})\n"
+            "    send({'jsonrpc':'2.0','method':'textDocument/publishDiagnostics','params':{'uri':uri,'diagnostics':diags}})\n"
+            "while True:\n"
+            "    msg = read_msg()\n"
+            "    if msg is None: break\n"
+            "    m = msg.get('method')\n"
+            "    if m == 'initialize':\n"
+            "        with open(INIT_LOG, 'a') as f: f.write(f'{os.getpid()}\\n')\n"
+            "        send({'jsonrpc':'2.0','id':msg['id'],'result':{'capabilities':{}}})\n"
+            "    elif m == 'textDocument/didOpen':\n"
+            "        td = msg['params']['textDocument']\n"
+            "        publish(td['uri'], td['text'])\n"
+            "    elif m == 'textDocument/didChange':\n"
+            "        uri = msg['params']['textDocument']['uri']\n"
+            "        text = msg['params']['contentChanges'][0]['text']\n"
+            "        publish(uri, text)\n"
+            "    elif m == 'textDocument/hover':\n"
+            "        send({'jsonrpc':'2.0','id':msg['id'],'result':{'contents':{'kind':'plaintext','value':f'pid={os.getpid()}'}}})\n"
+            "    elif m == 'shutdown':\n"
+            "        send({'jsonrpc':'2.0','id':msg['id'],'result':None})\n"
+            "    elif m == 'exit':\n"
+            "        break\n"
+        )
+        argv = [sys.executable, "-u", str(mock_lsp)]
+        with patch.object(ci, "_find_external_lsp", return_value=("mock-warm-py", argv)):
+            d1 = ci.query_code_intelligence(proj, "diagnose", "app.py")
+            self.assertTrue(d1.get("daemon"))
+            pid1 = d1["daemonPid"]
+            self.assertEqual(d1["diagnostics"][0]["code"], "E_BROKEN")
+
+            # Second query reuses the EXACT SAME warm daemon PID (initialize called only ONCE!).
+            h1 = ci.query_code_intelligence(proj, "info", "app.py", symbol="value")
+            self.assertEqual(h1["daemonPid"], pid1)
+            self.assertEqual(len(init_log.read_text().splitlines()), 1)
+
+            # Editing the file on disk syncs via textDocument/didChange and clears diagnostics immediately.
+            app_py.write_text("value = 42\n")
+            d2 = ci.query_code_intelligence(proj, "diagnose", "app.py")
+            self.assertEqual(d2["daemonPid"], pid1)
+            self.assertEqual(d2["diagnostics"], [])
+
+            # lsp_status reports the active warm daemon.
+            st = ci.lsp_status(proj)
+            self.assertTrue(st["persistent"])
+            self.assertTrue(any(item["engine"] == "mock-warm-py" and item["pid"] == pid1 for item in st["activeDaemons"]))
+
+            # Idle eviction cleanly terminates warm daemons.
+            evicted = ci.close_idle_lsp_daemons(max_idle=0.0)
+            self.assertGreaterEqual(evicted, 1)
+            self.assertEqual(ci.lsp_status(proj)["activeDaemons"], [])
+
+        # Also test persistent TypeScript --lsp-daemon when node + typescript.js are available.
+        node, script, compiler = ci._find_compiler_tools()
+        if node and script and compiler:
+            ts_proj = self.home / "warm-ts"
+            ts_proj.mkdir()
+            (ts_proj / "util.ts").write_text("export function add(a: number, b: number): number { return a + b; }\n")
+            (ts_proj / "main.ts").write_text('import { add } from "./util";\nexport const bad: number = add("x", 1);\n')
+            r1 = ci.query_code_intelligence(ts_proj, "diagnose", "main.ts")
+            self.assertTrue(r1.get("daemon"), r1)
+            self.assertIn("TS2345", {d["code"] for d in r1["diagnostics"]})
+            ts_pid = r1["daemonPid"]
+            # Fix the TS file on disk and re-query the SAME warm daemon immediately.
+            (ts_proj / "main.ts").write_text('import { add } from "./util";\nexport const ok: number = add(2, 3);\n')
+            r2 = ci.query_code_intelligence(ts_proj, "diagnose", "main.ts")
+            self.assertEqual(r2["daemonPid"], ts_pid)
+            self.assertEqual(r2["diagnostics"], [])
+            ci.shutdown_all_lsp_daemons()
+
+    def test_parallel_helpers_use_isolated_git_worktrees_merge_and_detect_conflicts(self):
+        service = self.service
+        git = shutil.which("git")
+        if not git or service.GIT_WORKTREES is None:
+            self.skipTest("git not available")
+        repo = self.home / "wt_repo"
+        repo.mkdir()
+        git_env = {**os.environ, "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "t@example.com",
+                   "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "t@example.com"}
+        for cmd in (
+            [git, "init"],
+            [git, "config", "user.email", "t@example.com"],
+            [git, "config", "user.name", "Test"],
+        ):
+            service.subprocess.run(cmd, cwd=repo, env=git_env, check=True, stdout=service.subprocess.DEVNULL, stderr=service.subprocess.DEVNULL)
+        (repo / "a.py").write_text("A = 1\n")
+        (repo / "b.py").write_text("B = 1\n")
+        (repo / "shared.py").write_text("SHARED = 0\n")
+        service.subprocess.run([git, "add", "."], cwd=repo, env=git_env, check=True, stdout=service.subprocess.DEVNULL)
+        service.subprocess.run([git, "commit", "-m", "init"], cwd=repo, env=git_env, check=True, stdout=service.subprocess.DEVNULL)
+        # Pre-existing uncommitted user WIP file must be visible to helpers and untouched after merge.
+        (repo / "wip.txt").write_text("user uncommitted draft\n")
+
+        lead = {"id": "lo", "name": "Leiter", "role": "l", "workRole": "auto", "status": "waiting", "output": "", "activity": [], "result": None, "error": None}
+        h1 = {"id": "lo2", "name": "Helfer 1", "role": "h", "workRole": "dev", "status": "waiting", "output": "", "activity": [], "result": None, "error": None}
+        h2 = {"id": "lo3", "name": "Helfer 2", "role": "h", "workRole": "dev", "status": "waiting", "output": "", "activity": [], "result": None, "error": None}
+        run = {
+            "id": "rwt001", "mode": "team", "task": "Bearbeite a.py und b.py parallel",
+            "status": "running", "folder": str(repo), "members": [lead, h1, h2],
+            "models": {"lo": "m1", "lo2": "m2", "lo3": "m3"}, "changes": [], "chatId": "", "projectPolicy": {},
+        }
+        seen_folders = {}
+        seen_final_prompt = []
+
+        def fake_team_ask(r, m, prompt):
+            if m["id"] == "lo" and m.get("phase") == "plan":
+                return json.dumps({
+                    "aufgaben": [
+                        {"helfer": "lo2", "aufgabe": "Aktualisiere a.py"},
+                        {"helfer": "lo3", "aufgabe": "Aktualisiere b.py"},
+                    ],
+                    "antwort": "",
+                })
+            if m["id"] in ("lo2", "lo3"):
+                wt = Path(m.get("_worktree") or r["folder"])
+                seen_folders[m["id"]] = wt
+                # Each helper sees the uncommitted user WIP file inside its isolated worktree!
+                self.assertEqual((wt / "wip.txt").read_text(), "user uncommitted draft\n")
+                if m["id"] == "lo2":
+                    (wt / "a.py").write_text("A = 100\n")
+                    (wt / "shared.py").write_text("SHARED = 200\n")
+                else:
+                    (wt / "b.py").write_text("B = 300\n")
+                    (wt / "shared.py").write_text("SHARED = 400\n")
+                return f"{m['id']} erledigt"
+            seen_final_prompt.append(prompt)
+            return "Leiter zusammengeführt"
+
+        with patch.object(service, "team_ask", side_effect=fake_team_ask), \
+                patch.object(service, "_save_team_chats"):
+            service._team_flow(run)
+
+        self.assertEqual(run["status"], "done")
+        self.assertEqual(run["projectPolicy"].get("worktreesUsed"), 2)
+        # Both helpers ran in distinct isolated worktrees outside the main repo folder.
+        self.assertNotEqual(seen_folders["lo2"], repo.resolve())
+        self.assertNotEqual(seen_folders["lo3"], repo.resolve())
+        self.assertNotEqual(seen_folders["lo2"], seen_folders["lo3"])
+        # Worktrees were cleanly removed after completion and _worktree is not leaked publicly.
+        self.assertFalse(seen_folders["lo2"].exists())
+        self.assertFalse(seen_folders["lo3"].exists())
+        for pub_m in service.team_public(run)["members"]:
+            self.assertNotIn("_worktree", pub_m)
+
+        # Non-conflicting edits merged into main repo and recorded in persistent Diff history!
+        self.assertEqual((repo / "a.py").read_text(), "A = 100\n")
+        self.assertEqual((repo / "b.py").read_text(), "B = 300\n")
+        self.assertEqual((repo / "wip.txt").read_text(), "user uncommitted draft\n")
+        changed_paths = {c["path"] for c in run["changes"]}
+        self.assertEqual(changed_paths, {"a.py", "b.py"})
+        # Conflicting shared.py was NOT blindly overwritten and was surfaced cleanly to Lead!
+        self.assertEqual((repo / "shared.py").read_text(), "SHARED = 0\n")
+        self.assertTrue(any(ev["kind"] == "guard" and "Worktree-Konflikt" in ev["title"] for ev in lead["activity"]))
+        self.assertTrue(seen_final_prompt and "WORKTREE-KONFLIKTE:" in seen_final_prompt[0] and "shared.py" in seen_final_prompt[0])
+
+    def test_flexible_shell_policy_allows_approved_dev_commands_and_safe_pipes(self):
+        service = self.service
+        policy = service.SHELL_POLICY
+        proj = self.home / "flex_shell"
+        proj.mkdir()
+
+        # New developer commands require explicit approval (decision="ask"), never auto-run.
+        for cmd, want_write, want_net in (
+            ("make build", True, False),
+            ("git add src/app.ts", True, False),
+            ("git commit -m 'fix pricing'", True, False),
+            ("git switch -c feat/test", True, False),
+            ("git stash push", True, False),
+            ("npm ci", True, True),
+            ("npm install", True, True),
+            ("uv sync", True, True),
+        ):
+            v = policy.evaluate_shell_command(cmd, proj, internet_allowed=True)
+            self.assertEqual(v["decision"], "ask", cmd)
+            self.assertEqual(v["needsWrite"], want_write, cmd)
+            self.assertEqual(v["needsNetwork"], want_net, cmd)
+
+        # Package installs are strictly denied when internet is OFF!
+        for net_cmd in ("npm ci", "npm install", "pnpm add zod", "uv sync"):
+            self.assertEqual(policy.evaluate_shell_command(net_cmd, proj, internet_allowed=False)["decision"], "deny", net_cmd)
+
+        # Safe single-stage read-only output pipes work cleanly (no shell interpreter).
+        v_ro_pipe = policy.evaluate_shell_command("git log --oneline | head -n 5", proj)
+        self.assertEqual(v_ro_pipe["decision"], "allow")
+        self.assertEqual(v_ro_pipe["argv"], ["git", "log", "--oneline"])
+        self.assertEqual(v_ro_pipe["pipeArgv"], ["head", "-n", "5"])
+
+        v_ask_pipe = policy.evaluate_shell_command("npm test | tail -n 20", proj)
+        self.assertEqual(v_ask_pipe["decision"], "ask")
+        self.assertEqual(v_ask_pipe["pipeArgv"], ["tail", "-n", "20"])
+
+        # Dangerous pipes, multi-pipes, destructive git flags, and hard-denies remain strictly blocked!
+        for bad in (
+            "git status | sh",
+            "git status | bash",
+            "git status | cat",
+            "git status | sort -o leak.txt",
+            "git log --oneline | head -n 5 | wc -l",
+            "git checkout --force HEAD",
+            "git switch -f main",
+            "git stash drop",
+            "git push origin main",
+            "npm publish",
+            "sudo make",
+            "make && rm -rf /",
+        ):
+            self.assertEqual(policy.evaluate_shell_command(bad, proj, internet_allowed=True)["decision"], "deny", bad)
+
+        # Chat approval hub persists clean ruleCommand (without pipe filter) on allow_project.
+        out = []
+        t = threading.Thread(target=lambda: out.append(
+            service.request_shell_approval({
+                "source": "chat", "folder": str(proj),
+                "command": "npm test | tail -n 20", "ruleCommand": "npm test", "needsWrite": False,
+            })
+        ))
+        t.start()
+        self.addCleanup(t.join, 2)
+        pending = []
+        for _ in range(100):
+            pending = service.list_pending_shell()
+            if pending:
+                break
+            threading.Event().wait(0.01)
+        service.decide_shell_approval({"request": pending[0]["request"], "decision": "allow_project"})
+        t.join(2)
+        self.assertEqual(policy.evaluate_shell_command("npm test | tail -n 20", proj)["decision"], "allow")

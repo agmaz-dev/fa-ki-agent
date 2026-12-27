@@ -1,9 +1,9 @@
 // Read only the supplied text. Never load a compiler, plugin or tsconfig from the project.
 const fs = require("node:fs");
 const path = require("node:path");
+const readline = require("node:readline");
 const ts = require(process.argv[2]);
 const mode = process.argv[3] || "--outline";
-const files = JSON.parse(fs.readFileSync(0, "utf8"));
 
 function outline([name, text]) {
   const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, false);
@@ -235,25 +235,29 @@ function typecheck(entries) {
   };
 }
 
-if (mode === "--typecheck") {
-  process.stdout.write(JSON.stringify(typecheck(files)));
-} else if (mode === "--lsp") {
-  process.stdout.write(JSON.stringify(runLanguageService(files)));
+if (mode === "--lsp-daemon") {
+  runLspDaemon();
 } else {
-  process.stdout.write(JSON.stringify(files.map(outline)));
+  const files = JSON.parse(fs.readFileSync(0, "utf8"));
+  if (mode === "--typecheck") {
+    process.stdout.write(JSON.stringify(typecheck(files)));
+  } else if (mode === "--lsp") {
+    process.stdout.write(JSON.stringify(runLanguageService(files)));
+  } else {
+    process.stdout.write(JSON.stringify(files.map(outline)));
+  }
 }
 
-function runLanguageService(req) {
-  // Strictly read-only TypeScript LanguageService over a project folder (reads .d.ts in node_modules,
-  // never loads compiler plugins or executes project JS).
-  let root = path.resolve(req.root);
+function createLanguageServiceSession(rootInput) {
+  // Strictly read-only persistent TypeScript LanguageService over a project folder
+  // (reads .d.ts in node_modules, never loads compiler plugins or executes project JS).
+  let root = path.resolve(rootInput);
   try {
     root = fs.realpathSync(root);
   } catch {
     // Keep resolved path if realpath fails.
   }
   const realRoot = root;
-  const action = req.action || "diagnostics";
   const skipDirs = new Set([".git", ".next", "__pycache__", ".venv", "venv", "dist", "build", "coverage", ".turbo"]);
   const sourceExts = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]);
 
@@ -299,116 +303,172 @@ function runLanguageService(req) {
     }
   }
 
-  const readCache = new Map();
-  function readSafeFile(fileName) {
-    if (readCache.has(fileName)) return readCache.get(fileName);
+  // Per-file snapshot cache: fileName -> { version, mtimeMs, size, text, immutable }
+  const fileCache = new Map();
+  let nextVersion = 1;
+  let projectVersion = 1;
+
+  function isImmutablePath(fileName) {
+    const resolved = path.resolve(fileName);
+    if (bundledLibDir && isSafeInside(bundledLibDir, resolved)) return true;
+    const rel = isSafeInside(root, resolved) ? path.relative(root, resolved) : "";
+    return rel.split(path.sep).includes("node_modules");
+  }
+
+  function syncFile(fileName, forceCheckContent = false) {
     const base = path.basename(path.resolve(fileName));
     if (!bundledLibDir && base === "lib.fallback.d.ts") {
-      readCache.set(fileName, FALLBACK_LIB);
-      return FALLBACK_LIB;
+      if (!fileCache.has(fileName)) {
+        fileCache.set(fileName, { version: 1, mtimeMs: 0, size: FALLBACK_LIB.length, text: FALLBACK_LIB, immutable: true });
+      }
+      return fileCache.get(fileName);
     }
+    const existing = fileCache.get(fileName);
+    if (existing && existing.immutable) return existing;
+
     const real = resolveAllowedPath(fileName);
     if (!real) {
-      readCache.set(fileName, undefined);
-      return undefined;
+      if (existing) {
+        fileCache.delete(fileName);
+        projectVersion += 1;
+      }
+      return null;
     }
     try {
       const stat = fs.statSync(real);
       if (!stat.isFile() || stat.size > 1024 * 1024) {
-        readCache.set(fileName, undefined);
-        return undefined;
+        fileCache.delete(fileName);
+        return null;
+      }
+      const immutable = isImmutablePath(real);
+      if (existing && !forceCheckContent && existing.mtimeMs === stat.mtimeMs && existing.size === stat.size) {
+        return existing;
       }
       const text = fs.readFileSync(real, "utf8");
-      readCache.set(fileName, text);
-      return text;
+      if (existing && existing.text === text) {
+        existing.mtimeMs = stat.mtimeMs;
+        existing.size = stat.size;
+        return existing;
+      }
+      nextVersion += 1;
+      projectVersion += 1;
+      const entry = { version: nextVersion, mtimeMs: stat.mtimeMs, size: stat.size, text, immutable };
+      fileCache.set(fileName, entry);
+      return entry;
     } catch {
-      readCache.set(fileName, undefined);
-      return undefined;
+      fileCache.delete(fileName);
+      return null;
     }
   }
 
-  // Parse safe subset of project tsconfig.json (strictly stripping plugins!).
-  const compilerOptions = {
-    noEmit: true,
-    strict: true,
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler ?? ts.ModuleResolutionKind.NodeJs,
-    jsx: ts.JsxEmit.ReactJSX,
-    allowJs: true,
-    checkJs: false,
-    skipLibCheck: true,
-    esModuleInterop: true,
-    allowSyntheticDefaultImports: true,
-    resolveJsonModule: true,
-    isolatedModules: true,
-    noLib: !bundledLibDir,
-  };
-  const tsconfigPath = path.join(root, "tsconfig.json");
-  const tsconfigText = readSafeFile(tsconfigPath);
-  if (tsconfigText) {
-    const parsed = ts.parseConfigFileTextToJson(tsconfigPath, tsconfigText);
-    if (parsed.config && typeof parsed.config.compilerOptions === "object" && parsed.config.compilerOptions) {
-      const rawOpts = { ...parsed.config.compilerOptions };
-      delete rawOpts.plugins;
-      const converted = ts.convertCompilerOptionsFromJson(rawOpts, root);
-      if (converted.options) {
-        Object.assign(compilerOptions, converted.options, {
-          noEmit: true,
-          skipLibCheck: true,
-          noLib: !bundledLibDir,
-        });
-        delete compilerOptions.plugins;
+  function readSafeFile(fileName, forceCheckContent = false) {
+    const entry = syncFile(fileName, forceCheckContent);
+    return entry ? entry.text : undefined;
+  }
+
+  let compilerOptions = {};
+  let tsconfigSig = "";
+  function refreshCompilerOptions() {
+    const tsconfigPath = path.join(root, "tsconfig.json");
+    const entry = syncFile(tsconfigPath, false);
+    const sig = entry ? `${entry.version}` : "none";
+    if (sig === tsconfigSig) return;
+    tsconfigSig = sig;
+    const opts = {
+      noEmit: true,
+      strict: true,
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler ?? ts.ModuleResolutionKind.NodeJs,
+      jsx: ts.JsxEmit.ReactJSX,
+      allowJs: true,
+      checkJs: false,
+      skipLibCheck: true,
+      esModuleInterop: true,
+      allowSyntheticDefaultImports: true,
+      resolveJsonModule: true,
+      isolatedModules: true,
+      noLib: !bundledLibDir,
+    };
+    if (entry && entry.text) {
+      const parsed = ts.parseConfigFileTextToJson(tsconfigPath, entry.text);
+      if (parsed.config && typeof parsed.config.compilerOptions === "object" && parsed.config.compilerOptions) {
+        const rawOpts = { ...parsed.config.compilerOptions };
+        delete rawOpts.plugins;
+        const converted = ts.convertCompilerOptionsFromJson(rawOpts, root);
+        if (converted.options) {
+          Object.assign(opts, converted.options, {
+            noEmit: true,
+            skipLibCheck: true,
+            noLib: !bundledLibDir,
+          });
+          delete opts.plugins;
+        }
       }
     }
+    compilerOptions = opts;
+    projectVersion += 1;
   }
 
-  // Collect project source files (skipping node_modules for root list; LanguageService resolves node_modules .d.ts on demand).
-  const rootFiles = [];
-  const deadline = Date.now() + 3000;
-  function walk(dir) {
-    if (Date.now() > deadline || rootFiles.length >= 200) return;
-    let entries;
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    entries.sort((a, b) => a.name.localeCompare(b.name));
-    for (const entry of entries) {
-      if (Date.now() > deadline || rootFiles.length >= 200) return;
-      if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (entry.name === "node_modules" || skipDirs.has(entry.name)) continue;
-        walk(full);
-      } else if (entry.isFile() && sourceExts.has(path.extname(entry.name).toLowerCase())) {
-        rootFiles.push(full);
+  let rootFiles = [];
+  let hasNodeModules = false;
+  function refreshProjectFiles(targetFile = null) {
+    refreshCompilerOptions();
+    hasNodeModules = fs.existsSync(path.join(root, "node_modules"));
+    const nextRoots = [];
+    const deadline = Date.now() + 3000;
+    function walk(dir) {
+      if (Date.now() > deadline || nextRoots.length >= 400) return;
+      let entries;
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      entries.sort((a, b) => a.name.localeCompare(b.name));
+      for (const entry of entries) {
+        if (Date.now() > deadline || nextRoots.length >= 400) return;
+        if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (entry.name === "node_modules" || skipDirs.has(entry.name)) continue;
+          walk(full);
+        } else if (entry.isFile() && sourceExts.has(path.extname(entry.name).toLowerCase())) {
+          nextRoots.push(full);
+        }
       }
     }
-  }
-  walk(root);
-
-  let targetFile = null;
-  if (req.file) {
-    const candidate = path.resolve(root, req.file);
-    if (!isSafeInside(root, candidate) || readSafeFile(candidate) === undefined) {
-      return { engine: "ts-language-service", error: `Datei nicht gefunden: ${req.file}` };
+    walk(root);
+    if (targetFile && !nextRoots.includes(targetFile)) {
+      nextRoots.unshift(targetFile);
     }
-    targetFile = candidate;
-    if (!rootFiles.includes(targetFile)) rootFiles.unshift(targetFile);
-  }
-  if (!bundledLibDir) {
-    rootFiles.unshift(path.join(compilerDir, "lib.fallback.d.ts"));
+    if (!bundledLibDir) {
+      nextRoots.unshift(path.join(compilerDir, "lib.fallback.d.ts"));
+    }
+    // Refresh mtime/content versions for active project source files so rapid edits invalidate snapshots immediately.
+    for (const f of nextRoots) {
+      if (f === targetFile || !isImmutablePath(f)) {
+        syncFile(f, f === targetFile);
+      }
+    }
+    if (nextRoots.length !== rootFiles.length || nextRoots.some((f, i) => f !== rootFiles[i])) {
+      rootFiles = nextRoots;
+      projectVersion += 1;
+    }
   }
 
-  const hasNodeModules = fs.existsSync(path.join(root, "node_modules"));
+  refreshProjectFiles(null);
+
   const host = {
+    getProjectVersion: () => String(projectVersion),
     getScriptFileNames: () => rootFiles,
-    getScriptVersion: () => "1",
+    getScriptVersion: (fileName) => {
+      const entry = syncFile(fileName, false);
+      return entry ? String(entry.version) : "0";
+    },
     getScriptSnapshot: (fileName) => {
-      const text = readSafeFile(fileName);
-      return text !== undefined ? ts.ScriptSnapshot.fromString(text) : undefined;
+      const entry = syncFile(fileName, false);
+      return entry ? ts.ScriptSnapshot.fromString(entry.text) : undefined;
     },
     getCurrentDirectory: () => root,
     getCompilationSettings: () => compilerOptions,
@@ -424,7 +484,7 @@ function runLanguageService(req) {
         return false;
       }
     },
-    readFile: readSafeFile,
+    readFile: (fileName) => readSafeFile(fileName, false),
     directoryExists: (dirName) => {
       const resolved = path.resolve(dirName);
       if (!isSafeInside(root, resolved) && !isSafeInside(realRoot, resolved) && !(bundledLibDir && isSafeInside(bundledLibDir, resolved))) {
@@ -464,143 +524,249 @@ function runLanguageService(req) {
   };
 
   const ls = ts.createLanguageService(host, ts.createDocumentRegistry());
-  const program = ls.getProgram();
+
   const relOf = (fileName) => {
     const resolved = path.resolve(fileName);
     if (isSafeInside(root, resolved)) return path.relative(root, resolved).replace(/\\/g, "/");
     return path.basename(resolved);
   };
 
-  function resolveOffset(filePath, line, col, symbolName) {
-    const sf = program && program.getSourceFile(filePath);
-    if (!sf) return null;
-    if (line > 0 && col > 0) {
-      try {
-        return sf.getPositionOfLineAndCharacter(line - 1, col - 1);
-      } catch {
-        return null;
+  function query(req) {
+    const action = req.action || "diagnostics";
+    let targetFile = null;
+    if (req.file) {
+      const candidate = path.resolve(root, req.file);
+      if (!isSafeInside(root, candidate) || readSafeFile(candidate, true) === undefined) {
+        return { engine: "ts-language-service", error: `Datei nicht gefunden: ${req.file}` };
       }
+      targetFile = candidate;
     }
-    if (symbolName) {
-      let best = null;
-      let importFallback = null;
-      function isInsideImport(node) {
-        let cur = node.parent;
-        while (cur) {
-          if (ts.isImportDeclaration(cur)) return true;
-          cur = cur.parent;
+    refreshProjectFiles(targetFile);
+    const program = ls.getProgram();
+
+    function resolveOffset(filePath, line, col, symbolName) {
+      const sf = program && program.getSourceFile(filePath);
+      if (!sf) return null;
+      if (line > 0 && col > 0) {
+        try {
+          return sf.getPositionOfLineAndCharacter(line - 1, col - 1);
+        } catch {
+          return null;
         }
-        return false;
       }
-      function visit(node) {
-        if (best !== null) return;
-        if (ts.isIdentifier(node) && node.text === symbolName) {
-          const pos = node.getStart(sf);
-          const lc = sf.getLineAndCharacterOfPosition(pos);
-          if (!line || lc.line + 1 === line) {
-            if (isInsideImport(node)) {
-              if (importFallback === null) importFallback = pos;
-            } else {
-              best = pos;
-              return;
+      if (symbolName) {
+        let best = null;
+        let importFallback = null;
+        function isInsideImport(node) {
+          let cur = node.parent;
+          while (cur) {
+            if (ts.isImportDeclaration(cur)) return true;
+            cur = cur.parent;
+          }
+          return false;
+        }
+        function visit(node) {
+          if (best !== null) return;
+          if (ts.isIdentifier(node) && node.text === symbolName) {
+            const pos = node.getStart(sf);
+            const lc = sf.getLineAndCharacterOfPosition(pos);
+            if (!line || lc.line + 1 === line) {
+              if (isInsideImport(node)) {
+                if (importFallback === null) importFallback = pos;
+              } else {
+                best = pos;
+                return;
+              }
             }
           }
+          ts.forEachChild(node, visit);
         }
-        ts.forEachChild(node, visit);
+        visit(sf);
+        return best !== null ? best : importFallback;
       }
-      visit(sf);
-      return best !== null ? best : importFallback;
+      return null;
     }
-    return null;
-  }
 
-  function snippetAt(fileName, pos) {
-    const sf = program && program.getSourceFile(fileName);
-    if (!sf) return { line: 1, col: 1, preview: "" };
-    const lc = sf.getLineAndCharacterOfPosition(pos);
-    const lines = sf.text.split("\n");
-    return {
-      line: lc.line + 1,
-      col: lc.character + 1,
-      preview: (lines[lc.line] || "").trim().slice(0, 180),
-    };
-  }
+    function snippetAt(fileName, pos) {
+      const sf = program && program.getSourceFile(fileName);
+      if (!sf) return { line: 1, col: 1, preview: "" };
+      const lc = sf.getLineAndCharacterOfPosition(pos);
+      const lines = sf.text.split("\n");
+      return {
+        line: lc.line + 1,
+        col: lc.character + 1,
+        preview: (lines[lc.line] || "").trim().slice(0, 180),
+      };
+    }
 
-  if (action === "diagnostics") {
-    const targets = targetFile ? [targetFile] : rootFiles.filter((f) => isSafeInside(root, f));
-    const diagnostics = [];
-    for (const filePath of targets) {
-      if (diagnostics.length >= 40) break;
-      const list = [
-        ...ls.getSyntacticDiagnostics(filePath),
-        ...ls.getSemanticDiagnostics(filePath),
-      ];
-      for (const d of list) {
+    if (action === "diagnostics") {
+      const targets = targetFile ? [targetFile] : rootFiles.filter((f) => isSafeInside(root, f));
+      const diagnostics = [];
+      for (const filePath of targets) {
         if (diagnostics.length >= 40) break;
-        const msg = ts.flattenDiagnosticMessageText(d.messageText, " ").slice(0, 300);
-        if (!hasNodeModules && (d.code === 2307 || d.code === 2792) && !/Cannot find module ['"]\./.test(msg)) continue;
-        if (!hasNodeModules && d.code === 2875 && /react\/jsx-runtime/.test(msg)) continue;
-        const info = d.file && d.start !== undefined ? snippetAt(d.file.fileName, d.start) : { line: 1, col: 1 };
-        diagnostics.push({
-          file: relOf(filePath),
-          line: info.line,
-          col: info.col,
-          code: "TS" + d.code,
-          severity: d.category === ts.DiagnosticCategory.Warning ? "warning" : "error",
-          message: msg,
-        });
+        const list = [
+          ...ls.getSyntacticDiagnostics(filePath),
+          ...ls.getSemanticDiagnostics(filePath),
+        ];
+        for (const d of list) {
+          if (diagnostics.length >= 40) break;
+          const msg = ts.flattenDiagnosticMessageText(d.messageText, " ").slice(0, 300);
+          if (!hasNodeModules && (d.code === 2307 || d.code === 2792) && !/Cannot find module ['"]\./.test(msg)) continue;
+          if (!hasNodeModules && d.code === 2875 && /react\/jsx-runtime/.test(msg)) continue;
+          const info = d.file && d.start !== undefined ? snippetAt(d.file.fileName, d.start) : { line: 1, col: 1 };
+          diagnostics.push({
+            file: relOf(filePath),
+            line: info.line,
+            col: info.col,
+            code: "TS" + d.code,
+            severity: d.category === ts.DiagnosticCategory.Warning ? "warning" : "error",
+            message: msg,
+          });
+        }
+      }
+      return {
+        engine: hasNodeModules ? "ts-language-service+node_modules" : "ts-language-service",
+        files: targets.length,
+        hasNodeModules,
+        diagnostics,
+      };
+    }
+
+    if (!targetFile) {
+      return { engine: "ts-language-service", error: "Für definition/referenzen/info bitte pfad angeben." };
+    }
+    const offset = resolveOffset(targetFile, Number(req.line || 0), Number(req.col || 0), req.symbol || "");
+    if (offset === null) {
+      return { engine: "ts-language-service", error: `Position oder Symbol '${req.symbol || ""}' in ${req.file} nicht gefunden.` };
+    }
+
+    if (action === "definition") {
+      const defs = ls.getDefinitionAtPosition(targetFile, offset) || [];
+      return {
+        engine: hasNodeModules ? "ts-language-service+node_modules" : "ts-language-service",
+        definitions: defs.slice(0, 20).map((def) => ({
+          file: relOf(def.fileName),
+          kind: def.kind,
+          name: def.name,
+          ...snippetAt(def.fileName, def.textSpan.start),
+        })),
+      };
+    }
+
+    if (action === "references") {
+      const refs = ls.getReferencesAtPosition(targetFile, offset) || [];
+      return {
+        engine: hasNodeModules ? "ts-language-service+node_modules" : "ts-language-service",
+        references: refs.filter((r) => isSafeInside(root, r.fileName)).slice(0, 50).map((ref) => ({
+          file: relOf(ref.fileName),
+          isWrite: Boolean(ref.isWriteAccess),
+          ...snippetAt(ref.fileName, ref.textSpan.start),
+        })),
+      };
+    }
+
+    if (action === "hover") {
+      const info = ls.getQuickInfoAtPosition(targetFile, offset);
+      return {
+        engine: hasNodeModules ? "ts-language-service+node_modules" : "ts-language-service",
+        signature: info ? ts.displayPartsToString(info.displayParts).slice(0, 500) : null,
+        documentation: info ? ts.displayPartsToString(info.documentation).slice(0, 500) : null,
+        kind: info ? info.kind : null,
+      };
+    }
+
+    return { engine: "ts-language-service", error: `Unbekannte LSP-Aktion: ${action}` };
+  }
+
+  function dispose() {
+    try {
+      ls.dispose();
+    } catch {
+      // ignore
+    }
+  }
+
+  return { root, query, dispose };
+}
+
+function runLanguageService(req) {
+  const session = createLanguageServiceSession(req.root);
+  try {
+    return session.query(req);
+  } finally {
+    session.dispose();
+  }
+}
+
+function runLspDaemon() {
+  const sessions = new Map(); // canonicalRoot -> { session, lastUsed }
+  const MAX_SESSIONS = 4;
+
+  function getSession(rootInput) {
+    let key = path.resolve(rootInput);
+    try {
+      key = fs.realpathSync(key);
+    } catch {
+      // keep resolved
+    }
+    const existing = sessions.get(key);
+    if (existing) {
+      existing.lastUsed = Date.now();
+      return existing.session;
+    }
+    if (sessions.size >= MAX_SESSIONS) {
+      let oldestKey = null;
+      let oldestTs = Infinity;
+      for (const [k, v] of sessions.entries()) {
+        if (v.lastUsed < oldestTs) {
+          oldestTs = v.lastUsed;
+          oldestKey = k;
+        }
+      }
+      if (oldestKey !== null) {
+        sessions.get(oldestKey).session.dispose();
+        sessions.delete(oldestKey);
       }
     }
-    return {
-      engine: hasNodeModules ? "ts-language-service+node_modules" : "ts-language-service",
-      files: targets.length,
-      hasNodeModules,
-      diagnostics,
-    };
+    const session = createLanguageServiceSession(key);
+    sessions.set(key, { session, lastUsed: Date.now() });
+    return session;
   }
 
-  if (!targetFile) {
-    return { engine: "ts-language-service", error: "Für definition/referenzen/info bitte pfad angeben." };
-  }
-  const offset = resolveOffset(targetFile, Number(req.line || 0), Number(req.col || 0), req.symbol || "");
-  if (offset === null) {
-    return { engine: "ts-language-service", error: `Position oder Symbol '${req.symbol || ""}' in ${req.file} nicht gefunden.` };
-  }
-
-  if (action === "definition") {
-    const defs = ls.getDefinitionAtPosition(targetFile, offset) || [];
-    return {
-      engine: hasNodeModules ? "ts-language-service+node_modules" : "ts-language-service",
-      definitions: defs.slice(0, 20).map((def) => ({
-        file: relOf(def.fileName),
-        kind: def.kind,
-        name: def.name,
-        ...snippetAt(def.fileName, def.textSpan.start),
-      })),
-    };
-  }
-
-  if (action === "references") {
-    const refs = ls.getReferencesAtPosition(targetFile, offset) || [];
-    return {
-      engine: hasNodeModules ? "ts-language-service+node_modules" : "ts-language-service",
-      references: refs.filter((r) => isSafeInside(root, r.fileName)).slice(0, 50).map((ref) => ({
-        file: relOf(ref.fileName),
-        isWrite: Boolean(ref.isWriteAccess),
-        ...snippetAt(ref.fileName, ref.textSpan.start),
-      })),
-    };
-  }
-
-  if (action === "hover") {
-    const info = ls.getQuickInfoAtPosition(targetFile, offset);
-    return {
-      engine: hasNodeModules ? "ts-language-service+node_modules" : "ts-language-service",
-      signature: info ? ts.displayPartsToString(info.displayParts).slice(0, 500) : null,
-      documentation: info ? ts.displayPartsToString(info.documentation).slice(0, 500) : null,
-      kind: info ? info.kind : null,
-    };
-  }
-
-  return { engine: "ts-language-service", error: `Unbekannte LSP-Aktion: ${action}` };
+  const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  rl.on("line", (line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    let req;
+    try {
+      req = JSON.parse(trimmed);
+    } catch (err) {
+      process.stdout.write(JSON.stringify({ engine: "ts-language-service", error: `Ungültige Anfrage: ${err.message}` }) + "\n");
+      return;
+    }
+    if (req.action === "__shutdown__") {
+      for (const entry of sessions.values()) entry.session.dispose();
+      sessions.clear();
+      process.stdout.write(JSON.stringify({ ok: true }) + "\n");
+      process.exit(0);
+    }
+    if (req.action === "__ping__") {
+      process.stdout.write(JSON.stringify({ ok: true, warmRoots: sessions.size, pid: process.pid }) + "\n");
+      return;
+    }
+    try {
+      const session = getSession(req.root);
+      const res = session.query(req);
+      res.daemon = true;
+      res.daemonPid = process.pid;
+      process.stdout.write(JSON.stringify(res) + "\n");
+    } catch (err) {
+      process.stdout.write(JSON.stringify({ engine: "ts-language-service", error: String(err && err.message || err).slice(0, 300) }) + "\n");
+    }
+  });
+  rl.on("close", () => {
+    for (const entry of sessions.values()) entry.session.dispose();
+    sessions.clear();
+    process.exit(0);
+  });
 }

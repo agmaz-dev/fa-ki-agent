@@ -1955,11 +1955,15 @@ def _coding_tool(name, description, required, **properties):
 
 
 TEAM_FILE_TOOLS.extend([
-    _coding_tool("projekt_uebersicht", "Map top-level symbols with line numbers and direct imports. "
+    _coding_tool("dateien_suchen", "Find project files by relative glob or filename pattern across large repositories (no 120-file cap), "
+                 "e.g. '*.tsx', '*auth*', 'apps/**/*.ts'. Optional subfolder pfad and pagination (ab, anzahl).", [],
+                 muster="string", pfad="string", ab="integer", anzahl="integer"),
+    _coding_tool("projekt_uebersicht", "Map top-level symbols with line numbers and direct imports (up to 240 files plus remaining subfolder counts). "
                  "Optional subfolder pfad and glob muster. Python, JS, TS, JSX and TSX.", [],
                  pfad="string", muster="string"),
-    _coding_tool("projekt_suchen", "Find literal text with line numbers. Optional relative file glob, e.g. *.py.",
-                 ["text"], text="string", muster="string"),
+    _coding_tool("projekt_suchen", "Find literal text with line numbers across large repos (uses ripgrep when available). "
+                 "Optional subfolder pfad, relative file glob muster (e.g. *.py), and pagination (ab_treffer, anzahl).",
+                 ["text"], text="string", muster="string", pfad="string", ab_treffer="integer", anzahl="integer"),
     _coding_tool("stelle_ersetzen", "Replace one unique exact text after reading. vorschau=true only shows a diff.",
                  ["pfad", "alt", "neu"], pfad="string", alt="string", neu="string", vorschau="boolean"),
     _coding_tool("syntax_pruefen", "Check Python, JSON, JS, TS, JSX or TSX syntax without running code.", ["pfad"], pfad="string"),
@@ -1979,12 +1983,13 @@ for _t in TEAM_FILE_TOOLS:
             "status", "diagnose", "definition", "referenzen", "info",
         ]
 READ_ONLY_TOOLS = {
-    "projekt_uebersicht", "ordner_auflisten", "datei_lesen",
+    "dateien_suchen", "projekt_uebersicht", "ordner_auflisten", "datei_lesen",
     "projekt_suchen", "syntax_pruefen", "typen_pruefen", "code_intelligenz",
 }
 EDIT_LOCK = threading.Lock()
 MAX_SOURCE = 4 * 1024 * 1024
 CHANGES_DIR = STATE_DIR / "changes"
+WORKTREES_DIR = STATE_DIR / "worktrees"
 
 WORK_ROLES: dict[str, dict] = {
     "auto": {
@@ -2388,47 +2393,235 @@ def _release_member_claims(run: dict | None, member: dict | None) -> None:
             claims.pop(key, None)
 
 
-def _search_project(root, args):
+def _glob_match(rel: str, name: str, pattern: str) -> bool:
     import fnmatch
+    from pathlib import PurePosixPath
 
-    needle = args.get("text")
-    if not isinstance(needle, str) or not needle.strip() or "\n" in needle:
-        raise ValueError("Einzeiligen Suchtext angeben.")
-    pattern = args.get("muster") or "*"
-    hits = []
-    remaining = 32 * 1024 * 1024
-    deadline = time.monotonic() + 4
-    for directory, dirs, files in os.walk(root):
+    pat = (pattern or "*").strip()
+    if not pat or pat == "*":
+        return True
+    rel_posix = rel.replace("\\", "/")
+    if "/" not in pat:
+        return fnmatch.fnmatchcase(name, pat) or fnmatch.fnmatchcase(rel_posix, pat)
+    if "**" in pat:
+        try:
+            if PurePosixPath(rel_posix).match(pat):
+                return True
+        except ValueError:
+            pass
+        # Also match patterns like "apps/**/*.ts" against "apps/a.ts" (zero intermediate dirs).
+        collapsed = pat.replace("**/", "")
+        if fnmatch.fnmatchcase(rel_posix, collapsed):
+            return True
+    return fnmatch.fnmatchcase(rel_posix, pat)
+
+
+def _find_project_files(root: Path, args: dict) -> str:
+    target = _resolve_in_folder(str(root), args.get("pfad") or ".")
+    rel_target = target.relative_to(root)
+    if not target.is_dir() or any(p.startswith(".") or p in TEAM_SKIP_DIRS for p in rel_target.parts):
+        raise ValueError("Sichtbaren Projektordner wählen.")
+    pattern = str(args.get("muster") or "*").strip() or "*"
+    offset = max(0, int(args.get("ab") or 0))
+    limit = max(1, min(200, int(args.get("anzahl") or 100)))
+    matches: list[str] = []
+    scanned = 0
+    max_scan = 15_000
+    deadline = time.monotonic() + 4.0
+    stopped_early = False
+
+    for directory, dirs, files in os.walk(target):
         dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in TEAM_SKIP_DIRS)
-        if time.monotonic() > deadline:
-            return "\n".join(hits + ["Suche zeitlich begrenzt."])
+        if time.monotonic() > deadline or scanned >= max_scan:
+            stopped_early = True
+            break
         for filename in sorted(files):
-            if time.monotonic() > deadline:
-                return "\n".join(hits + ["Suche zeitlich begrenzt."])
+            if time.monotonic() > deadline or scanned >= max_scan:
+                stopped_early = True
+                break
             if filename.startswith(".") or filename.lower().endswith((".key", ".pem", ".p12")):
                 continue
             path = Path(directory) / filename
-            rel = str(path.relative_to(root))
-            if not fnmatch.fnmatchcase(rel, pattern) or path.is_symlink() or not path.is_file():
+            if path.is_symlink() or not path.is_file():
+                continue
+            scanned += 1
+            rel = str(path.relative_to(root)).replace("\\", "/")
+            if _glob_match(rel, filename, pattern):
+                matches.append(rel)
+
+    if not matches:
+        return f"Keine passenden Dateien gefunden (Muster: {pattern}, {scanned} Dateien geprüft)."
+
+    total = len(matches)
+    page = matches[offset:offset + limit]
+    if not page:
+        return f"Keine weiteren Dateien ab Position {offset} (insgesamt {total} Treffer)."
+
+    lines = [f"Gefundene Dateien ({offset + 1}-{offset + len(page)} von {total}, Muster: {pattern}):"]
+    lines.extend(page)
+    if offset + len(page) < total:
+        lines.append(f"Weitere Treffer vorhanden – mit ab={offset + len(page)} weiterblättern oder pfad/muster eingrenzen.")
+    if stopped_early:
+        lines.append(f"Hinweis: Scan bei {scanned} Dateien begrenzt. Mit pfad=... gezielt eingrenzen.")
+    result = "\n".join(lines)
+    return result if len(result) <= 14_000 else result[:13_900] + "\n… (gekürzt)"
+
+
+def _search_project_rg(root: Path, target: Path, needle: str, pattern: str, offset: int, limit: int) -> tuple[list[str], bool, bool] | None:
+    search_path = os.environ.get("PATH", "") + ":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+    rg = shutil.which("rg", path=search_path)
+    if not rg:
+        return None
+    cmd = [
+        rg, "--fixed-strings", "--line-number", "--with-filename", "--no-heading",
+        "--color", "never", "--max-filesize", "4M", "--no-ignore",
+        "--glob", "!.*", "--glob", "!**/.*/**",
+        "--glob", "!*.key", "--glob", "!*.pem", "--glob", "!*.p12",
+    ]
+    for skip in sorted(TEAM_SKIP_DIRS):
+        cmd.extend(["--glob", f"!{skip}/**", "--glob", f"!**/{skip}/**"])
+    cmd.extend(["--", needle, str(target)])
+    try:
+        proc = subprocess.Popen(
+            cmd, cwd=root, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, errors="replace", start_new_session=True,
+        )
+    except OSError:
+        return None
+    hits: list[str] = []
+    seen = 0
+    has_more = False
+    timed_out = False
+    deadline = time.monotonic() + 6.0
+    try:
+        assert proc.stdout is not None
+        for raw in proc.stdout:
+            if time.monotonic() > deadline:
+                timed_out = True
+                break
+            parts = raw.rstrip("\r\n").split(":", 2)
+            if len(parts) < 3:
+                continue
+            raw_path, lineno, line_text = parts
+            p = Path(raw_path)
+            if not p.is_absolute():
+                p = root / p
+            if p.is_symlink():
                 continue
             try:
-                size = path.stat().st_size
-                if size > MAX_SOURCE:
+                rel = str(p.relative_to(root)).replace("\\", "/")
+            except ValueError:
+                continue
+            rel_parts = Path(rel).parts
+            if any(part.startswith(".") or part in TEAM_SKIP_DIRS for part in rel_parts):
+                continue
+            if not _glob_match(rel, p.name, pattern):
+                continue
+            pos = line_text.find(needle)
+            snippet = line_text[max(0, pos - 70):pos + 150] if pos >= 0 else line_text[:220]
+            if seen < offset:
+                seen += 1
+                continue
+            if len(hits) < limit:
+                hits.append(f"{rel}:{lineno}: {snippet}")
+                seen += 1
+            else:
+                has_more = True
+                break
+    finally:
+        if proc.poll() is None:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        try:
+            proc.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            pass
+    return hits, has_more, timed_out
+
+
+def _search_project(root, args):
+    needle = args.get("text")
+    if not isinstance(needle, str) or not needle.strip() or "\n" in needle:
+        raise ValueError("Einzeiligen Suchtext angeben.")
+    target = _resolve_in_folder(str(root), args.get("pfad") or ".")
+    rel_target = target.relative_to(root)
+    if any(p.startswith(".") or p in TEAM_SKIP_DIRS for p in rel_target.parts):
+        raise ValueError("Sichtbare Projektdatei oder Projektordner wählen.")
+    pattern = str(args.get("muster") or "*").strip() or "*"
+    offset = max(0, int(args.get("ab_treffer") or 0))
+    limit = max(1, min(120, int(args.get("anzahl") or 60)))
+
+    rg_out = _search_project_rg(root, target, needle, pattern, offset, limit)
+    if rg_out is not None:
+        hits, has_more, timed_out = rg_out
+        if timed_out:
+            return "\n".join(hits + ["Suche zeitlich begrenzt."])
+        if has_more:
+            return "\n".join(hits + [
+                f"Trefferlimit erreicht (zeige {offset + 1}-{offset + len(hits)}). "
+                f"Mit ab_treffer={offset + len(hits)} weiterblättern oder pfad/muster eingrenzen."
+            ])
+        return "\n".join(hits) or "Keine Treffer in den durchsuchten Textdateien."
+
+    hits = []
+    seen = 0
+    remaining = 128 * 1024 * 1024
+    deadline = time.monotonic() + 6.0
+
+    def scan_file(path: Path) -> str | None:
+        nonlocal remaining, seen
+        filename = path.name
+        if filename.startswith(".") or filename.lower().endswith((".key", ".pem", ".p12")):
+            return None
+        rel = str(path.relative_to(root)).replace("\\", "/")
+        if not _glob_match(rel, filename, pattern) or path.is_symlink() or not path.is_file():
+            return None
+        try:
+            size = path.stat().st_size
+            if size > MAX_SOURCE:
+                return None
+            remaining -= size
+            if remaining < 0:
+                return "\n".join(hits + ["Suchlimit erreicht. Dateimuster eingrenzen."])
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            return None
+        if "\0" in text:
+            return None
+        for number, line in enumerate(text.split("\n"), 1):
+            pos = line.find(needle)
+            if pos >= 0:
+                if seen < offset:
+                    seen += 1
                     continue
-                remaining -= size
-                if remaining < 0:
-                    return "\n".join(hits + ["Suchlimit erreicht. Dateimuster eingrenzen."])
-                text = path.read_text(encoding="utf-8")
-            except (OSError, UnicodeError):
-                continue
-            if "\0" in text:
-                continue
-            for number, line in enumerate(text.split("\n"), 1):
-                pos = line.find(needle)
-                if pos >= 0:
-                    hits.append(f"{rel}:{number}: {line[max(0, pos-70):pos+150]}")
-                    if len(hits) == 40:
-                        return "\n".join(hits + ["Trefferlimit erreicht."])
+                if len(hits) < limit:
+                    hits.append(f"{rel}:{number}: {line[max(0, pos - 70):pos + 150]}")
+                    seen += 1
+                else:
+                    return "\n".join(hits + [
+                        f"Trefferlimit erreicht (zeige {offset + 1}-{offset + len(hits)}). "
+                        f"Mit ab_treffer={offset + len(hits)} weiterblättern oder pfad/muster eingrenzen."
+                    ])
+        return None
+
+    if target.is_file():
+        early = scan_file(target)
+        if early is not None:
+            return early
+    else:
+        for directory, dirs, files in os.walk(target):
+            dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in TEAM_SKIP_DIRS)
+            if time.monotonic() > deadline:
+                return "\n".join(hits + ["Suche zeitlich begrenzt."])
+            for filename in sorted(files):
+                if time.monotonic() > deadline:
+                    return "\n".join(hits + ["Suche zeitlich begrenzt."])
+                early = scan_file(Path(directory) / filename)
+                if early is not None:
+                    return early
     return "\n".join(hits) or "Keine Treffer in den durchsuchten Textdateien."
 
 
@@ -2943,27 +3136,37 @@ def _python_outline(text):
 
 
 def _project_outline(root, args):
-    import fnmatch
-
     target = _resolve_in_folder(str(root), args.get("pfad") or ".")
     if not target.is_dir() or any(p.startswith(".") or p in TEAM_SKIP_DIRS for p in target.relative_to(root).parts):
         raise ValueError("Sichtbaren Projektordner wählen.")
+    pattern = str(args.get("muster") or "*").strip() or "*"
+    max_mapped = 240
     sources = {}
     pending = []
-    remaining = 2 * 1024 * 1024
-    deadline = time.monotonic() + 3
+    overflow_dirs: dict[str, int] = {}
+    overflow_total = 0
+    scanned_paths = 0
+    remaining = 4 * 1024 * 1024
+    deadline = time.monotonic() + 4.0
     for directory, dirs, names in os.walk(target):
         dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in TEAM_SKIP_DIRS)
-        if time.monotonic() > deadline or len(sources) >= 120 or remaining <= 0:
+        if time.monotonic() > deadline or scanned_paths >= 10_000:
             break
         for name in sorted(names):
-            if time.monotonic() > deadline or len(sources) >= 120 or remaining <= 0:
+            if time.monotonic() > deadline or scanned_paths >= 10_000:
                 break
             path = Path(directory) / name
             if name.startswith(".") or path.suffix not in JS_FILES | {".py"}:
                 continue
-            rel = str(path.relative_to(root))
-            if not fnmatch.fnmatchcase(rel, args.get("muster") or "*") or path.is_symlink() or not path.is_file():
+            rel = str(path.relative_to(root)).replace("\\", "/")
+            if not _glob_match(rel, name, pattern) or path.is_symlink() or not path.is_file():
+                continue
+            scanned_paths += 1
+            if len(sources) >= max_mapped or remaining <= 0:
+                parts = Path(rel).parts
+                bucket = "/".join(parts[:2]) if len(parts) >= 3 else (parts[0] if len(parts) >= 2 else ".")
+                overflow_dirs[bucket] = overflow_dirs.get(bucket, 0) + 1
+                overflow_total += 1
                 continue
             try:
                 size = path.stat().st_size
@@ -2971,7 +3174,11 @@ def _project_outline(root, args):
                     continue
                 remaining -= size
                 if remaining < 0:
-                    break
+                    parts = Path(rel).parts
+                    bucket = "/".join(parts[:2]) if len(parts) >= 3 else (parts[0] if len(parts) >= 2 else ".")
+                    overflow_dirs[bucket] = overflow_dirs.get(bucket, 0) + 1
+                    overflow_total += 1
+                    continue
                 content = path.read_text(encoding="utf-8")
             except (UnicodeError, OSError):
                 continue
@@ -2987,11 +3194,29 @@ def _project_outline(root, args):
         except ValueError as exc:
             for rel, _ in pending:
                 sources[rel] = {"error": str(exc)}
-    lines = ["Projektübersicht (Auswahl, max. 120 Dateien, 512 KiB je Datei). Symbole mit Zeile und direkte Importe:"]
+    lines = [f"Projektübersicht ({len(sources)} direkt kartiert, max. {max_mapped} Dateien, 512 KiB je Datei). Symbole mit Zeile und direkte Importe:"]
     for rel, record in sources.items():
         lines.append(rel + " " + json.dumps(record, ensure_ascii=False))
+    if overflow_total > 0:
+        lines.append(
+            f"\nWeitere {overflow_total} nicht direkt kartierte Code-Dateien nach Unterordner "
+            "(mit projekt_uebersicht pfad=... oder dateien_suchen gezielt prüfen):"
+        )
+        for bucket, count in sorted(overflow_dirs.items(), key=lambda kv: (-kv[1], kv[0]))[:40]:
+            lines.append(f"- {bucket}: {count} Dateien")
     result = "\n".join(lines)
-    return result if len(result) <= 14000 else result[:13900] + "\nGekürzt. pfad oder muster eingrenzen."
+    if len(result) <= 14_000:
+        return result
+    if overflow_total > 0:
+        tail_summary = "\n".join([
+            "",
+            f"Weitere {overflow_total} nicht direkt kartierte Code-Dateien nach Unterordner:",
+            *[f"- {b}: {c} Dateien" for b, c in sorted(overflow_dirs.items(), key=lambda kv: (-kv[1], kv[0]))[:20]],
+            "Gekürzt. pfad, muster oder dateien_suchen verwenden.",
+        ])
+        budget = max(2000, 14_000 - len(tail_summary) - 20)
+        return result[:budget] + "\n…" + tail_summary
+    return result[:13_900] + "\nGekürzt. pfad oder muster eingrenzen."
 
 
 def _diagnose(path, text):
@@ -3116,14 +3341,14 @@ def _source_action(folder, name, args, session):
     rel_norm = str(path.relative_to(Path(folder).resolve()))
     if name == "aenderung_zurueck":
         undo.pop(path)
-        if run_ctx:
+        if run_ctx and not (member_ctx and member_ctx.get("_worktree")):
             _mark_latest_change_reverted(run_ctx, rel_norm)
     else:
         if exists:
             if len(undo) >= 8 and path not in undo:
                 undo.pop(next(iter(undo)))
             undo[path] = (hashlib.sha256(output).digest(), text)
-        if run_ctx:
+        if run_ctx and not (member_ctx and member_ctx.get("_worktree")):
             _record_run_change(run_ctx, member_ctx, Path(folder).resolve(), rel_norm, exists, data, output, text, updated)
     return f"Gespeichert: {rel} ({len(updated)} Zeichen). {report}"
 
@@ -3180,6 +3405,10 @@ def _exec_folder_tool(folder: str, name: str, args: dict, member: dict | None, s
             items = [f"{p.name}/" if p.is_dir() else p.name
                      for p in sorted(target.iterdir()) if p.name not in TEAM_SKIP_DIRS]
             return "\n".join(items[:200]) if items else "(leer)"
+        if name == "dateien_suchen":
+            if member is not None:
+                member["output"] = f"Sucht Dateien: {args.get('muster') or '*'} …"
+            return _find_project_files(Path(folder).resolve(), args)
         if name == "projekt_uebersicht":
             return _project_outline(Path(folder).resolve(), args)
         if name == "projekt_suchen":
@@ -3297,6 +3526,11 @@ def _summarize_tool_args(name: str, args: dict | None) -> str:
         if args.get("vorschau"):
             parts.append("Vorschau")
         return " · ".join(parts)
+    if name == "dateien_suchen":
+        parts = [str(args.get("muster") or "*")]
+        if args.get("pfad"):
+            parts.append(str(args["pfad"]))
+        return " · ".join(parts)[:100]
     if name == "projekt_suchen":
         return f"„{str(args.get('text') or '')[:60]}“"
     if name == "code_intelligenz":
@@ -3667,6 +3901,23 @@ def _load_code_intel():
 CODE_INTEL = _load_code_intel()
 
 
+def _load_git_worktrees():
+    import importlib.util
+
+    here = Path(__file__).resolve().parent
+    for candidate in (here / "git_worktrees.py", here.parent / "git_worktrees.py"):
+        if candidate.is_file():
+            spec = importlib.util.spec_from_file_location("fa_git_worktrees", candidate)
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                return mod
+    return None
+
+
+GIT_WORKTREES = _load_git_worktrees()
+
+
 def _code_intelligence_action(folder: str, args: dict) -> str:
     if CODE_INTEL is None:
         return "Fehler: Code-Intelligenz-Modul ist nicht verfügbar."
@@ -3829,6 +4080,7 @@ def list_pending_shell() -> list[dict]:
 def request_shell_approval(body: dict) -> dict:
     folder = str(body.get("folder") or "").strip()
     command = str(body.get("command") or "").strip()
+    rule_command = str(body.get("ruleCommand") or "").strip() or command
     if not folder or not command:
         raise ValueError("Ordner und Befehl erforderlich.")
     root = Path(folder).resolve(strict=True)
@@ -3840,6 +4092,7 @@ def request_shell_approval(body: dict) -> dict:
         "source": str(body.get("source") or "chat"),
         "folder": str(root),
         "command": command,
+        "ruleCommand": rule_command,
         "needsWrite": bool(body.get("needsWrite")),
         "created": time.time(),
         "decision": "deny",
@@ -3866,12 +4119,12 @@ def decide_shell_approval(body: dict) -> dict:
             raise ValueError("Shell-Anfrage nicht mehr aktiv.")
         entry["decision"] = decision
         folder = entry["folder"]
-        command = entry["command"]
+        rule_command = entry.get("ruleCommand") or entry["command"]
         entry["event"].set()
     rules = None
     if SHELL_POLICY is not None and decision in ("allow_project", "deny_project"):
         bucket = "allow" if decision == "allow_project" else "deny"
-        rules = SHELL_POLICY.save_project_shell_rule(Path(folder), bucket, command)
+        rules = SHELL_POLICY.save_project_shell_rule(Path(folder), bucket, rule_command)
     return {"ok": True, "decision": decision, "rules": rules}
 
 
@@ -3882,14 +4135,18 @@ def _request_project_shell(run, member, command_text, folder, subfolder=None):
     target = _resolve_in_folder(str(root), subfolder or ".") if subfolder else root
     if not target.is_dir():
         raise ValueError("Zielordner nicht gefunden.")
+    internet_ok = local_internet_enabled()
     rules = SHELL_POLICY.load_project_rules(root)
     verdict = SHELL_POLICY.evaluate_shell_command(
-        command_text, root, rules, internet_allowed=local_internet_enabled(),
+        command_text, root, rules, internet_allowed=internet_ok,
     )
     if verdict["decision"] == "deny":
         return f"Gesperrt: {verdict['reason']}"
     normalized = " ".join(verdict["argv"])
+    display_cmd = verdict.get("displayCommand") or normalized
     resolved_argv = SHELL_POLICY.resolve_safe_argv(verdict["argv"], root)
+    pipe_argv = verdict.get("pipeArgv")
+    resolved_pipe = SHELL_POLICY.resolve_safe_argv(pipe_argv, root) if pipe_argv else None
     identity = target.stat()
 
     if verdict["decision"] == "ask":
@@ -3908,7 +4165,7 @@ def _request_project_shell(run, member, command_text, folder, subfolder=None):
             _pending_tests[request] = entry
             member["testRequest"] = {
                 "request": request,
-                "command": normalized,
+                "command": display_cmd,
                 "folder": str(target),
                 "kind": "shell",
                 "canRemember": True,
@@ -3930,15 +4187,28 @@ def _request_project_shell(run, member, command_text, folder, subfolder=None):
         if not os.path.samestat(identity, target.stat()) or Path(folder).resolve() != root:
             raise ValueError("Projektordner wurde ausgetauscht.")
 
-    member["output"] = normalized
-    outcome = SHELL_POLICY.run_sandboxed_command(
-        resolved_argv,
-        target,
-        allow_project_write=bool(verdict["needsWrite"]),
-        timeout=TEST_TIMEOUT,
-        stop_check=lambda: bool(run.get("stopped")),
-    )
-    member["testResults"] = [*member.get("testResults", []), {"command": normalized, **outcome}]
+    member["output"] = display_cmd
+    allow_net = bool(verdict.get("needsNetwork")) and internet_ok
+    if resolved_pipe is not None:
+        outcome = SHELL_POLICY.run_sandboxed_pipeline(
+            resolved_argv,
+            resolved_pipe,
+            target,
+            allow_project_write=bool(verdict["needsWrite"]),
+            allow_network=allow_net,
+            timeout=TEST_TIMEOUT,
+            stop_check=lambda: bool(run.get("stopped")),
+        )
+    else:
+        outcome = SHELL_POLICY.run_sandboxed_command(
+            resolved_argv,
+            target,
+            allow_project_write=bool(verdict["needsWrite"]),
+            allow_network=allow_net,
+            timeout=TEST_TIMEOUT,
+            stop_check=lambda: bool(run.get("stopped")),
+        )
+    member["testResults"] = [*member.get("testResults", []), {"command": display_cmd, **outcome}]
     return json.dumps(outcome, ensure_ascii=False)
 
 
@@ -3994,6 +4264,39 @@ def _request_project_test(run, member, runner, folder):
     return json.dumps(outcome, ensure_ascii=False)
 
 
+COMPACT_TOOL_CHAR_TRIGGER = 64_000
+COMPACT_KEEP_RECENT = 6
+COMPACT_MAX_EXCERPT = 640
+
+
+def _compact_agent_messages(messages: list[dict], *, char_trigger: int = COMPACT_TOOL_CHAR_TRIGGER,
+                            keep_recent: int = COMPACT_KEEP_RECENT) -> int:
+    """Batch-compact older bulky tool outputs ONLY when accumulated tool chars cross char_trigger.
+
+    Infrequent high-water-mark batching preserves oMLX KV prefix caches on normal tasks while
+    preventing context overflow on long 40-100 step refactorings. Returns number of compacted entries.
+    """
+    total_tool_chars = sum(
+        len(m.get("content") or "") for m in messages if m.get("role") == "tool" and isinstance(m.get("content"), str)
+    )
+    if total_tool_chars <= char_trigger:
+        return 0
+    cutoff = max(2, len(messages) - keep_recent)
+    compacted = 0
+    for idx in range(2, cutoff):
+        msg = messages[idx]
+        if msg.get("role") != "tool":
+            continue
+        content = msg.get("content")
+        if not isinstance(content, str) or len(content) <= COMPACT_MAX_EXCERPT or content.startswith("[Kompaktiert"):
+            continue
+        head = content[:360].rstrip()
+        tail = content[-180:].lstrip()
+        msg["content"] = f"[Kompaktiert ({len(content)} Zeichen) – bei Bedarf erneut lesen]\n{head}\n…\n{tail}"
+        compacted += 1
+    return compacted
+
+
 def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, headers: dict, folder: str,
                            run: dict, https: bool = False, member: dict | None = None,
                            local_model: bool = False) -> str:
@@ -4004,7 +4307,7 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
         f"Dein Arbeitsordner auf diesem Mac ist: {folder}\n"
         f"Aktueller Inhalt:\n{_folder_overview(folder)}\n\n"
         "FA KI Agent hat rechts neben dem Chat ein integriertes Webbrowser-Panel. "
-        "Nutze bei Bedarf die Werkzeuge ordner_auflisten, datei_lesen und datei_schreiben "
+        "Nutze bei Bedarf die Werkzeuge ordner_auflisten, dateien_suchen, datei_lesen und datei_schreiben "
         "für Dateien im Arbeitsordner. Gib HTML-Vorschauen in einem ```html-Codeblock aus. "
         "Wenn der Auftrag erfüllt ist, teile das Ergebnis mit und beende den Werkzeugaufruf. "
     )
@@ -4029,16 +4332,17 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
     if role_spec["prompt"] and not planning:
         messages[0]["content"] += " " + role_spec["prompt"]
     messages[0]["content"] += (
-        " Read-only mode. Inspect the project (projekt_uebersicht, projekt_suchen, datei_lesen, syntax_pruefen, typen_pruefen, code_intelligenz) "
+        " Read-only mode. Inspect the project (dateien_suchen, projekt_uebersicht, projekt_suchen, datei_lesen, syntax_pruefen, typen_pruefen, code_intelligenz) "
         "without changing files." if read_only else
-        " Map symbols and imports with projekt_uebersicht. Search with projekt_suchen. Read relevant lines using datei_lesen (ab_zeile, zeilen). "
-        "Use code_intelligenz (definition, referenzen, info, diagnose, status) for LSP navigation and node_modules-aware type analysis. "
+        " Locate files in large repos with dateien_suchen. Map symbols and imports with projekt_uebersicht (use pfad for subfolders). "
+        "Search with projekt_suchen (supports pfad, muster, ab_treffer pagination). Read relevant lines using datei_lesen (ab_zeile, zeilen). "
+        "Use code_intelligenz (definition, referenzen, info, diagnose, status) for warm LSP navigation and node_modules-aware type analysis. "
         "Prefer stelle_ersetzen with unique context for existing files. Re-read after each change. "
         "Check syntax and semantic types with syntax_pruefen and typen_pruefen and correct errors. Never claim tests ran without results. "
         "Only use aenderung_zurueck on explicit request during this invocation."
     )
     project_root = Path(folder).resolve()
-    project_rules = SHELL_POLICY.load_project_rules(project_root) if SHELL_POLICY is not None else {"maxSteps": 24, "shell": {}}
+    project_rules = SHELL_POLICY.load_project_rules(project_root) if SHELL_POLICY is not None else {"maxSteps": 64, "shell": {}}
     project_instructions = SHELL_POLICY.load_project_instructions(project_root) if SHELL_POLICY is not None else ""
     if project_instructions:
         messages[0]["content"] += "\n\n" + project_instructions
@@ -4057,15 +4361,19 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
         )
     if allow_shell:
         messages[0]["content"] += (
-            " Use projekt_befehl for sandboxed project commands like git status, git diff, git log, npm test, pytest, or tsc --noEmit. "
-            "Read-only checks run immediately; other commands follow .fa-ki-agent.json rules or ask the user."
+            " Use projekt_befehl for sandboxed project commands like git status, git diff, git log | head -n 20, npm test, make, pytest, or tsc --noEmit. "
+            "Read-only checks run immediately; writes (e.g. git add/commit, make, build, online npm ci) follow .fa-ki-agent.json rules or ask the user."
         )
-    max_steps = int(project_rules.get("maxSteps") or 24)
+    max_steps = int(project_rules.get("maxSteps") or 64)
     tools_allowed = True
     req_params = {**body, "stream": True, "stream_options": {"include_usage": True}}
     for step in range(max_steps + 1):
         if run.get("stopped"):
             raise RuntimeError("Gestoppt.")
+        if step > 0:
+            compacted = _compact_agent_messages(messages)
+            if compacted:
+                _member_event(member, "status", "Kontext kompaktiert", f"{compacted} ältere Werkzeug-Ausgaben gekürzt")
         req_body = {**req_params, "messages": messages}
         offered = []
         if tools_allowed and step < max_steps:
@@ -4277,7 +4585,7 @@ def _local_team_options(model: str, port: int, think: str) -> dict:
 
 def team_ask(run: dict, member: dict, prompt: str) -> str:
     """One task for one team member; returns its answer."""
-    mid, folder = member["id"], run["folder"]
+    mid, folder = member["id"], member.get("_worktree") or run["folder"]
     files = run.get("files") or []
     think = run.get("think") or "medium"
     uses_cli = mid not in LOCAL_TEAM_NAMES and mid != "or"
@@ -4466,8 +4774,75 @@ def _plan_json(text: str) -> dict | None:
     return None
 
 
+def _apply_worktree_results(run: dict, helper_worktrees: list[tuple[dict, dict]]) -> list[dict]:
+    """Merge non-conflicting completed helper worktree edits into run['folder'] and surface conflicts cleanly."""
+    import difflib
+
+    root = Path(run["folder"]).resolve()
+    by_path: dict[str, list[tuple[dict, dict]]] = {}
+    for helper, wt_info in helper_worktrees:
+        if helper.get("status") != "done":
+            continue
+        for change in GIT_WORKTREES.collect_worktree_changes(wt_info):
+            by_path.setdefault(change["path"], []).append((helper, change))
+
+    conflicts: list[dict] = []
+    with EDIT_LOCK:
+        for rel, entries in sorted(by_path.items()):
+            # If multiple helpers touched the same file with differing results, do NOT silently clobber.
+            unique_payloads = {(c["action"], c["sha256"]) for _, c in entries}
+            if len(unique_payloads) > 1:
+                base_target = _resolve_in_folder(str(root), rel)
+                base_text = base_target.read_text(encoding="utf-8", errors="replace") if base_target.is_file() else ""
+                variants = []
+                for helper, ch in entries:
+                    diff_text = "\n".join(difflib.unified_diff(
+                        base_text.splitlines(), ch["text"].splitlines(),
+                        fromfile=f"a/{rel}", tofile=f"{helper['id']}/{rel}", lineterm="",
+                    ))[:4000]
+                    variants.append({
+                        "memberId": helper["id"],
+                        "memberName": helper.get("name") or TEAM_NAMES.get(helper["id"], helper["id"]),
+                        "action": ch["action"],
+                        "diff": diff_text,
+                    })
+                conflicts.append({"path": rel, "variants": variants})
+                continue
+
+            helper, ch = entries[0]
+            target = _resolve_in_folder(str(root), rel)
+            if any(part.lower() == ".git" for part in target.relative_to(root).parts):
+                continue
+            exists = target.exists() and target.is_file() and not target.is_symlink()
+            old_bytes = target.read_bytes() if exists else b""
+            old_text = old_bytes.decode("utf-8", errors="replace") if exists else ""
+            if ch["action"] == "delete":
+                if exists:
+                    target.unlink()
+                    _record_run_change(run, helper, root, rel, True, old_bytes, b"", old_text, "")
+                continue
+            new_bytes = ch["bytes"]
+            new_text = ch["text"]
+            if exists and new_bytes == old_bytes:
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            handle = tempfile.NamedTemporaryFile(dir=target.parent, delete=False)
+            temp = Path(handle.name)
+            try:
+                with handle:
+                    handle.write(new_bytes)
+                if exists:
+                    shutil.copymode(target, temp)
+                os.replace(temp, target)
+            finally:
+                temp.unlink(missing_ok=True)
+            _record_run_change(run, helper, root, rel, exists, old_bytes, new_bytes, old_text, new_text)
+    return conflicts
+
+
 def _team_flow(run: dict) -> None:
     skills_directory = None
+    helper_worktrees: list[tuple[dict, dict]] = []
     try:
         members = run["members"]
         if run.get("importedSkills") and any(member["id"] not in LOCAL_TEAM_NAMES and member["id"] != "or"
@@ -4536,14 +4911,39 @@ def _team_flow(run: dict) -> None:
             h["task"] = tasks[h["id"]]
         if run.get("stopped"):
             return
-        # 2. Helpers work in parallel.
+        # 2. Helpers work in parallel (using isolated Git worktrees when 2+ writable helpers run in a Git repo).
         jobs = []
         for helper in helpers:
             if lead["id"] in LOCAL_TEAM_NAMES and not local_internet_enabled() and helper["id"] not in LOCAL_TEAM_NAMES:
                 helper.update(status="error", error="Der Internetzugang des lokalen Leiters ist ausgeschaltet.")
             else:
                 jobs.append((helper, f"{tasks[helper['id']]}\n\n(Teil des Gesamtauftrags: {run['task']})"))
+
+        writable_helpers = [
+            h for h, _ in jobs
+            if _member_permissions(h, run).get("write") != "none"
+        ]
+        if GIT_WORKTREES is not None and len(writable_helpers) >= 2 and GIT_WORKTREES.can_use_worktrees(Path(run["folder"])):
+            for helper in writable_helpers:
+                try:
+                    wt_info = GIT_WORKTREES.create_helper_worktree(
+                        Path(run["folder"]), run.get("id") or "run", helper["id"], WORKTREES_DIR,
+                    )
+                    helper["_worktree"] = str(wt_info["path"])
+                    helper_worktrees.append((helper, wt_info))
+                    _member_event(helper, "status", "Isolierter Git-Worktree aktiv", wt_info["path"].name)
+                except Exception as exc:  # noqa: BLE001
+                    log("git worktree create", exc)
+            if helper_worktrees:
+                run.setdefault("projectPolicy", {})["worktreesUsed"] = len(helper_worktrees)
+
         _parallel(run, jobs)
+        worktree_conflicts: list[dict] = []
+        if helper_worktrees and not run.get("stopped"):
+            worktree_conflicts = _apply_worktree_results(run, helper_worktrees)
+            if worktree_conflicts:
+                conflict_paths = ", ".join(c["path"] for c in worktree_conflicts)
+                _member_event(lead, "guard", f"Worktree-Konflikt ({len(worktree_conflicts)} Datei(en))", conflict_paths)
         if run.get("stopped"):
             return
         # 3. The lead brings the results together (and takes over immediately if a helper failed/looped).
@@ -4563,19 +4963,35 @@ def _team_flow(run: dict) -> None:
             "\n".join(f"- {item['path']} ({item.get('memberName') or item.get('memberId')})" for item in touched)
             if touched else ""
         )
+        conflict_note = ""
+        if worktree_conflicts:
+            blocks = []
+            for c in worktree_conflicts:
+                parts = [f"Konflikt-Datei `{c['path']}` (wurde NICHT überschrieben – bitte gezielt zusammenführen):"]
+                for v in c["variants"]:
+                    parts.append(f"--- Vorschlag von {v['memberName']} ({v['action']}) ---\n{v['diff']}")
+                blocks.append("\n".join(parts))
+            conflict_note = "\n\nWORKTREE-KONFLIKTE:\n" + "\n\n".join(blocks)
         takeover_note = (
             "\n\nWICHTIG: Mindestens ein Helfer wurde wegen einer Endlosschleife oder eines Fehlers abgebrochen. "
             "Prüfe kurz, was im Projektordner schon vorhanden ist, übernimm den offenen Teil selbstständig direkt mit deinen Werkzeugen "
             "und liefere dem Nutzer das komplette fertige Ergebnis."
             if failed_helpers else ""
         )
-        _work(run, lead, f"Nachricht des Nutzers:\n{run['task']}\n\nErgebnisse deiner Helfer:\n{results}{touched_note}{takeover_note}\n\n"
+        _work(run, lead, f"Nachricht des Nutzers:\n{run['task']}\n\nErgebnisse deiner Helfer:\n{results}{touched_note}{conflict_note}{takeover_note}\n\n"
                          "Prüfe die Ergebnisse, führe sie zusammen und antworte dem Nutzer mit dem fertigen Ergebnis.")
     except Exception as error:
         for member in run["members"]:
             if member["status"] in ("running", "waiting"):
                 member.update(status="error", error=str(error)[:400])
     finally:
+        for helper, wt_info in helper_worktrees:
+            helper.pop("_worktree", None)
+            if GIT_WORKTREES is not None:
+                try:
+                    GIT_WORKTREES.cleanup_worktree(wt_info["root"], wt_info["path"], wt_info.get("links"))
+                except Exception as error:  # noqa: BLE001
+                    log("git worktree cleanup", error)
         if skills_directory is not None:
             try:
                 skills_directory.cleanup()
@@ -4697,7 +5113,7 @@ def team_start(body: dict) -> dict:
 
 def team_public(run: dict) -> dict:
     return {k: v for k, v in run.items() if k not in ("openrouterKey", "importedSkills", "skillsIndex", "models", "pick", "history", "stopped", "_testCount", "_shellCount", "_fileClaims")} | {
-        "members": [{k: v for k, v in m.items() if k not in ("pid", "_testDenied", "_shellDenied")} for m in run["members"]]}
+        "members": [{k: v for k, v in m.items() if k not in ("pid", "_testDenied", "_shellDenied", "_worktree")} for m in run["members"]]}
 
 
 def team_delete(chat_id: str) -> dict:

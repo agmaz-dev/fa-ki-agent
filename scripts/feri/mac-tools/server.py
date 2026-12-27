@@ -63,9 +63,10 @@ mcp = MCPServer(
     title="Mac-Werkzeuge",
     instructions=(
         "Werkzeuge für den Mac des Nutzers (macOS). Befehle laufen als der Nutzer. "
-        "Nutze für Projektbefehle (git status/diff/log, Tests, Typecheck, Build) bevorzugt projekt_befehl "
+        "Nutze für große Repositories dateien_suchen (Glob/Dateinamen ohne 120-Dateien-Grenze) und "
+        "für Projektbefehle (git status/diff/log, Tests, Typecheck, Build, sichere Ausgabefilter wie | head) bevorzugt projekt_befehl "
         "(Sandbox + Projektregeln in .fa-ki-agent.json + Freigabe) und projekt_regeln. "
-        "Nutze code_intelligenz (status, diagnose, definition, referenzen, info) für LSP-Typprüfung (inkl. node_modules), "
+        "Nutze code_intelligenz (status, diagnose, definition, referenzen, info) für warme LSP-Typprüfung (inkl. node_modules), "
         "Gehe-zu-Definition und Referenzen in TypeScript, JavaScript, Python, Swift, Go und Rust. "
         "Für gezielte Code-Änderungen nutze stelle_ersetzen statt ganze Dateien neu zu schreiben. "
         "Vor Löschen, Überschreiben oder Installieren den Nutzer fragen. "
@@ -88,7 +89,7 @@ def _cut(text: str) -> str:
     return text[:keep] + notice.format(omitted=omitted)
 
 
-def _request_chat_shell_approval(folder: Path, command: str, needs_write: bool) -> str:
+def _request_chat_shell_approval(folder: Path, command: str, needs_write: bool, rule_command: str = "") -> str:
     """Ask the running desktop UI via local-ai's approval hub for an explicit decision."""
     try:
         token = LOCAL_AI_TOKEN_FILE.read_text(encoding="utf-8").strip()
@@ -100,6 +101,7 @@ def _request_chat_shell_approval(folder: Path, command: str, needs_write: bool) 
         "source": "chat",
         "folder": str(folder),
         "command": command,
+        "ruleCommand": rule_command or command,
         "needsWrite": bool(needs_write),
     }).encode("utf-8")
     conn = http.client.HTTPConnection("127.0.0.1", LOCAL_AI_PORT, timeout=190)
@@ -168,9 +170,89 @@ def code_intelligenz(aktion: str = "status", ordner: str = "~", pfad: str = "", 
     return _cut(json.dumps(result, ensure_ascii=False, indent=2))
 
 
+SKIP_SEARCH_DIRS = {".git", "node_modules", ".next", "__pycache__", ".venv", "venv", "dist", "build", "coverage", ".turbo"}
+
+
+@mcp.tool()
+def dateien_suchen(ordner: str = "~", muster: str = "*", pfad: str = "", ab: int = 0, anzahl: int = 100) -> str:
+    """Sucht Dateien in einem Projektordner per Glob- oder Dateinamenmuster (z. B. '*.tsx', 'apps/**/*.ts') mit Seitennavigation."""
+    import fnmatch
+    from pathlib import PurePosixPath
+    import time as _time
+
+    root = _path(ordner)
+    if not root.is_dir():
+        return f"Fehler: Ordner nicht gefunden: {ordner}"
+    target = root
+    if pfad.strip():
+        cand = (root / pfad.strip()).resolve()
+        try:
+            rel_t = cand.relative_to(root)
+        except ValueError:
+            return f"Fehler: Unterordner liegt außerhalb des Projekts: {pfad}"
+        if not cand.is_dir() or any(p.startswith(".") or p in SKIP_SEARCH_DIRS for p in rel_t.parts):
+            return f"Fehler: Sichtbaren Projektordner wählen: {pfad}"
+        target = cand
+
+    pat = (muster or "*").strip() or "*"
+    offset = max(0, int(ab or 0))
+    limit = max(1, min(200, int(anzahl or 100)))
+    matches: list[str] = []
+    scanned = 0
+    deadline = _time.monotonic() + 4.0
+    stopped = False
+
+    def match_rel(rel_posix: str, name: str) -> bool:
+        if pat == "*":
+            return True
+        if "/" not in pat:
+            return fnmatch.fnmatchcase(name, pat) or fnmatch.fnmatchcase(rel_posix, pat)
+        if "**" in pat:
+            try:
+                if PurePosixPath(rel_posix).match(pat):
+                    return True
+            except ValueError:
+                pass
+            if fnmatch.fnmatchcase(rel_posix, pat.replace("**/", "")):
+                return True
+        return fnmatch.fnmatchcase(rel_posix, pat)
+
+    for directory, dirs, files in os.walk(target):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in SKIP_SEARCH_DIRS)
+        if _time.monotonic() > deadline or scanned >= 15_000:
+            stopped = True
+            break
+        for fname in sorted(files):
+            if _time.monotonic() > deadline or scanned >= 15_000:
+                stopped = True
+                break
+            if fname.startswith(".") or fname.lower().endswith((".key", ".pem", ".p12")):
+                continue
+            p = Path(directory) / fname
+            if p.is_symlink() or not p.is_file():
+                continue
+            scanned += 1
+            rel = str(p.relative_to(root)).replace("\\", "/")
+            if match_rel(rel, fname):
+                matches.append(rel)
+
+    if not matches:
+        return f"Keine passenden Dateien gefunden (Muster: {pat}, {scanned} Dateien geprüft)."
+    total = len(matches)
+    page = matches[offset:offset + limit]
+    if not page:
+        return f"Keine weiteren Dateien ab Position {offset} (insgesamt {total} Treffer)."
+    lines = [f"Gefundene Dateien ({offset + 1}-{offset + len(page)} von {total}, Muster: {pat}):", *page]
+    if offset + len(page) < total:
+        lines.append(f"Weitere Treffer vorhanden – mit ab={offset + len(page)} weiterblättern oder pfad/muster eingrenzen.")
+    if stopped:
+        lines.append(f"Hinweis: Scan bei {scanned} Dateien begrenzt.")
+    return _cut("\n".join(lines))
+
+
 @mcp.tool()
 def projekt_befehl(befehl: str, ordner: str = "~", zeitlimit_sekunden: int = 90) -> str:
-    """Führt einen sicheren Projektbefehl (z. B. git status/diff, npm test, pytest, tsc) offline in der Sandbox mit Projektregeln aus."""
+    """Führt einen sicheren Projektbefehl (z. B. git status/diff, git log | head -n 20, npm test, make, pytest, tsc) in der Sandbox mit Projektregeln aus."""
     root = _path(ordner)
     if not root.is_dir():
         return f"Fehler: Ordner nicht gefunden: {ordner}"
@@ -188,8 +270,10 @@ def projekt_befehl(befehl: str, ordner: str = "~", zeitlimit_sekunden: int = 90)
     decision = verdict["decision"]
     if decision == "deny":
         return f"Gesperrt: {verdict['reason']}"
+    normalized_cmd = " ".join(verdict["argv"])
+    display_cmd = verdict.get("displayCommand") or normalized_cmd
     if decision == "ask":
-        approval = _request_chat_shell_approval(root, " ".join(verdict["argv"]), verdict["needsWrite"])
+        approval = _request_chat_shell_approval(root, display_cmd, verdict["needsWrite"], normalized_cmd)
         if approval == "unavailable":
             return (
                 "Freigabe erforderlich, aber der lokale Freigabe-Dienst ist nicht erreichbar. "
@@ -199,12 +283,27 @@ def projekt_befehl(befehl: str, ordner: str = "~", zeitlimit_sekunden: int = 90)
             return "Befehl vom Nutzer nicht freigegeben."
     try:
         resolved = SHELL_POLICY.resolve_safe_argv(verdict["argv"], root)
-        outcome = SHELL_POLICY.run_sandboxed_command(
-            resolved,
-            root,
-            allow_project_write=bool(verdict["needsWrite"]),
-            timeout=max(1, min(int(zeitlimit_sekunden), 180)),
-        )
+        pipe_argv = verdict.get("pipeArgv")
+        resolved_pipe = SHELL_POLICY.resolve_safe_argv(pipe_argv, root) if pipe_argv else None
+        allow_net = bool(verdict.get("needsNetwork")) and internet_allowed
+        timeout = max(1, min(int(zeitlimit_sekunden), 180))
+        if resolved_pipe is not None:
+            outcome = SHELL_POLICY.run_sandboxed_pipeline(
+                resolved,
+                resolved_pipe,
+                root,
+                allow_project_write=bool(verdict["needsWrite"]),
+                allow_network=allow_net,
+                timeout=timeout,
+            )
+        else:
+            outcome = SHELL_POLICY.run_sandboxed_command(
+                resolved,
+                root,
+                allow_project_write=bool(verdict["needsWrite"]),
+                allow_network=allow_net,
+                timeout=timeout,
+            )
     except (ValueError, OSError, RuntimeError) as exc:
         return f"Fehler beim Ausführen: {exc}"
     header = f"Exit-Code {outcome['exit']}" + (f" ({outcome['reason']})" if outcome.get("reason") else "")

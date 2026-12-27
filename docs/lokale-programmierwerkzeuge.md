@@ -6,17 +6,22 @@ Wähle einen Projektordner und ausschließlich lokale Modelle. Schreibe zum Beis
 
 > /plan Zeige mir, wo die Wartezeit berechnet wird. Nenne Dateien, Zeilen und die betroffenen Tests.
 
-Die Projektwerkzeuge bleiben dabei schreibgeschützt. Anhänge und externe Agenten sind bei diesem Befehl gesperrt. Die Übersicht (`projekt_uebersicht`) erfasst bis zu 60 Dateien mit insgesamt 2 MiB und maximal 512 KiB je Datei. Sie listet Symbole auf oberster Ebene und direkte Importe für Python, JavaScript, TypeScript, JSX und TSX. Für größere Projekte einen Unterordner angeben.
+Die Projektwerkzeuge bleiben dabei schreibgeschützt. Anhänge und externe Agenten sind bei diesem Befehl gesperrt.
+
+Für **große Repositories (500–10.000+ Dateien)** stehen drei abgestimmte Analyse-Werkzeuge ohne 120-Dateien-Blindflug bereit:
+- **`dateien_suchen` (im Team & im normalen Chat, auch offline):** schnelle Glob- und Dateinamensuche (`*.tsx`, `apps/**/*.ts`, `*auth*`) über bis zu 15.000 Dateien mit Seitennavigation (`ab`, `anzahl`).
+- **`projekt_suchen`:** nutzt automatisch `rg` (ripgrep), wenn installiert (mit Python-Fallback bis 128 MiB), unterstützt Unterordner (`pfad`), Glob-Muster (`muster`) und Seitennavigation (`ab_treffer`, `anzahl`).
+- **`projekt_uebersicht`:** kartiert bis zu **240 Dateien** (4 MiB, 512 KiB je Datei) direkt mit Symbolen und Importen und hängt bei größeren Repos automatisch eine **vollständige Unterordner-Zählung** aller weiteren Code-Dateien an (bis 10.000 Pfade), damit kein Modul unsichtbar bleibt.
 
 Zusätzlich prüft `typen_pruefen` statisch und offline ohne Code-Ausführung:
 - **TypeScript / JavaScript / JSX / TSX:** echte semantische Typprüfung über die mitgelieferte TypeScript-Compiler-API (`ts.createProgram` im reinen In-Memory-Host, sowie automatisches Upgrade auf den schreibgeschützten **TypeScript LanguageService** sobald `node_modules/` im Projekt vorhanden ist). Erkennt u. a. Typfehler (`TS2322`), falsche Argumente (`TS2345`/`TS2554`), unbekannte Eigenschaften (`TS2339`), defekte relative Importe (`TS2307`) und fehlende/falsche Typen aus `node_modules/**/*.d.ts` (Compiler-Plugins werden strikt ignoriert).
 - **Python:** statische AST-Semantikanalyse für unbekannte Bezeichner (`PY_UNDEFINED`), fehlerhafte relative Projekt-Importe (`PY_IMPORT`), falsche Funktionsargumente (`PY_CALL`), ungültigen Kontrollfluss (`PY_CONTROL`) und doppelte Definitionen (`PY_DUPLICATE`).
-- **Echte LSP-Code-Intelligenz (`code_intelligenz`, im normalen Chat & im Team, auch offline):**
+- **Echte, warme LSP-Code-Intelligenz (`code_intelligenz`, im normalen Chat & im Team, auch offline):**
   - Aktionen: `status`, `diagnose`, `definition` (Gehe-zu-Definition), `referenzen` (alle projektweiten Verwendungen) und `info` (Hover-Signatur & Dokumentation) via `pfad` + `symbol` oder 1-basierter `zeile`/`spalte`.
-  - **TypeScript / JavaScript:** direkt eingebaut über `ts.createLanguageService` (`source-map.cjs --lsp`), liest `tsconfig.json` (ohne Plugins) und `node_modules/**/*.d.ts` schreibgeschützt ohne Zusatzinstallation.
-  - **Python, Swift, Go & Rust:** echter JSON-RPC-LSP-Client über `stdio` für lokal installierte Server (`pyright-langserver`, `basedpyright-langserver`, `pylsp`, `sourcekit-lsp`, `gopls`, `rust-analyzer`); für Python steht ohne installierten Server automatisch ein eingebauter AST-Fallback für Definitionen, Referenzen, Hover und Diagnosen bereit.
+  - **Persistente Hintergrund-Daemons (`--lsp-daemon` & JSON-RPC-Pool):** Sowohl der eingebaute TypeScript LanguageService (`source-map.cjs --lsp-daemon`, bis 400 Projektdateien, automatische Snapshot-Invalidierung bei Dateiänderungen) als auch externe JSON-RPC-LSPs (`pyright-langserver`, `basedpyright-langserver`, `pylsp`, `sourcekit-lsp`, `gopls`, `rust-analyzer` mit `didOpen`/`didChange`-Synchronisation) bleiben warm im Speicher (Folgeabfragen in ~20–60 ms) und beenden sich automatisch nach 10 Minuten Leerlauf (`LSP_IDLE_SECONDS = 600`) oder beim Dienst-Ende.
+  - Für Python steht ohne installierten Server automatisch ein eingebauter AST-Fallback für Definitionen, Referenzen, Hover und Diagnosen bereit.
 
-## Rollen, sichtbare Rechte & parallele Bearbeitung
+## Rollen, isolierte Git-Worktrees & parallele Bearbeitung
 
 Für jeden eingeschalteten Agenten lässt sich im Team- oder Einzelmodus eine Fachrolle wählen. Die effektiven Rechte werden sowohl in der Auswahl als auch direkt in der Antwort sichtbar angezeigt und serverseitig erzwungen:
 
@@ -27,12 +32,14 @@ Für jeden eingeschalteten Agenten lässt sich im Team- oder Einzelmodus eine Fa
 - **Tests (`test`):** Lesen, Typprüfung, freigegebene Tests und Schreibrecht ausschließlich für Testdateien (`test_*.py`, `*_test.py`, `*.test.*`, `*.spec.*`, `tests/`, `__tests__/`).
 - **Review (`review`):** Nur Lesen, Suche, Übersicht, Syntax- und Typprüfung. Kein Schreiben, keine Tests.
 
-Arbeiten mehrere Helfer gleichzeitig im selben Auftrag, verhindert eine Dateisperre pro Auftrag (`_fileClaims`) zusammen mit der SHA-256-Lesekontrolle, dass zwei Helfer gleichzeitig dieselbe Datei überschreiben. Der Leiter erhält zusätzlich die Übersicht aller geänderten Dateien je Helfer.
+- **Echte isolierte Git-Worktrees (`scripts/feri/git_worktrees.py`):** Arbeiten 2 oder mehr schreibberechtigte Helfer parallel in einem Git-Repository, erhält jeder Helfer automatisch einen eigenen isolierten Git-Worktree unter `~/.local/share/fa-ki-agent/local-ai/worktrees/<runId>/` (inkl. Übernahme laufender ungesicherter Nutzer-Änderungen als Baseline und read-only Symlinks für `node_modules`/`.venv`). Nach Abschluss werden konfliktfreie Änderungen atomar zurück in den Projektordner übertragen und vollständig in der persistenten Diff-Historie protokolliert. Bearbeiten zwei Helfer dieselbe Datei unterschiedlich, wird nichts still überschrieben – stattdessen erhält der Leiter beide Diffs als expliziten `WORKTREE-KONFLIKT` zur sauberen Zusammenführung. Alle Worktrees werden im `finally`-Block automatisch entfernt und aufgeräumt.
+- **Dateisperre als Fallback:** In Nicht-Git-Ordnern oder bei einzelnen Helfern verhindert weiterhin die Dateisperre pro Auftrag (`_fileClaims`) zusammen mit der SHA-256-Lesekontrolle Schreibkonflikte.
 
 ## Live-Aktivität & automatischer Endlosschleifen-Wächter
 
 - **Aufklappbarer Live-Aktivitäts-Spalt (`TeamView`):** Während Leiter oder Helfer arbeiten, zeigt jede Karte in Echtzeit (Polling alle 750 ms) die ausgeführten Werkzeuge samt Dateipfad/Ergebnis, laufende Gedankengänge (`liveThink`) sowie gestreamte Ausgaben (`liveText`). Nach Abschluss faltet sich der Spalt kompakt zusammen und bleibt jederzeit einsehbar.
 - **Automatischer Endlosschleifen-Wächter (`StreamLoopError`):** `_streamed_team_reply` erkennt wiederholte Denk- oder Textschleifen sowie ausufernde ungeschlossene `<think>`-Blöcke und zu lange Helfer-Einzelschritte (`150 s` bzw. ~16k Denkzeichen) frühzeitig, beendet den hängenden Stream sofort sauber und übergibt direkt mit ausdrücklichem Übernahmehinweis an den Leiter.
+- **Lange 64–100-Schritt-Aufträge & Prefix-Cache-schonende Kompaktierung:** Das Standard-Schrittlimit liegt bei **64 Schritten** (konfigurierbar bis **100** über `maxSteps` in `.fa-ki-agent.json`). Überschreiten gesammelte Werkzeug-Ausgaben 64.000 Zeichen, kompaktiert `_compact_agent_messages` ältere Ausgaben einmalig im Stapel (letzte 6 Nachrichten bleiben unberührt), sodass oMLX-Prefix-Caches bei normalen Aufgaben zu 100 % warm bleiben und lange Refactorings stabil durchlaufen.
 
 ## Dauerhafte Änderungshistorie, Diff-Ansicht & Git-Schutz
 
@@ -44,23 +51,23 @@ Jede Dateiänderung eines Auftrags wird als Diff (`+`/`-` Zeilen) samt SHA-256-P
 
 ## Sichere Projekt-Shell & Projektregeln (Chat & Agenten)
 
-Sowohl im **normalen Chat** (über die Mac-Werkzeuge `projekt_befehl`, `projekt_regeln` und `stelle_ersetzen` – auch im Offline-Modus) als auch im **Agenten-/Team-Modus** gilt dieselbe gemeinsame Regel-Engine (`scripts/feri/shell_policy.py`) mit optionaler Projektdatei **`.fa-ki-agent.json`**:
+Sowohl im **normalen Chat** (über die Mac-Werkzeuge `dateien_suchen`, `projekt_befehl`, `projekt_regeln` und `stelle_ersetzen` – auch im Offline-Modus) als auch im **Agenten-/Team-Modus** gilt dieselbe gemeinsame Regel-Engine (`scripts/feri/shell_policy.py`) mit optionaler Projektdatei **`.fa-ki-agent.json`**:
 
 ```json
 {
   "shell": {
     "allow": ["npm run typecheck", "pytest"],
-    "ask": ["npm test", "npm run build"],
+    "ask": ["npm test", "npm run build", "make", "git commit"],
     "deny": ["npm run deploy"]
   },
-  "maxSteps": 24
+  "maxSteps": 64
 }
 ```
 
-- **Automatisch erlaubt (lesend, offline in `sandbox-exec`):** `git status`, `git diff`, `git log`, `git branch`, `git show`, `rg`, `grep`, `wc`, `ls`, `head`, `tail`, `cat`.
-- **Freigabepflichtig im Chat und im Team:** `npm test`, `npm run build`, `npm run typecheck`, `pytest`, `tsc --noEmit`, `vitest`, `cargo test`, `go test` usw. Direkt im Chat- oder Teamfenster lässt sich jede Anfrage **Einmal ausführen**, **Für Projekt erlauben** (schreibt in `.fa-ki-agent.json`), **Ablehnen** oder **Immer sperren**.
-- **Hart gesperrt (nicht überschreibbar):** Shell-Verkettungen (`;`, `&&`, `||`, `|`, `$(...)`, Umleitungen), `sudo`, `rm`, `git push`, `git reset --hard`, `python -c`, `node -e` sowie gesperrte Einträge aus `shell.deny` (greift auch bei `befehl_ausfuehren` im normalen Chat).
-- **Projektanweisungen:** Vorhandene `AGENTS.md` oder `CLAUDE.md` im Projektstamm werden automatisch eingelesen. Das Werkzeug-Schrittlimit liegt bei 24 Schritten (konfigurierbar bis 40 via `maxSteps`), die Übersicht/Typprüfung erfasst bis zu 120 Dateien.
+- **Automatisch erlaubt (lesend, offline in `sandbox-exec`):** `git status`, `git diff`, `git log`, `git branch`, `git show`, `rg`, `grep`, `wc`, `ls`, `head`, `tail`, `cat`, `sort` (ohne `-o`), `uniq`, `cut` sowie sichere **einstufige lesende Ausgabe-Pipes** ohne Shell-Interpreter (z. B. `git log --oneline | head -n 20`, `rg foo | wc -l`; Filter-Allowlist: `head`, `tail`, `wc`, `grep`, `rg`, `sort`, `uniq`, `cut`).
+- **Freigabepflichtig im Chat und im Team:** `npm test`, `npm run build`, `npm run typecheck`, `make`, `pytest`, `tsc --noEmit`, `vitest`, `cargo test`, `go test`, lokale Git-Schreibbefehle (`git add`, `git commit`, `git checkout`/`switch` ohne `--force`, `git stash` ohne `drop`/`clear`, `git merge`, `git cherry-pick`) sowie Paketinstallationen (`npm ci`, `npm install`, `pnpm add`, `yarn install`, `uv sync`) **nur bei aktiviertem Internet** und expliziter Nutzerfreigabe (Schreibzugriff bleibt in `sandbox-exec` strikt auf Projektordner + Temp begrenzt, `~/.local/share/fa-ki-agent` bleibt verborgen). Direkt im Chat- oder Teamfenster lässt sich jede Anfrage **Einmal ausführen**, **Für Projekt erlauben** (schreibt in `.fa-ki-agent.json`), **Ablehnen** oder **Immer sperren**.
+- **Hart gesperrt (nicht überschreibbar):** Shell-Verkettungen (`;`, `&&`, `||`, mehrstufige Pipes, Pipes auf Shells/Schreibbefehle, `$(...)`, Umleitungen `>`/`<`), `sudo`, `rm`, `git push`, `git reset --hard`, `git clean`, `git checkout --force`, `git stash drop`, `npm publish`, `python -c`, `node -e` sowie gesperrte Einträge aus `shell.deny` (greift auch bei `befehl_ausfuehren` im normalen Chat).
+- **Projektanweisungen:** Vorhandene `AGENTS.md` oder `CLAUDE.md` im Projektstamm werden automatisch eingelesen. Das Werkzeug-Schrittlimit liegt bei **64 Schritten** (konfigurierbar 12–100 via `maxSteps`).
 
 ## Ändern und testen
 

@@ -26,10 +26,15 @@ MAX_RULES_BYTES = 64 * 1024
 MAX_INSTRUCTIONS_CHARS = 4_000
 DEFAULT_SHELL_TIMEOUT = 90
 MAX_SHELL_OUTPUT = 12_000
+DEFAULT_MAX_STEPS = 64
+MIN_MAX_STEPS = 12
+MAX_MAX_STEPS = 100
 
-# Shell chaining, piping, redirection, and subshell operators are always rejected so
+# Shell chaining, redirection, and subshell operators are always rejected so
 # commands run strictly as argv without a shell interpreter.
-FORBIDDEN_META_RE = re.compile(r"(?:&&|\|\||[;|`<>]|\$\(|\r|\n|\x00)")
+# Single read-only output pipes to SAFE_PIPE_FILTERS are handled explicitly below (no /bin/sh).
+FORBIDDEN_META_RE = re.compile(r"(?:&&|\|\||[;`<>]|\$\(|\r|\n|\x00)")
+FORBIDDEN_RULE_META_RE = re.compile(r"(?:&&|\|\||[;|`<>]|\$\(|\r|\n|\x00)")
 
 # Destructive, privilege-escalation, interpreter-eval, and network exfiltration binaries
 # that can NEVER be auto-allowed by any project rule.
@@ -44,21 +49,28 @@ HARD_DENY_BINS = {
 # Explicit allowlist of safe developer executables for projekt_befehl.
 SAFE_SHELL_BINS = {
     "git", "npm", "npx", "pnpm", "yarn", "node", "python", "python3",
-    "pytest", "uv", "tsc", "eslint", "vitest", "cargo", "go", "swift",
-    "rg", "grep", "find", "wc", "ls", "cat", "head", "tail",
+    "pytest", "uv", "tsc", "eslint", "vitest", "cargo", "go", "swift", "make",
+    "rg", "grep", "find", "wc", "ls", "cat", "head", "tail", "sort", "uniq", "cut",
 }
+
+# Read-only stdout filters permitted as the right-hand side of a single safe pipe (no shell interpreter).
+# Intentionally excludes 'cat' and any shell/writer binary.
+SAFE_PIPE_FILTERS = {"head", "tail", "wc", "grep", "rg", "sort", "uniq", "cut"}
 
 # Read-only git subcommands that never modify the repository or contact remotes.
 GIT_READONLY_SUBS = {"status", "diff", "log", "branch", "show", "rev-parse", "ls-files", "shortlog", "describe", "tag"}
+# Local-only git write commands allowed ONLY after explicit user approval (decision="ask").
+GIT_LOCAL_WRITE_SUBS = {"add", "commit", "checkout", "switch", "stash", "merge", "cherry-pick"}
 GIT_HARD_DENY_SUBS = {"push", "reset", "clean", "config", "remote", "gc", "filter-branch", "filter-repo", "submodule"}
 GIT_NETWORK_SUBS = {"fetch", "pull", "clone", "ls-remote"}
 
-# Package-manager subcommands that are always blocked or require network.
+# Package-manager subcommands that are always blocked or require network + explicit approval.
 PKG_HARD_DENY_SUBS = {"publish", "login", "adduser", "logout", "token", "config", "exec", "dlx"}
 PKG_NETWORK_SUBS = {"install", "i", "ci", "add", "update", "upgrade", "up", "audit", "outdated"}
+PKG_APPROVED_INSTALL_SUBS = {"install", "i", "ci", "add"}
 
 # Read-only inspection commands auto-allowed by default unless denied by project rules.
-DEFAULT_READONLY_BINS = {"ls", "wc", "rg", "grep", "head", "tail", "cat"}
+DEFAULT_READONLY_BINS = {"ls", "wc", "rg", "grep", "head", "tail", "cat", "sort", "uniq", "cut"}
 
 # Commands that may legitimately write build outputs inside the project root when approved.
 BUILD_WRITE_SIGNATURES = {
@@ -71,12 +83,13 @@ BUILD_WRITE_SIGNATURES = {
     ("go", "build"),
     ("swift", "build"),
     ("tsc",),
+    ("make",),
 }
 
 
 def load_project_rules(root: Path) -> dict:
     """Load optional per-project rules from .fa-ki-agent.json (read-only, skips symlinks)."""
-    defaults = {"path": None, "shell": {"allow": [], "ask": [], "deny": []}, "maxSteps": 24}
+    defaults = {"path": None, "shell": {"allow": [], "ask": [], "deny": []}, "maxSteps": DEFAULT_MAX_STEPS}
     if not root.is_dir():
         return defaults
     for filename in RULES_FILENAMES:
@@ -99,11 +112,11 @@ def load_project_rules(root: Path) -> dict:
                 str(x).strip()[:200] for x in (items if isinstance(items, list) else [])
                 if isinstance(x, str) and x.strip()
             ][:50]
-        max_steps = raw.get("maxSteps", 24)
+        max_steps = raw.get("maxSteps", DEFAULT_MAX_STEPS)
         try:
-            max_steps = max(12, min(40, int(max_steps)))
+            max_steps = max(MIN_MAX_STEPS, min(MAX_MAX_STEPS, int(max_steps)))
         except (TypeError, ValueError):
-            max_steps = 24
+            max_steps = DEFAULT_MAX_STEPS
         return {"path": str(candidate), "shell": shell, "maxSteps": max_steps}
     return defaults
 
@@ -113,7 +126,7 @@ def save_project_shell_rule(root: Path, bucket: str, command: str) -> dict:
     if bucket not in ("allow", "deny"):
         raise ValueError("Regeltyp muss 'allow' oder 'deny' sein.")
     clean = " ".join(command.strip().split())
-    if not clean or len(clean) > 200 or FORBIDDEN_META_RE.search(clean):
+    if not clean or len(clean) > 200 or FORBIDDEN_RULE_META_RE.search(clean):
         raise ValueError("Ungültiges Befehlsmuster für Projektregel.")
     if bucket == "allow":
         check = evaluate_hard_deny(clean)
@@ -182,6 +195,38 @@ def _matches_rule(command: str, argv: list[str], patterns: list[str]) -> str | N
     return None
 
 
+def _split_single_pipe(command: str) -> tuple[str, str | None] | None:
+    """Split at most one unquoted '|' operator. Returns None if syntax is invalid or >1 pipe exists."""
+    quote: str | None = None
+    escaped = False
+    pipe_positions: list[int] = []
+    for idx, ch in enumerate(command):
+        if escaped:
+            escaped = False
+            continue
+        if ch == "\\" and quote != "'":
+            escaped = True
+            continue
+        if quote:
+            if ch == quote:
+                quote = None
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+        elif ch == "|":
+            pipe_positions.append(idx)
+    if not pipe_positions:
+        return command, None
+    if len(pipe_positions) > 1:
+        return None
+    pos = pipe_positions[0]
+    left = command[:pos].strip()
+    right = command[pos + 1:].strip()
+    if not left or not right:
+        return None
+    return left, right
+
+
 def evaluate_hard_deny(command: str) -> str | None:
     """Check if a raw shell command violates non-overridable destructive/injection safety rules."""
     if not isinstance(command, str) or not command.strip():
@@ -204,6 +249,23 @@ def evaluate_hard_deny(command: str) -> str | None:
     ):
         if needle in lowered:
             return msg
+    return None
+
+
+def _check_pipe_filter_argv(argv: list[str]) -> str | None:
+    if not argv:
+        return "Pipe-Ziel fehlt."
+    exe = Path(argv[0]).name.lower()
+    if "/" in argv[0] or "\\" in argv[0]:
+        return "Pipe-Filter darf keinen Pfad enthalten."
+    if exe not in SAFE_PIPE_FILTERS:
+        return (
+            f"Pipe-Ziel '{exe}' ist gesperrt. Erlaubte lesende Ausgabefilter: "
+            f"{', '.join(sorted(SAFE_PIPE_FILTERS))}."
+        )
+    rest = argv[1:]
+    if exe == "sort" and any(a in ("-o", "--output") or a.startswith("-o") or a.startswith("--output=") for a in rest):
+        return "'sort -o' (Dateiausgabe) ist in Pipes gesperrt."
     return None
 
 
@@ -239,19 +301,26 @@ def _check_argv_hard_deny(argv: list[str], internet_allowed: bool) -> str | None
             return "Ändernde git-branch-Befehle sind gesperrt."
         if sub == "tag" and any(a in ("-d", "--delete", "-a", "-f") for a in rest[1:]):
             return "Ändernde git-tag-Befehle sind gesperrt."
+        if sub in ("checkout", "switch") and any(a in ("-f", "--force") for a in rest[1:]):
+            return f"Erzwungenes 'git {sub} --force' ist gesperrt."
+        if sub == "stash" and len(rest) >= 2 and rest[1].lower() in ("drop", "clear"):
+            return f"'git stash {rest[1]}' ist durch Sicherheitsregeln gesperrt."
         if sub in GIT_NETWORK_SUBS and not internet_allowed:
             return f"'git {sub}' ist im Offline-Modus gesperrt."
-        if sub not in GIT_READONLY_SUBS | GIT_NETWORK_SUBS:
-            return f"'git {sub or '?'}' ist für projekt_befehl nicht freigegeben (nur lesende Git-Befehle)."
+        if sub not in GIT_READONLY_SUBS | GIT_LOCAL_WRITE_SUBS | GIT_NETWORK_SUBS:
+            return f"'git {sub or '?'}' ist für projekt_befehl nicht freigegeben."
 
     if exe in ("npm", "pnpm", "yarn"):
         sub = rest[0].lower() if rest else ""
         if sub in PKG_HARD_DENY_SUBS:
             return f"'{exe} {sub}' ist durch Sicherheitsregeln gesperrt."
         if sub in PKG_NETWORK_SUBS:
-            return f"Paketinstallation ('{exe} {sub}') ist in der Offline-Sandbox gesperrt."
-        if sub not in ("test", "run", "build", "lint", "typecheck", "check", "exec-none", "--version"):
-            return f"'{exe} {sub or '?'}' ist nicht freigegeben (erlaubt: test, run <script>, build, lint, typecheck)."
+            if sub not in PKG_APPROVED_INSTALL_SUBS:
+                return f"'{exe} {sub}' ist in der Sandbox nicht freigegeben."
+            if not internet_allowed:
+                return f"Paketinstallation ('{exe} {sub}') ist im Offline-Modus gesperrt."
+        elif sub not in ("test", "run", "build", "lint", "typecheck", "check", "--version"):
+            return f"'{exe} {sub or '?'}' ist nicht freigegeben (erlaubt: test, run <script>, build, lint, typecheck, install/ci bei aktivem Internet)."
 
     if exe == "npx":
         cleaned = [a for a in rest if a != "--no-install"]
@@ -263,11 +332,21 @@ def _check_argv_hard_deny(argv: list[str], internet_allowed: bool) -> str | None
         if any(a in ("-exec", "-execdir", "-ok", "-okdir", "-delete") for a in rest):
             return "'find' mit -exec oder -delete ist gesperrt."
 
+    if exe == "sort":
+        if any(a in ("-o", "--output") or a.startswith("-o") or a.startswith("--output=") for a in rest):
+            return "'sort -o' (Dateiausgabe) ist gesperrt."
+
     if exe == "uv":
-        if not rest or rest[0] != "run":
-            return "Für uv ist nur 'uv run' mit lokalen Prüf-/Testbefehlen erlaubt."
-        if any(a.startswith("--with") for a in rest):
-            return "Netzwerk-Downloads über uv --with sind in der Sandbox gesperrt."
+        if not rest:
+            return "Für uv ist 'uv run' oder (bei aktivem Internet) 'uv sync' erlaubt."
+        if rest[0] == "sync":
+            if not internet_allowed:
+                return "'uv sync' ist im Offline-Modus gesperrt."
+        elif rest[0] == "run":
+            if any(a.startswith("--with") for a in rest):
+                return "Netzwerk-Downloads über uv --with sind in der Sandbox gesperrt."
+        else:
+            return "Für uv ist nur 'uv run' oder 'uv sync' erlaubt."
 
     return None
 
@@ -285,12 +364,31 @@ def _is_readonly_argv(argv: list[str]) -> bool:
     return False
 
 
+def _needs_network(argv: list[str]) -> bool:
+    exe = Path(argv[0]).name.lower()
+    sub = argv[1].lower() if len(argv) >= 2 else ""
+    if exe == "git" and sub in GIT_NETWORK_SUBS:
+        return True
+    if exe in ("npm", "pnpm", "yarn") and sub in PKG_APPROVED_INSTALL_SUBS:
+        return True
+    if exe == "uv" and sub == "sync":
+        return True
+    return False
+
+
 def _needs_project_write(argv: list[str]) -> bool:
     exe = Path(argv[0]).name.lower()
+    sub = argv[1].lower() if len(argv) >= 2 else ""
     sig3 = tuple(a.lower() for a in argv[:3])
     sig2 = tuple(a.lower() for a in argv[:2])
     if exe == "tsc" and "--noEmit" in argv:
         return False
+    if exe == "git" and sub in GIT_LOCAL_WRITE_SUBS | {"pull", "fetch"}:
+        return True
+    if exe in ("npm", "pnpm", "yarn") and sub in PKG_APPROVED_INSTALL_SUBS:
+        return True
+    if exe == "uv" and sub == "sync":
+        return True
     if sig3 in BUILD_WRITE_SIGNATURES or sig2 in BUILD_WRITE_SIGNATURES or (exe,) in BUILD_WRITE_SIGNATURES:
         return True
     if exe in ("npm", "pnpm", "yarn") and len(argv) >= 3 and argv[1] == "run" and "build" in argv[2].lower():
@@ -301,66 +399,88 @@ def _needs_project_write(argv: list[str]) -> bool:
 def evaluate_shell_command(command: str, root: Path, rules: dict | None = None, *,
                            internet_allowed: bool = True) -> dict:
     """Evaluate a project shell command against hard safety walls and .fa-ki-agent.json rules."""
+    empty = {"decision": "deny", "argv": [], "pipeArgv": None, "readonly": False, "needsWrite": False, "needsNetwork": False}
     if not isinstance(command, str) or not command.strip():
-        return {"decision": "deny", "reason": "Befehl fehlt.", "argv": [], "readonly": False, "needsWrite": False}
+        return {**empty, "reason": "Befehl fehlt."}
     if FORBIDDEN_META_RE.search(command):
         return {
-            "decision": "deny",
-            "reason": "Shell-Verkettungen, Pipes oder Umleitungen (;, &&, ||, |, >, <, $()) sind aus Sicherheitsgründen gesperrt. Führe jeden Befehl einzeln aus.",
-            "argv": [], "readonly": False, "needsWrite": False,
+            **empty,
+            "reason": "Shell-Verkettungen oder Umleitungen (;, &&, ||, >, <, $()) sind aus Sicherheitsgründen gesperrt. Führe jeden Befehl einzeln aus.",
         }
     hard_raw = evaluate_hard_deny(command)
     if hard_raw:
-        return {"decision": "deny", "reason": hard_raw, "argv": [], "readonly": False, "needsWrite": False}
+        return {**empty, "reason": hard_raw}
+
+    split_res = _split_single_pipe(command)
+    if split_res is None:
+        return {
+            **empty,
+            "reason": "Mehrstufige Pipes sind gesperrt. Erlaubt ist höchstens ein lesender Ausgabefilter (head, tail, wc, grep, rg, sort, uniq, cut).",
+        }
+    left_cmd, right_cmd = split_res
     try:
-        argv = shlex.split(command)
+        argv = shlex.split(left_cmd)
+        pipe_argv = shlex.split(right_cmd) if right_cmd is not None else None
     except ValueError as exc:
-        return {"decision": "deny", "reason": f"Ungültige Befehls-Syntax: {exc}", "argv": [], "readonly": False, "needsWrite": False}
+        return {**empty, "reason": f"Ungültige Befehls-Syntax: {exc}"}
+
     hard_argv = _check_argv_hard_deny(argv, internet_allowed=internet_allowed)
     if hard_argv:
-        return {"decision": "deny", "reason": hard_argv, "argv": argv, "readonly": False, "needsWrite": False}
+        return {**empty, "reason": hard_argv, "argv": argv, "pipeArgv": pipe_argv}
+
+    if pipe_argv is not None:
+        hard_pipe = _check_pipe_filter_argv(pipe_argv)
+        if hard_pipe:
+            return {**empty, "reason": hard_pipe, "argv": argv, "pipeArgv": pipe_argv}
 
     active_rules = rules if rules is not None else load_project_rules(root)
     shell_rules = active_rules.get("shell") or {}
     normalized = " ".join(argv)
+    display = f"{normalized} | {' '.join(pipe_argv)}" if pipe_argv else normalized
     readonly = _is_readonly_argv(argv)
     needs_write = _needs_project_write(argv)
+    needs_network = _needs_network(argv)
 
-    matched_deny = _matches_rule(normalized, argv, shell_rules.get("deny") or [])
+    matched_deny = _matches_rule(display, argv, shell_rules.get("deny") or [])
     if matched_deny:
         return {
             "decision": "deny",
             "reason": f"Durch Projektregel gesperrt (.fa-ki-agent.json deny: '{matched_deny}').",
-            "argv": argv, "readonly": readonly, "needsWrite": needs_write, "matchedRule": matched_deny,
+            "argv": argv, "pipeArgv": pipe_argv, "displayCommand": display,
+            "readonly": readonly, "needsWrite": needs_write, "needsNetwork": needs_network, "matchedRule": matched_deny,
         }
 
-    matched_allow = _matches_rule(normalized, argv, shell_rules.get("allow") or [])
+    matched_allow = _matches_rule(display, argv, shell_rules.get("allow") or [])
     if matched_allow:
         return {
             "decision": "allow",
             "reason": f"Durch Projektregel freigegeben (.fa-ki-agent.json allow: '{matched_allow}').",
-            "argv": argv, "readonly": readonly, "needsWrite": needs_write, "matchedRule": matched_allow,
+            "argv": argv, "pipeArgv": pipe_argv, "displayCommand": display,
+            "readonly": readonly, "needsWrite": needs_write, "needsNetwork": needs_network, "matchedRule": matched_allow,
         }
 
-    matched_ask = _matches_rule(normalized, argv, shell_rules.get("ask") or [])
+    matched_ask = _matches_rule(display, argv, shell_rules.get("ask") or [])
     if matched_ask:
         return {
             "decision": "ask",
             "reason": f"Freigabe erforderlich (.fa-ki-agent.json ask: '{matched_ask}').",
-            "argv": argv, "readonly": readonly, "needsWrite": needs_write, "matchedRule": matched_ask,
+            "argv": argv, "pipeArgv": pipe_argv, "displayCommand": display,
+            "readonly": readonly, "needsWrite": needs_write, "needsNetwork": needs_network, "matchedRule": matched_ask,
         }
 
-    if readonly:
+    if readonly and not needs_network:
         return {
             "decision": "allow",
             "reason": "Lesender Projektbefehl automatisch in der Sandbox erlaubt.",
-            "argv": argv, "readonly": True, "needsWrite": False, "matchedRule": None,
+            "argv": argv, "pipeArgv": pipe_argv, "displayCommand": display,
+            "readonly": True, "needsWrite": False, "needsNetwork": False, "matchedRule": None,
         }
 
     return {
         "decision": "ask",
-        "reason": "Einzelfreigabe durch Nutzer erforderlich.",
-        "argv": argv, "readonly": False, "needsWrite": needs_write, "matchedRule": None,
+        "reason": "Einzelfreigabe durch Nutzer erforderlich" + (" (mit Netzwerkzugriff)." if needs_network else "."),
+        "argv": argv, "pipeArgv": pipe_argv, "displayCommand": display,
+        "readonly": False, "needsWrite": needs_write, "needsNetwork": needs_network, "matchedRule": None,
     }
 
 
@@ -390,38 +510,48 @@ def resolve_safe_argv(argv: list[str], root: Path) -> list[str]:
     return [found, *rest]
 
 
+def _sandbox_policy(allow_project_write: bool, allow_network: bool) -> str:
+    net_clause = "" if allow_network else "(deny network*)"
+    write_clause = (
+        '(allow file-write* (subpath (param "TEMP")) (subpath (param "PROJECT")) (literal "/dev/null"))'
+        if allow_project_write else
+        '(allow file-write* (subpath (param "TEMP")) (literal "/dev/null"))'
+    )
+    return (
+        f'(version 1)(allow default){net_clause}(deny file-write*)'
+        f'{write_clause}'
+        '(deny file-read* (subpath (param "PRIVATE")))'
+    )
+
+
+def _sandbox_env(root: Path, tmp_resolved: str) -> dict[str, str]:
+    path_dirs = [
+        str(root / "node_modules/.bin"),
+        str(root / ".venv/bin"),
+        os.path.dirname(sys.executable),
+        os.environ.get("PATH", ""),
+        "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin",
+    ]
+    return {
+        "HOME": tmp_resolved,
+        "TMPDIR": tmp_resolved,
+        "PATH": ":".join(d for d in path_dirs if d),
+        "LANG": "en_US.UTF-8",
+        "CI": "1",
+        "GIT_OPTIONAL_LOCKS": "0",
+        "PYTHONUNBUFFERED": "1",
+    }
+
+
 def run_sandboxed_command(argv: list[str], folder: Path, *, allow_project_write: bool = False,
-                          timeout: int = DEFAULT_SHELL_TIMEOUT, stop_check=None) -> dict:
-    """Run argv inside macOS sandbox-exec (offline, private app data hidden, writes strictly scoped)."""
+                          allow_network: bool = False, timeout: int = DEFAULT_SHELL_TIMEOUT,
+                          stop_check=None) -> dict:
+    """Run argv inside macOS sandbox-exec (offline unless explicitly approved, private app data hidden)."""
     root = folder.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="faki-shell-") as tmp:
         tmp_resolved = str(Path(tmp).resolve())
-        write_clause = (
-            '(allow file-write* (subpath (param "TEMP")) (subpath (param "PROJECT")) (literal "/dev/null"))'
-            if allow_project_write else
-            '(allow file-write* (subpath (param "TEMP")) (literal "/dev/null"))'
-        )
-        policy = (
-            '(version 1)(allow default)(deny network*)(deny file-write*)'
-            f'{write_clause}'
-            '(deny file-read* (subpath (param "PRIVATE")))'
-        )
-        path_dirs = [
-            str(root / "node_modules/.bin"),
-            str(root / ".venv/bin"),
-            os.path.dirname(sys.executable),
-            os.environ.get("PATH", ""),
-            "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin",
-        ]
-        env = {
-            "HOME": tmp_resolved,
-            "TMPDIR": tmp_resolved,
-            "PATH": ":".join(d for d in path_dirs if d),
-            "LANG": "en_US.UTF-8",
-            "CI": "1",
-            "GIT_OPTIONAL_LOCKS": "0",
-            "PYTHONUNBUFFERED": "1",
-        }
+        policy = _sandbox_policy(allow_project_write, allow_network)
+        env = _sandbox_env(root, tmp_resolved)
         cmd = [
             "/usr/bin/sandbox-exec",
             "-D", f"TEMP={tmp_resolved}",
@@ -459,3 +589,65 @@ def run_sandboxed_command(argv: list[str], folder: Path, *, allow_project_write:
                 proc.wait()
             output = tail.decode("utf-8", errors="replace").replace("\0", "")
             return {"exit": proc.returncode, "reason": reason, "output": output}
+
+
+def run_sandboxed_pipeline(left_argv: list[str], right_argv: list[str], folder: Path, *,
+                           allow_project_write: bool = False, allow_network: bool = False,
+                           timeout: int = DEFAULT_SHELL_TIMEOUT, stop_check=None) -> dict:
+    """Run a 2-stage sandboxed pipeline (left stdout -> right stdin) without invoking any shell."""
+    root = folder.resolve(strict=True)
+    with tempfile.TemporaryDirectory(prefix="faki-pipe-") as tmp:
+        tmp_resolved = str(Path(tmp).resolve())
+        left_policy = _sandbox_policy(allow_project_write, allow_network)
+        right_policy = _sandbox_policy(False, False)  # Right-hand filter is always offline & read-only.
+        env = _sandbox_env(root, tmp_resolved)
+        base_args = [
+            "/usr/bin/sandbox-exec",
+            "-D", f"TEMP={tmp_resolved}",
+            "-D", f"PROJECT={root}",
+            "-D", f"PRIVATE={HOME / '.local/share/fa-ki-agent'}",
+        ]
+        left_cmd = [*base_args, "-p", left_policy, *left_argv]
+        right_cmd = [*base_args, "-p", right_policy, *right_argv]
+        if stop_check and stop_check():
+            raise RuntimeError("Gestoppt.")
+        p1 = subprocess.Popen(left_cmd, cwd=root, env=env, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+        p2 = subprocess.Popen(right_cmd, cwd=root, env=env, stdin=p1.stdout,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+        assert p1.stdout is not None and p2.stdout is not None
+        p1.stdout.close()  # Allow p1 to receive SIGPIPE if p2 exits early (e.g. head -n 10).
+        deadline = time.monotonic() + max(1, min(int(timeout), 180))
+        tail = bytearray()
+        reason = None
+        try:
+            os.set_blocking(p2.stdout.fileno(), False)
+            while True:
+                if (stop_check and stop_check()) or time.monotonic() >= deadline:
+                    reason = "Gestoppt." if (stop_check and stop_check()) else "Zeitlimit erreicht."
+                    break
+                data = p2.stdout.read(65536)
+                if data:
+                    tail.extend(data)
+                    del tail[:-MAX_SHELL_OUTPUT]
+                elif p2.poll() is not None:
+                    break
+                else:
+                    time.sleep(0.05)
+        finally:
+            for proc in (p1, p2):
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                try:
+                    proc.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    pass
+            try:
+                p2.stdout.close()
+            except Exception:
+                pass
+        exit_code = p2.returncode if p2.returncode not in (None, 0) else (p1.returncode if p1.returncode not in (None, -signal.SIGPIPE) else 0)
+        output = tail.decode("utf-8", errors="replace").replace("\0", "")
+        return {"exit": exit_code, "reason": reason, "output": output}
