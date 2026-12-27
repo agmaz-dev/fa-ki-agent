@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sys
 import tarfile
 import tempfile
 import threading
@@ -796,3 +797,177 @@ class TeamTest(unittest.TestCase):
         self.assertIn("Always keep changes minimal.", sys_prompt)
         offered = {tool["function"]["name"] for tool in chat.call_args.args[3]["tools"]}
         self.assertIn("projekt_befehl", offered)
+        self.assertIn("code_intelligenz", offered)
+
+    def test_code_intelligence_python_ast_and_stdio_jsonrpc_lsp(self):
+        service = self.service
+        self.assertIsNotNone(service.CODE_INTEL)
+        self.assertIn("code_intelligenz", service.READ_ONLY_TOOLS)
+        proj = self.home / "lsp-py"
+        proj.mkdir()
+        (proj / "calc.py").write_text(
+            'def add_tax(price: float, rate: float = 0.19) -> float:\n'
+            '    """Add VAT to net price."""\n'
+            '    return price * (1.0 + rate)\n'
+        )
+        (proj / "app.py").write_text(
+            'from calc import add_tax\n'
+            '# add_tax in a comment should not be a semantic reference\n'
+            'LABEL = "add_tax"\n'
+            'total = add_tax(100.0)\n'
+            'broken = unknown_var + total\n'
+        )
+
+        # Status, definition, references, hover, and semantic diagnostics via _exec_folder_tool.
+        with patch.object(service.CODE_INTEL, "_find_external_lsp", return_value=None):
+            status = json.loads(service._exec_folder_tool(str(proj), "code_intelligenz", {"aktion": "status"}, None))
+            self.assertEqual(status["engines"]["python"], "python-ast")
+
+            defs = json.loads(service._exec_folder_tool(
+                str(proj), "code_intelligenz", {"aktion": "definition", "pfad": "app.py", "symbol": "add_tax"}, None,
+            ))
+            self.assertEqual(defs["engine"], "python-ast")
+            self.assertEqual(defs["definitions"][0]["file"], "calc.py")
+            self.assertEqual(defs["definitions"][0]["line"], 1)
+
+            hover = json.loads(service._exec_folder_tool(
+                str(proj), "code_intelligenz", {"aktion": "info", "pfad": "app.py", "symbol": "add_tax"}, None,
+            ))
+            self.assertIn("def add_tax(price: float, rate: float=0.19) -> float", hover["signature"])
+            self.assertIn("Add VAT", hover["documentation"])
+
+            refs = json.loads(service._exec_folder_tool(
+                str(proj), "code_intelligenz", {"aktion": "referenzen", "pfad": "app.py", "symbol": "add_tax"}, None,
+            ))
+            ref_lines = {(r["file"], r["line"]) for r in refs["references"]}
+            self.assertIn(("calc.py", 1), ref_lines)
+            self.assertIn(("app.py", 1), ref_lines)
+            self.assertIn(("app.py", 4), ref_lines)
+            self.assertNotIn(("app.py", 2), ref_lines)  # comment excluded
+            self.assertNotIn(("app.py", 3), ref_lines)  # string literal excluded
+
+            diag = json.loads(service._exec_folder_tool(
+                str(proj), "code_intelligenz", {"aktion": "diagnose", "pfad": "app.py"}, None,
+            ))
+            codes = {d["code"] for d in diag["diagnostics"]}
+            self.assertIn("PY_UNDEFINED", codes)
+
+        # End-to-end JSON-RPC over stdio LSP client test using a tiny real mock server.
+        mock_lsp = proj / "_mock_lsp.py"
+        mock_lsp.write_text(
+            "import json, sys\n"
+            "def read_msg():\n"
+            "    hdr = b''\n"
+            "    while b'\\r\\n\\r\\n' not in hdr:\n"
+            "        ch = sys.stdin.buffer.read(1)\n"
+            "        if not ch: return None\n"
+            "        hdr += ch\n"
+            "    n = 0\n"
+            "    for ln in hdr.decode('ascii').split('\\r\\n'):\n"
+            "        if ln.lower().startswith('content-length:'): n = int(ln.split(':',1)[1])\n"
+            "    return json.loads(sys.stdin.buffer.read(n).decode('utf-8'))\n"
+            "def send(obj):\n"
+            "    b = json.dumps(obj).encode('utf-8')\n"
+            "    sys.stdout.buffer.write(f'Content-Length: {len(b)}\\r\\n\\r\\n'.encode('ascii') + b)\n"
+            "    sys.stdout.buffer.flush()\n"
+            "while True:\n"
+            "    msg = read_msg()\n"
+            "    if msg is None: break\n"
+            "    m = msg.get('method')\n"
+            "    if m == 'initialize':\n"
+            "        send({'jsonrpc':'2.0','id':900,'method':'workspace/configuration','params':{'items':[{}]}})\n"
+            "        send({'jsonrpc':'2.0','id':msg['id'],'result':{'capabilities':{}}})\n"
+            "    elif m == 'textDocument/didOpen':\n"
+            "        uri = msg['params']['textDocument']['uri']\n"
+            "        send({'jsonrpc':'2.0','method':'textDocument/publishDiagnostics','params':{'uri':uri,'diagnostics':[{'range':{'start':{'line':4,'character':9}},'severity':1,'code':'reportUndefinedVariable','message':'unknown_var is not defined'}]}})\n"
+            "    elif m == 'textDocument/definition':\n"
+            "        send({'jsonrpc':'2.0','id':msg['id'],'result':[{'uri':(msg['params']['textDocument']['uri'].rsplit('/',1)[0]+'/calc.py'),'range':{'start':{'line':0,'character':4}}}]})\n"
+            "    elif m == 'textDocument/references':\n"
+            "        uri = msg['params']['textDocument']['uri']\n"
+            "        send({'jsonrpc':'2.0','id':msg['id'],'result':[{'uri':uri,'range':{'start':{'line':3,'character':8}}}]})\n"
+            "    elif m == 'textDocument/hover':\n"
+            "        send({'jsonrpc':'2.0','id':msg['id'],'result':{'contents':{'kind':'markdown','value':'(function) add_tax(price: float) -> float'}}})\n"
+            "    elif m == 'shutdown':\n"
+            "        send({'jsonrpc':'2.0','id':msg['id'],'result':None})\n"
+            "    elif m == 'exit':\n"
+            "        break\n"
+        )
+        argv = [sys.executable, "-u", str(mock_lsp)]
+        with patch.object(service.CODE_INTEL, "_find_external_lsp", return_value=("mock-pyright", argv)):
+            res_diag = service.CODE_INTEL.query_code_intelligence(proj, "diagnose", "app.py")
+            self.assertEqual(res_diag["engine"], "mock-pyright")
+            self.assertEqual(res_diag["diagnostics"][0]["code"], "reportUndefinedVariable")
+
+            res_def = service.CODE_INTEL.query_code_intelligence(proj, "definition", "app.py", symbol="add_tax")
+            self.assertEqual(res_def["engine"], "mock-pyright")
+            self.assertEqual(res_def["definitions"][0]["file"], "calc.py")
+
+            res_ref = service.CODE_INTEL.query_code_intelligence(proj, "referenzen", "app.py", symbol="add_tax")
+            self.assertEqual(res_ref["references"][0]["line"], 4)
+
+            res_hov = service.CODE_INTEL.query_code_intelligence(proj, "info", "app.py", symbol="add_tax")
+            self.assertIn("add_tax(price: float)", res_hov["signature"])
+
+    def test_code_intelligence_typescript_lsp_when_dependencies_installed(self):
+        service = self.service
+        compiler = Path(__file__).resolve().parents[3] / "node_modules/typescript/lib/typescript.js"
+        if not compiler.is_file() or not shutil.which("node"):
+            self.skipTest("Run after npm ci to test the bundled TypeScript LanguageService")
+        proj = self.home / "lsp-ts"
+        (proj / "src").mkdir(parents=True)
+        (proj / "node_modules/fake-lib").mkdir(parents=True)
+        (proj / "tsconfig.json").write_text(json.dumps({
+            "compilerOptions": {
+                "strict": True,
+                "plugins": [{"name": "nonexistent-plugin-must-be-stripped"}],
+            }
+        }))
+        (proj / "node_modules/fake-lib/package.json").write_text(json.dumps({
+            "name": "fake-lib", "types": "index.d.ts",
+        }))
+        (proj / "node_modules/fake-lib/index.d.ts").write_text(
+            "/** Formats an amount in EUR. */\n"
+            "export declare function formatEuro(amount: number): string;\n"
+        )
+        (proj / "src/util.ts").write_text(
+            "/** Doubles the given number. */\n"
+            "export function doubleValue(n: number): number { return n * 2; }\n"
+        )
+        (proj / "src/app.ts").write_text(
+            'import { formatEuro } from "fake-lib";\n'
+            'import { doubleValue } from "./util";\n'
+            'export const doubled = doubleValue(21);\n'
+            'export const bad = formatEuro("not-a-number");\n'
+        )
+
+        # Go-to-definition resolves both local TS modules and node_modules .d.ts declarations.
+        d_local = json.loads(service._exec_folder_tool(
+            str(proj), "code_intelligenz", {"aktion": "definition", "pfad": "src/app.ts", "symbol": "doubleValue"}, None,
+        ))
+        self.assertEqual(d_local["definitions"][0]["file"], "src/util.ts")
+
+        d_pkg = json.loads(service._exec_folder_tool(
+            str(proj), "code_intelligenz", {"aktion": "definition", "pfad": "src/app.ts", "symbol": "formatEuro"}, None,
+        ))
+        self.assertEqual(d_pkg["definitions"][0]["file"], "node_modules/fake-lib/index.d.ts")
+
+        # Find references & hover signature + JSDoc.
+        refs = json.loads(service._exec_folder_tool(
+            str(proj), "code_intelligenz", {"aktion": "referenzen", "pfad": "src/util.ts", "symbol": "doubleValue"}, None,
+        ))
+        self.assertIn("src/app.ts", {r["file"] for r in refs["references"]})
+
+        hov = json.loads(service._exec_folder_tool(
+            str(proj), "code_intelligenz", {"aktion": "info", "pfad": "src/app.ts", "symbol": "formatEuro"}, None,
+        ))
+        self.assertIn("amount: number", hov["signature"])
+        self.assertIn("Formats an amount", hov["documentation"])
+
+        # Diagnostics & typen_pruefen catch wrong argument type against node_modules/fake-lib/index.d.ts!
+        diag = json.loads(service._exec_folder_tool(
+            str(proj), "code_intelligenz", {"aktion": "diagnose", "pfad": "src/app.ts"}, None,
+        ))
+        self.assertIn("TS2345", {d["code"] for d in diag["diagnostics"]})
+        tc = service._exec_folder_tool(str(proj), "typen_pruefen", {"pfad": "src/app.ts"}, None)
+        self.assertIn("TS2345", tc)
+        self.assertIn("TypeScript LSP", tc)

@@ -92,6 +92,7 @@ cp scripts/feri/installer/install-services.sh "$services/install.sh"
 chmod 755 "$services/install.sh"
 cp scripts/feri/local-ai/server.py "$services/local-ai-server.py"
 cp scripts/feri/shell_policy.py "$services/shell_policy.py"
+cp scripts/feri/code_intel.py "$services/code_intel.py"
 cp scripts/feri/local-ai/source-map.cjs "$services/source-map.cjs"
 cp node_modules/typescript/lib/typescript.js "$services/typescript.js"
 cp node_modules/typescript/LICENSE.txt "$services/typescript-LICENSE.txt"
@@ -101,6 +102,12 @@ echo '[["check.tsx","export const App = () => <div/>;"]]' | \
   "$backend/runtime/bin/node" "$services/source-map.cjs" "$services/typescript.js" | grep -q '"error":null'
 echo '[["bad.ts","export const n: number = \"wrong\";"]]' | \
   "$backend/runtime/bin/node" "$services/source-map.cjs" "$services/typescript.js" --typecheck | grep -q '"code":"TS2322"'
+lsp_smoke=$(mktemp -d "$build_dir/lsp-smoke.XXXXXX")
+printf 'export function greet(name: string): string { return "Hi " + name; }\n' > "$lsp_smoke/util.ts"
+printf 'import { greet } from "./util";\nexport const msg = greet("FA");\n' > "$lsp_smoke/app.ts"
+printf '{"root":"%s","action":"definition","file":"app.ts","symbol":"greet"}\n' "$lsp_smoke" | \
+  "$backend/runtime/bin/node" "$services/source-map.cjs" "$services/typescript.js" --lsp | grep -q '"file":"util.ts"'
+rm -rf "$lsp_smoke"
 cp scripts/feri/mac-tools/server.py "$services/mac-tools-server.py"
 git rev-parse --short HEAD > "$services/VERSION" 2>/dev/null || date +%Y%m%d%H%M > "$services/VERSION"
 service_python="$services/python/bin/python3.12"

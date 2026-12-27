@@ -43,6 +43,21 @@ def _load_shell_policy():
 
 SHELL_POLICY = _load_shell_policy()
 
+
+def _load_code_intel():
+    here = Path(__file__).resolve().parent
+    for candidate in (here / "code_intel.py", here.parent / "code_intel.py"):
+        if candidate.is_file():
+            spec = importlib.util.spec_from_file_location("fa_code_intel", candidate)
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                return mod
+    return None
+
+
+CODE_INTEL = _load_code_intel()
+
 mcp = MCPServer(
     name="mac",
     title="Mac-Werkzeuge",
@@ -50,6 +65,8 @@ mcp = MCPServer(
         "Werkzeuge für den Mac des Nutzers (macOS). Befehle laufen als der Nutzer. "
         "Nutze für Projektbefehle (git status/diff/log, Tests, Typecheck, Build) bevorzugt projekt_befehl "
         "(Sandbox + Projektregeln in .fa-ki-agent.json + Freigabe) und projekt_regeln. "
+        "Nutze code_intelligenz (status, diagnose, definition, referenzen, info) für LSP-Typprüfung (inkl. node_modules), "
+        "Gehe-zu-Definition und Referenzen in TypeScript, JavaScript, Python, Swift, Go und Rust. "
         "Für gezielte Code-Änderungen nutze stelle_ersetzen statt ganze Dateien neu zu schreiben. "
         "Vor Löschen, Überschreiben oder Installieren den Nutzer fragen. "
         "Große Dateien nicht komplett, sondern mit zeile_von/zeile_bis oder gezielter Suche lesen. "
@@ -119,6 +136,36 @@ def projekt_regeln(ordner: str = "~") -> str:
         "maxSteps": rules.get("maxSteps"),
         "instructions": instructions or None,
     }, ensure_ascii=False, indent=2))
+
+
+@mcp.tool()
+def code_intelligenz(aktion: str = "status", ordner: str = "~", pfad: str = "", symbol: str = "",
+                     zeile: int = 0, spalte: int = 0) -> str:
+    """LSP-Code-Intelligenz (status, diagnose, definition, referenzen, info) für TypeScript/JS (inkl. node_modules), Python, Swift, Go und Rust."""
+    root = _path(ordner)
+    if not root.is_dir():
+        return f"Fehler: Ordner nicht gefunden: {ordner}"
+    if CODE_INTEL is None:
+        return "Fehler: Code-Intelligenz-Modul ist nicht verfügbar."
+    rel_file = ""
+    if pfad.strip():
+        raw = Path(os.path.expanduser(pfad.strip()))
+        candidate = raw.resolve() if raw.is_absolute() else (root / raw).resolve()
+        try:
+            rel_file = str(candidate.relative_to(root))
+        except ValueError:
+            return f"Fehler: Datei liegt außerhalb des Projektordners: {pfad}"
+        if any(part == ".git" for part in Path(rel_file).parts):
+            return "Fehler: Git-Metadaten sind geschützt."
+    result = CODE_INTEL.query_code_intelligence(
+        root,
+        aktion,
+        rel_file=rel_file,
+        symbol=symbol,
+        line=int(zeile or 0),
+        col=int(spalte or 0),
+    )
+    return _cut(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 @mcp.tool()

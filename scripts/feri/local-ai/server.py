@@ -1966,12 +1966,21 @@ TEAM_FILE_TOOLS.extend([
     _coding_tool("typen_pruefen", "Run static semantic type, scope, signature and import checks without executing code. "
                  "Optional relative file or subfolder pfad and glob muster. Python, JS, TS, JSX and TSX.", [],
                  pfad="string", muster="string"),
+    _coding_tool("code_intelligenz", "Query LSP code intelligence (TypeScript LanguageService with node_modules, "
+                 "Python/Swift/Go/Rust LSP or Python AST): aktion=status|diagnose|definition|referenzen|info. "
+                 "Use pfad plus symbol (or 1-based zeile/spalte) for definition/referenzen/info.", ["aktion"],
+                 aktion="string", pfad="string", symbol="string", zeile="integer", spalte="integer"),
     _coding_tool("aenderung_zurueck", "Undo last edit to an existing file in this task, only on user request.",
                  ["pfad"], pfad="string"),
 ])
+for _t in TEAM_FILE_TOOLS:
+    if _t["function"]["name"] == "code_intelligenz":
+        _t["function"]["parameters"]["properties"]["aktion"]["enum"] = [
+            "status", "diagnose", "definition", "referenzen", "info",
+        ]
 READ_ONLY_TOOLS = {
     "projekt_uebersicht", "ordner_auflisten", "datei_lesen",
-    "projekt_suchen", "syntax_pruefen", "typen_pruefen",
+    "projekt_suchen", "syntax_pruefen", "typen_pruefen", "code_intelligenz",
 }
 EDIT_LOCK = threading.Lock()
 MAX_SOURCE = 4 * 1024 * 1024
@@ -2878,14 +2887,23 @@ def _project_typecheck(root: Path, args: dict) -> str:
         engines.append("Python-AST-Semantik")
         diagnostics.extend(_python_semantic_check(py_sources))
     if ts_files:
-        try:
-            ts_res = _typescript_typecheck(ts_files)
-            engines.append(f"TypeScript ({ts_res.get('engine', 'typescript')})")
-            diagnostics.extend(ts_res.get("diagnostics", []))
-            if ts_res.get("truncated"):
-                notes.append("TypeScript-Diagnosen auf 40 gekürzt.")
-        except ValueError as exc:
-            notes.append(f"TypeScript-Prüfung übersprungen: {exc}")
+        used_lsp = False
+        if CODE_INTEL is not None and (root / "node_modules").is_dir() and pattern == "*" and (target.is_file() or target == root):
+            rel_arg = str(target.relative_to(root)) if target.is_file() else ""
+            lsp_res = CODE_INTEL._run_ts_lsp(root, "diagnostics", rel_file=rel_arg)
+            if not lsp_res.get("error"):
+                engines.append(f"TypeScript LSP ({lsp_res.get('engine', 'ts-language-service')})")
+                diagnostics.extend(lsp_res.get("diagnostics", []))
+                used_lsp = True
+        if not used_lsp:
+            try:
+                ts_res = _typescript_typecheck(ts_files)
+                engines.append(f"TypeScript ({ts_res.get('engine', 'typescript')})")
+                diagnostics.extend(ts_res.get("diagnostics", []))
+                if ts_res.get("truncated"):
+                    notes.append("TypeScript-Diagnosen auf 40 gekürzt.")
+            except ValueError as exc:
+                notes.append(f"TypeScript-Prüfung übersprungen: {exc}")
 
     opt_lsp = [tool for tool in ("pyright-langserver", "pyright", "typescript-language-server") if shutil.which(tool)]
     if opt_lsp:
@@ -3170,6 +3188,10 @@ def _exec_folder_tool(folder: str, name: str, args: dict, member: dict | None, s
             if member is not None:
                 member["output"] = f"Typprüfung: {args.get('pfad') or '.'} …"
             return _project_typecheck(Path(folder).resolve(), args)
+        if name == "code_intelligenz":
+            if member is not None:
+                member["output"] = f"LSP ({args.get('aktion') or 'status'}): {args.get('pfad') or args.get('symbol') or '.'} …"
+            return _code_intelligence_action(folder, args)
         if name in {"datei_lesen", "datei_schreiben", "stelle_ersetzen", "syntax_pruefen", "aenderung_zurueck"}:
             if member is not None:
                 member["output"] = f"{name}: {args.get('pfad', '')} …"
@@ -3459,6 +3481,48 @@ def _load_shell_policy():
 
 
 SHELL_POLICY = _load_shell_policy()
+
+
+def _load_code_intel():
+    import importlib.util
+
+    here = Path(__file__).resolve().parent
+    for candidate in (here / "code_intel.py", here.parent / "code_intel.py"):
+        if candidate.is_file():
+            spec = importlib.util.spec_from_file_location("fa_code_intel", candidate)
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                return mod
+    return None
+
+
+CODE_INTEL = _load_code_intel()
+
+
+def _code_intelligence_action(folder: str, args: dict) -> str:
+    if CODE_INTEL is None:
+        return "Fehler: Code-Intelligenz-Modul ist nicht verfügbar."
+    root = Path(folder).resolve()
+    action = str(args.get("aktion") or "status").strip()
+    raw_pfad = str(args.get("pfad") or "").strip()
+    rel_file = ""
+    if raw_pfad:
+        target = _resolve_in_folder(folder, raw_pfad)
+        rel_file = str(target.relative_to(root))
+        if any(part == ".git" for part in Path(rel_file).parts):
+            raise ValueError("Git-Metadaten sind geschützt.")
+    result = CODE_INTEL.query_code_intelligence(
+        root,
+        action,
+        rel_file=rel_file,
+        symbol=str(args.get("symbol") or ""),
+        line=int(args.get("zeile") or 0),
+        col=int(args.get("spalte") or 0),
+        py_diagnostics_fn=_python_semantic_check,
+    )
+    text = json.dumps(result, ensure_ascii=False, indent=2)
+    return text[:14000] + ("\n… (gekürzt)" if len(text) > 14000 else "")
 
 PROJECT_TEST_TOOL = _coding_tool(
     "projekt_testen", "Request one offline test or build check in the project root. User approval required unless allowed in .fa-ki-agent.json. "
@@ -3798,9 +3862,10 @@ def _http_chat_with_folder(host: str, port: int | None, path: str, body: dict, h
     if role_spec["prompt"] and not planning:
         messages[0]["content"] += " " + role_spec["prompt"]
     messages[0]["content"] += (
-        " Read-only mode. Inspect the project (projekt_uebersicht, projekt_suchen, datei_lesen, syntax_pruefen, typen_pruefen) "
+        " Read-only mode. Inspect the project (projekt_uebersicht, projekt_suchen, datei_lesen, syntax_pruefen, typen_pruefen, code_intelligenz) "
         "without changing files." if read_only else
         " Map symbols and imports with projekt_uebersicht. Search with projekt_suchen. Read relevant lines using datei_lesen (ab_zeile, zeilen). "
+        "Use code_intelligenz (definition, referenzen, info, diagnose, status) for LSP navigation and node_modules-aware type analysis. "
         "Prefer stelle_ersetzen with unique context for existing files. Re-read after each change. "
         "Check syntax and semantic types with syntax_pruefen and typen_pruefen and correct errors. Never claim tests ran without results. "
         "Only use aenderung_zurueck on explicit request during this invocation."

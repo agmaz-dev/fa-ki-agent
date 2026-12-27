@@ -28,6 +28,10 @@ if [ -f "$P/shell_policy.py" ]; then
   cp "$P/shell_policy.py" "$D/local-ai/shell_policy.py" || exit 1
   cp "$P/shell_policy.py" "$D/mac-tools/shell_policy.py" || exit 1
 fi
+if [ -f "$P/code_intel.py" ]; then
+  cp "$P/code_intel.py" "$D/local-ai/code_intel.py" || exit 1
+  cp "$P/code_intel.py" "$D/mac-tools/code_intel.py" || exit 1
+fi
 # Eingebautes llama.cpp (GGUF): Pfad in der installierten App merken.
 if [ -x "$R/fa-ki-agent-llama/llama-server" ]; then
   printf '%s\n' "$R/fa-ki-agent-llama" > "$D/local-ai/llama-home"
@@ -83,7 +87,7 @@ fi
 agent="$A/de.agmaz.fakiagent.mactools.plist"
 if replaceable "$agent"; then
   write_agent "$agent" de.agmaz.fakiagent.mactools "$D/mac-tools/mac-tools.log" \
-    "$BASE_ENV$(env_pair PLAYWRIGHT_BROWSERS_PATH "$P/browser")$(env_pair MAC_TOOLS_TOKEN_FILE "$D/mac-tools/token")" "$PY" "$D/mac-tools/server.py"
+    "$BASE_ENV$(env_pair FA_SOURCE_TOOLS "$P")$(env_pair PLAYWRIGHT_BROWSERS_PATH "$P/browser")$(env_pair MAC_TOOLS_TOKEN_FILE "$D/mac-tools/token")" "$PY" "$D/mac-tools/server.py"
 fi
 
 # Aktualisiere auch die Pfade aus alten Benutzerprofilen und behalte gültige Schlüssel.

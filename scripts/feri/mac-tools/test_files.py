@@ -94,3 +94,35 @@ class MacFilesTest(unittest.TestCase):
         saved = self.tools.stelle_ersetzen(str(target), "const a = 1;", "const a = 42;")
         self.assertIn("Gespeichert", saved)
         self.assertIn("const a = 42;", target.read_text())
+
+    def test_code_intelligence_in_normal_chat(self):
+        import json
+
+        self.assertIsNotNone(self.tools.CODE_INTEL)
+        (self.directory / "helper.py").write_text(
+            'def compute_sum(a: int, b: int) -> int:\n'
+            '    """Return sum of two integers."""\n'
+            '    return a + b\n'
+        )
+        (self.directory / "main.py").write_text(
+            'from helper import compute_sum\n'
+            'val = compute_sum(2, 3)\n'
+        )
+        with patch.object(self.tools.CODE_INTEL, "_find_external_lsp", return_value=None):
+            status = json.loads(self.tools.code_intelligenz("status", str(self.directory)))
+            self.assertEqual(status["engines"]["python"], "python-ast")
+
+            defs = json.loads(self.tools.code_intelligenz("definition", str(self.directory), "main.py", "compute_sum"))
+            self.assertEqual(defs["definitions"][0]["file"], "helper.py")
+
+            refs = json.loads(self.tools.code_intelligenz("referenzen", str(self.directory), "main.py", "compute_sum"))
+            self.assertIn("main.py", {r["file"] for r in refs["references"]})
+
+            info = json.loads(self.tools.code_intelligenz("info", str(self.directory), "main.py", "compute_sum"))
+            self.assertIn("def compute_sum", info["signature"])
+
+            diag = json.loads(self.tools.code_intelligenz("diagnose", str(self.directory), "main.py"))
+            self.assertEqual(diag["diagnostics"], [])
+
+            outside = self.tools.code_intelligenz("definition", str(self.directory), "../outside.py", "x")
+            self.assertIn("außerhalb", outside)

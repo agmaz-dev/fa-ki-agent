@@ -27,15 +27,16 @@ describe("desktop connectors", () => {
     expect(value.prompt).toBeNull();
   });
 
-  it("also exposes sandboxed projekt_befehl and projekt_regeln in normal chat when internet is off", () => {
-    const extendedTools = { ...tools, mac_proj_shell: fixture, mac_proj_rules: fixture };
+  it("also exposes sandboxed projekt_befehl, projekt_regeln, and code_intelligenz in normal chat when internet is off", () => {
+    const extendedTools = { ...tools, mac_proj_shell: fixture, mac_proj_rules: fixture, mac_code_intel: fixture };
     const extendedOrigins = {
       ...origins,
       mac_proj_shell: { serverId: "mac", toolName: "projekt_befehl" },
       mac_proj_rules: { serverId: "mac", toolName: "projekt_regeln" },
+      mac_code_intel: { serverId: "mac", toolName: "code_intelligenz" },
     };
     const value = desktopConnectorTools([mac, github], extendedTools, extendedOrigins, false);
-    expect(Object.keys(value.offlineTools)).toEqual(["mac_read", "mac_proj_shell", "mac_proj_rules"]);
+    expect(Object.keys(value.offlineTools)).toEqual(["mac_read", "mac_proj_shell", "mac_proj_rules", "mac_code_intel"]);
     expect(value.onlineTools).toEqual({});
   });
 
