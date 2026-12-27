@@ -306,6 +306,8 @@ export type LocalTeamMemberId = "lo" | "lo2" | "lo3";
 export type TeamMemberId = "cc" | "cx" | "ag" | "he" | LocalTeamMemberId | "or";
 
 export interface TeamMember {
+  testRequest?: { request: string; command: string; folder: string };
+  testResults?: { command: string; exit: number; reason: string | null; output: string }[];
   id: TeamMemberId;
   name: string;
   model?: string | null;

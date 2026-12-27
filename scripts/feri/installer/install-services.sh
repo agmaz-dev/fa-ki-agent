@@ -73,7 +73,7 @@ BASE_ENV="$(env_pair PYTHONDONTWRITEBYTECODE 1)$(env_pair PYTHONUNBUFFERED 1)$(e
 agent="$A/de.agmaz.fakiagent.localai.plist"
 if replaceable "$agent"; then
   write_agent "$agent" de.agmaz.fakiagent.localai "$D/local-ai/local-ai.log" \
-    "$BASE_ENV$(env_pair LOCAL_AI_TOKEN_FILE "$D/local-ai/token")" "$PY" "$D/local-ai/server.py"
+    "$BASE_ENV$(env_pair FA_SOURCE_TOOLS "$P")$(env_pair LOCAL_AI_TOKEN_FILE "$D/local-ai/token")" "$PY" "$D/local-ai/server.py"
 fi
 
 agent="$A/de.agmaz.fakiagent.mactools.plist"

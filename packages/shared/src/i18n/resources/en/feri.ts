@@ -344,6 +344,12 @@ export const feri = {
     unavailable: "Not ready",
   },
   agents: {
+    testRequest: "Test requested by {{name}}",
+    allowTest: "Run once",
+    denyTest: "Decline",
+    testWarning: "Only allow trusted projects. Project code runs on your Mac and may read local files. Network blocked. Time limit 90 seconds.",
+    testExit: "Exit code {{code}}",
+    testEmpty: "No output",
     description: "Start coding agents in your project folders, on this Mac or on other computers.",
     hostsTitle: "Computers",
     hostsDescription: "Where agents may run.",

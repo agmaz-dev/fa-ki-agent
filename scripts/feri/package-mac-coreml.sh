@@ -91,6 +91,11 @@ find "$services/python" -name __pycache__ -type d -prune -exec rm -rf {} +
 cp scripts/feri/installer/install-services.sh "$services/install.sh"
 chmod 755 "$services/install.sh"
 cp scripts/feri/local-ai/server.py "$services/local-ai-server.py"
+cp scripts/feri/local-ai/source-map.cjs "$services/source-map.cjs"
+cp node_modules/typescript/lib/typescript.js "$services/typescript.js"
+cp node_modules/typescript/LICENSE.txt "$services/typescript-LICENSE.txt"
+echo '[["check.tsx","export const App = () => <div/>;"]]' | \
+  "$backend/runtime/bin/node" "$services/source-map.cjs" "$services/typescript.js" | grep -q '"error":null'
 cp scripts/feri/mac-tools/server.py "$services/mac-tools-server.py"
 git rev-parse --short HEAD > "$services/VERSION" 2>/dev/null || date +%Y%m%d%H%M > "$services/VERSION"
 service_python="$services/python/bin/python3.12"

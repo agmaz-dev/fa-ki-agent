@@ -724,6 +724,44 @@ export function TeamView() {
 /** One message of the user and the answers to it. */
 type Speech = ReturnType<typeof useSpeech>;
 
+function TestApproval({ run, member }: { run: TeamRun; member: TeamMember }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const pending = member.testRequest;
+  if (!pending || run.status !== "running") return null;
+
+  const decide = async (allow: boolean) => {
+    setBusy(true);
+    try {
+      await post("team/test-decision", { id: run.id, request: pending.request, allow });
+      void client.invalidateQueries({ queryKey: ["feri", "team-chat", run.chatId] });
+    } catch (error) {
+      setBusy(false);
+      toast.error({ title: error instanceof Error ? error.message : String(error) });
+    }
+  };
+
+  return (
+    <section className="space-y-2 rounded-xl border bg-background p-4 text-sm" aria-live="polite">
+      <strong>{t("feri.agents.testRequest", { name: member.name })}</strong>
+      <div className="rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap break-all">
+        <bdi>{pending.folder}</bdi>
+        <div>{pending.command}</div>
+      </div>
+      <p className="text-xs text-muted-foreground">{t("feri.agents.testWarning")}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void decide(false)}>
+          {t("feri.agents.denyTest")}
+        </Button>
+        <Button type="button" size="sm" disabled={busy} onClick={() => void decide(true)}>
+          {t("feri.agents.allowTest")}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 function Turn({ run, speech }: { run: TeamRun; speech: Speech }) {
   const { t } = useTranslation();
   const lead = run.mode === "team" ? run.members.find((m) => m.role === "l") : undefined;
@@ -760,6 +798,19 @@ function Turn({ run, speech }: { run: TeamRun; speech: Speech }) {
       ) : (
         run.members.map((m) => <Reply key={m.id} id={`${run.id}-${m.id}`} member={m} helpers={[]} speech={speech} />)
       )}
+      {run.members.map((m) => m.testResults?.map((result, index) => (
+        <details key={m.id + "-" + index} className="rounded-xl border p-3 text-xs">
+          <summary className="cursor-pointer font-medium">
+            {m.name} · {result.reason || t("feri.agents.testExit", { code: result.exit })}
+          </summary>
+          <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-all">
+            {result.command}{"\n"}{result.output || t("feri.agents.testEmpty")}
+          </pre>
+        </details>
+      )))}
+      {run.members.map((m) => m.testRequest && (
+        <TestApproval key={m.testRequest.request} run={run} member={m} />
+      ))}
     </div>
   );
 }
