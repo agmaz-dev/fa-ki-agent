@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { expandAbbreviations, pcm16ToFloat, takeCompleteSentences, takeFirstClause } from "./speech-text";
+import {
+  expandAbbreviations,
+  pcm16ToFloat,
+  stripStreamingCodeBlocks,
+  takeCompleteSentences,
+  takeFirstClause,
+} from "./speech-text";
 
 describe("expandAbbreviations", () => {
   it("speaks common German abbreviations in full", () => {
@@ -65,5 +71,25 @@ describe("takeCompleteSentences with numbers", () => {
     );
     expect(sentences).toEqual(["Der Termin ist am 19. Dezember um zehn Uhr.", "Er belegte den 2. Platz in der Liga."]);
     expect(rest).toBe("Danach ");
+  });
+});
+
+describe("stripStreamingCodeBlocks", () => {
+  it("keeps prose spoken after a completed fenced code block while streaming", () => {
+    const text = "Hier ist der Code.\n```html\n<div>Hallo</div>\n```\nIch habe die Seite angepasst.";
+    expect(stripStreamingCodeBlocks(text).replace(/\s+/g, " ").trim()).toBe(
+      "Hier ist der Code. Ich habe die Seite angepasst.",
+    );
+  });
+
+  it("holds back an unclosed trailing code fence without losing earlier prose", () => {
+    const text = "Erster Teil.\n```js\nconst a = 1;\n```\nZweiter Teil.\n```css\nbody { color: red;";
+    expect(stripStreamingCodeBlocks(text).replace(/\s+/g, " ").trim()).toBe(
+      "Erster Teil. Zweiter Teil.",
+    );
+  });
+
+  it("strips partial trailing opening backticks without touching inline code", () => {
+    expect(stripStreamingCodeBlocks("Nutze `npm test` jetzt.\n``")).toBe("Nutze `npm test` jetzt.\n");
   });
 });

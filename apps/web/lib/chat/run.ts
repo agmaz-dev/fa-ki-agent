@@ -659,7 +659,13 @@ export async function runChat(
       : null;
   const mcpTools = mcpBinding?.tools ?? {};
   const connectors = usesInternetSetting
-    ? desktopConnectorTools(mcpServers, mcpTools, mcpBinding?.origins ?? {}, internetAllowed)
+    ? desktopConnectorTools(
+        mcpServers,
+        mcpTools,
+        mcpBinding?.origins ?? {},
+        internetAllowed,
+        restoredContext.messages,
+      )
     : null;
   const hasSideBrowserTools = internetAllowed && Object.keys(mcpTools).some(
     (name) => name.endsWith("seite_oeffnen") || name.endsWith("html_zeigen"),

@@ -71,6 +71,23 @@ describe("imported skills", () => {
     expect(importedSkillsPrompt(packages, "Use worker-review", false)).toContain("tools/limits.md");
   });
 
+  it("keeps the tool-enabled skill prompt identical across turns when more than 8 skills are installed", () => {
+    const files: Record<string, string> = {};
+    for (let i = 1; i <= 10; i++) {
+      files[`bundle/skills/skill-${i}/SKILL.md`] =
+        `---\nname: skill-${i}\ndescription: Topic ${i} guidance\n---\nInstructions for skill ${i}.`;
+    }
+    const pending = parseSkillUpload([["many.zip", zip(files)]], "Many", true);
+    installSkillPackage("alice", pending);
+    const packages = readSkillPackages("alice");
+    const firstTurn = importedSkillsPrompt(packages, "Topic 1 question", true);
+    const secondTurn = importedSkillsPrompt(packages, "Topic 9 unrelated follow-up", true);
+    expect(firstTurn).toBe(secondTurn);
+    expect(firstTurn).toContain("search_imported_skills");
+    expect(firstTurn).toContain("skill-1");
+    expect(firstTurn).toContain("skill-10");
+  });
+
   it("finds custom skills by description and preserves German names", async () => {
     const pending = parseSkillUpload([["SKILL.md", strToU8(
       "---\nname: Prüfung Qualität\ndescription: Markenregeln für Websites prüfen\n---\nNutze die Hausfarbe.",

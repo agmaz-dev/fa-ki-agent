@@ -28,6 +28,18 @@ export function expandAbbreviations(text: string): string {
   return out;
 }
 
+/**
+ * Strips fenced code blocks before speech preparation: completed blocks are removed without
+ * hiding prose that follows them, while an unclosed trailing block during streaming is held
+ * back so raw code is never read aloud.
+ */
+export function stripStreamingCodeBlocks(raw: string): string {
+  return raw
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/```[\s\S]*$/, " ")
+    .replace(/`{1,2}$/, "");
+}
+
 const ORDINAL_FOLLOWER =
   /^(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Jan\.|Feb\.|Okt\.|Nov\.|Dez\.|Platz|Stock|Etage|Klasse|Mal|Quartal|Jahrhundert|Kapitel|Auflage|Liga|Advent|Geburtstag|Weltkrieg|Halbjahr|Semester|Spieltag|Runde|\p{Ll}|\d)/u;
 

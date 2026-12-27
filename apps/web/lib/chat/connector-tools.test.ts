@@ -1,4 +1,4 @@
-import { tool } from "ai";
+import { tool, type UIMessage } from "ai";
 import { z } from "zod";
 import { describe, expect, it, vi } from "vitest";
 import type { McpServerRow } from "@/lib/db/mcpServers";
@@ -27,7 +27,7 @@ describe("desktop connectors", () => {
     expect(value.prompt).toBeNull();
   });
 
-  it("includes remote schemas only after activating a specific connector", async () => {
+  it("keeps activated remote connectors sticky and additive to avoid flapping tool definitions", async () => {
     const value = desktopConnectorTools([mac, github, cloud], tools, origins, true);
     expect(Object.keys(value.onlineTools).filter(value.isActive)).toEqual(["mac_shell", "mac_write", "enable_mcp_server"]);
     const activate = value.onlineTools.enable_mcp_server.execute!;
@@ -36,6 +36,57 @@ describe("desktop connectors", () => {
     expect(value.isActive("github_read")).toBe(true);
     expect(value.isActive("cloud_read")).toBe(false);
     await activate({ id: "cloud" }, context);
+    expect(value.isActive("github_read")).toBe(true);
+    expect(value.isActive("cloud_read")).toBe(true);
+  });
+
+  it("restores connectors enabled in earlier turns of the chat so prefix caches stay intact", () => {
+    const history = [
+      {
+        id: "m1",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-enable_mcp_server",
+            toolCallId: "call-1",
+            state: "output-available",
+            input: { id: "github" },
+            output: { enabled: "github" },
+          },
+          {
+            type: "tool-enable_mcp_server",
+            toolCallId: "call-2",
+            state: "output-available",
+            input: { id: "unknown" },
+            output: { error: "Unknown connector." },
+          },
+        ],
+      },
+    ] as unknown as UIMessage[];
+
+    const value = desktopConnectorTools([mac, github, cloud], tools, origins, true, history);
+    expect(value.isActive("github_read")).toBe(true);
+    expect(value.isActive("cloud_read")).toBe(false);
+  });
+
+  it("also restores connectors whose remote tools were already called in retained history", () => {
+    const history = [
+      {
+        id: "m2",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-cloud_read",
+            toolCallId: "call-3",
+            state: "output-available",
+            input: {},
+            output: { ok: true },
+          },
+        ],
+      },
+    ] as unknown as UIMessage[];
+
+    const value = desktopConnectorTools([mac, github, cloud], tools, origins, true, history);
     expect(value.isActive("github_read")).toBe(false);
     expect(value.isActive("cloud_read")).toBe(true);
   });

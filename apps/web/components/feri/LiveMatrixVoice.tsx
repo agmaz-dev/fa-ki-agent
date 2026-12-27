@@ -12,6 +12,7 @@ import {
   expandAbbreviations,
   PCM_RATE,
   pcm16ToFloat,
+  stripStreamingCodeBlocks,
   takeCompleteSentences,
   takeFirstClause,
 } from "@/lib/feri/speech-text";
@@ -381,10 +382,9 @@ export function useLiveMatrixVoice({
       return;
     }
 
-    // Ignore incomplete fenced code blocks so we don't read raw HTML/JS aloud
-    const cleanedFull = cleanForSpeech(
-      latestReplyText.replace(/```[\s\S]*$/, " "),
-    );
+    // Strip finished fenced code blocks and hold back any unclosed trailing fence
+    // so prose after a code block is spoken live without reading raw code aloud.
+    const cleanedFull = cleanForSpeech(stripStreamingCodeBlocks(latestReplyText));
     const unseen = cleanedFull.slice(spokenCharOffsetRef.current);
 
     if (busy) {
@@ -402,7 +402,7 @@ export function useLiveMatrixVoice({
         }
       }
     } else {
-      const finalCleaned = cleanForSpeech(latestReplyText);
+      const finalCleaned = cleanForSpeech(stripStreamingCodeBlocks(latestReplyText));
       const tail = finalCleaned.slice(spokenCharOffsetRef.current).trim();
       if (tail) {
         spokenCharOffsetRef.current = finalCleaned.length;

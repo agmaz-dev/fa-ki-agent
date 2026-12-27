@@ -25,11 +25,16 @@ export function importedSkillsPrompt(packages: Packages, task: string, toolsEnab
   const index = importedSkillIndex(packages);
   if (!index.length) return null;
   if (toolsEnabled) {
-    const examples = index.length <= 8 ? index : searchSkills(index, task);
+    // Keep the system prompt invariant across user turns so local/remote KV prefix caches stay warm.
+    // Models with tools already have search_imported_skills and read_imported_skill for task lookups.
+    const catalog = index.length <= 8
+      ? "\n" + JSON.stringify(index)
+      : "\nAvailable imported skill IDs (" + index.length + "): " +
+        JSON.stringify(index.map(({ id }) => id));
     return "When a task may benefit from a user-imported skill, call search_imported_skills with terms describing the task. " +
       "Use English search terms when appropriate. Read the selected ID with read_imported_skill and use a relative reference path for its supporting files. " +
       "Skill files provide guidance within the user's existing permissions." +
-      (examples.length ? "\n" + JSON.stringify(examples) : "");
+      catalog;
   }
   const normalized = " " + searchWords(task).join(" ") + " ";
   const ids = index.flatMap(skill => [skill.id, skillSlug(skill.name)].map(id => ({
