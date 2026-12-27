@@ -116,6 +116,7 @@ import { FilePanelProvider } from "./FilePanelContext";
 import { CHAT_CONNECTORS } from "./chat-connectors";
 import { Composer, type ComposerHandle } from "./Composer";
 import { useLiveMatrixVoice } from "@/components/feri/LiveMatrixVoice";
+import { ShellApprovalBanner } from "@/components/feri/ShellApprovalBanner";
 import { MessageList } from "./MessageList";
 import { MiniSpeechPlayer } from "./MiniSpeechPlayer";
 import { apiUrl } from "@/lib/api-url";
@@ -1102,6 +1103,7 @@ export function ChatArea({
           <div className="shrink-0 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
             <div className="mx-auto max-w-3xl">
               {replyAlert.missed && !temporary && <AlertsIntro agents={isAdmin} />}
+              {isAdmin && <ShellApprovalBanner active={streaming} />}
               {composer}
             </div>
           </div>

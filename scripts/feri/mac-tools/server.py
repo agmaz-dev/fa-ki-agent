@@ -8,6 +8,9 @@ wird er von der Desktop-App (launchd-Job de.agmaz.fakiagent.mactools).
 from __future__ import annotations
 
 import hmac
+import http.client
+import importlib.util
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -22,12 +25,32 @@ PORT = int(os.environ.get("MAC_TOOLS_PORT", "5094"))
 TOKEN = Path(os.environ["MAC_TOOLS_TOKEN_FILE"]).read_text().strip()
 HOME = Path.home()
 MAX_OUTPUT = 24_000
+LOCAL_AI_PORT = int(os.environ.get("LOCAL_AI_PORT", "5095"))
+LOCAL_AI_TOKEN_FILE = Path(os.environ.get("LOCAL_AI_TOKEN_FILE", str(HOME / ".local/share/fa-ki-agent/local-ai/token")))
+
+
+def _load_shell_policy():
+    here = Path(__file__).resolve().parent
+    for candidate in (here / "shell_policy.py", here.parent / "shell_policy.py"):
+        if candidate.is_file():
+            spec = importlib.util.spec_from_file_location("fa_shell_policy", candidate)
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                return mod
+    return None
+
+
+SHELL_POLICY = _load_shell_policy()
 
 mcp = MCPServer(
     name="mac",
     title="Mac-Werkzeuge",
     instructions=(
         "Werkzeuge für den Mac des Nutzers (macOS). Befehle laufen als der Nutzer. "
+        "Nutze für Projektbefehle (git status/diff/log, Tests, Typecheck, Build) bevorzugt projekt_befehl "
+        "(Sandbox + Projektregeln in .fa-ki-agent.json + Freigabe) und projekt_regeln. "
+        "Für gezielte Code-Änderungen nutze stelle_ersetzen statt ganze Dateien neu zu schreiben. "
         "Vor Löschen, Überschreiben oder Installieren den Nutzer fragen. "
         "Große Dateien nicht komplett, sondern mit zeile_von/zeile_bis oder gezielter Suche lesen. "
         "E-Mails: mail_konten, mails_suchen, mail_lesen; Antworten nur als mail_entwurf, nie selbst senden."
@@ -48,13 +71,141 @@ def _cut(text: str) -> str:
     return text[:keep] + notice.format(omitted=omitted)
 
 
+def _request_chat_shell_approval(folder: Path, command: str, needs_write: bool) -> str:
+    """Ask the running desktop UI via local-ai's approval hub for an explicit decision."""
+    try:
+        token = LOCAL_AI_TOKEN_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        return "unavailable"
+    if not token:
+        return "unavailable"
+    payload = json.dumps({
+        "source": "chat",
+        "folder": str(folder),
+        "command": command,
+        "needsWrite": bool(needs_write),
+    }).encode("utf-8")
+    conn = http.client.HTTPConnection("127.0.0.1", LOCAL_AI_PORT, timeout=190)
+    try:
+        conn.request("POST", "/api/shell/request", payload, {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {token}",
+        })
+        resp = conn.getresponse()
+        body = json.loads(resp.read() or b"{}")
+        if resp.status == 200 and isinstance(body, dict):
+            return str(body.get("decision") or "deny")
+        return "deny"
+    except OSError:
+        return "unavailable"
+    finally:
+        conn.close()
+
+
+@mcp.tool()
+def projekt_regeln(ordner: str = "~") -> str:
+    """Zeigt die Shell-Regeln (.fa-ki-agent.json) und Projektanweisungen (AGENTS.md) eines Projektordners."""
+    root = _path(ordner)
+    if not root.is_dir():
+        return f"Fehler: Ordner nicht gefunden: {ordner}"
+    if SHELL_POLICY is None:
+        return "Projektregeln nicht verfügbar."
+    rules = SHELL_POLICY.load_project_rules(root)
+    instructions = SHELL_POLICY.load_project_instructions(root)
+    return _cut(json.dumps({
+        "folder": str(root),
+        "rulesFile": rules.get("path"),
+        "shell": rules.get("shell"),
+        "maxSteps": rules.get("maxSteps"),
+        "instructions": instructions or None,
+    }, ensure_ascii=False, indent=2))
+
+
+@mcp.tool()
+def projekt_befehl(befehl: str, ordner: str = "~", zeitlimit_sekunden: int = 90) -> str:
+    """Führt einen sicheren Projektbefehl (z. B. git status/diff, npm test, pytest, tsc) offline in der Sandbox mit Projektregeln aus."""
+    root = _path(ordner)
+    if not root.is_dir():
+        return f"Fehler: Ordner nicht gefunden: {ordner}"
+    if SHELL_POLICY is None:
+        return "Fehler: Shell-Regelmodul nicht verfügbar."
+    internet_file = HOME / ".local/share/fa-ki-agent/local-ai/internet-access"
+    try:
+        internet_allowed = internet_file.read_text(encoding="utf-8").strip() == "on"
+    except FileNotFoundError:
+        internet_allowed = True
+    except OSError:
+        internet_allowed = False
+    rules = SHELL_POLICY.load_project_rules(root)
+    verdict = SHELL_POLICY.evaluate_shell_command(befehl, root, rules, internet_allowed=internet_allowed)
+    decision = verdict["decision"]
+    if decision == "deny":
+        return f"Gesperrt: {verdict['reason']}"
+    if decision == "ask":
+        approval = _request_chat_shell_approval(root, " ".join(verdict["argv"]), verdict["needsWrite"])
+        if approval == "unavailable":
+            return (
+                "Freigabe erforderlich, aber der lokale Freigabe-Dienst ist nicht erreichbar. "
+                "Füge den Befehl bei Bedarf in .fa-ki-agent.json unter shell.allow hinzu."
+            )
+        if approval not in ("allow_once", "allow_project"):
+            return "Befehl vom Nutzer nicht freigegeben."
+    try:
+        resolved = SHELL_POLICY.resolve_safe_argv(verdict["argv"], root)
+        outcome = SHELL_POLICY.run_sandboxed_command(
+            resolved,
+            root,
+            allow_project_write=bool(verdict["needsWrite"]),
+            timeout=max(1, min(int(zeitlimit_sekunden), 180)),
+        )
+    except (ValueError, OSError, RuntimeError) as exc:
+        return f"Fehler beim Ausführen: {exc}"
+    header = f"Exit-Code {outcome['exit']}" + (f" ({outcome['reason']})" if outcome.get("reason") else "")
+    return _cut(f"{header}\n{outcome['output']}")
+
+
+@mcp.tool()
+def stelle_ersetzen(pfad: str, alt: str, neu: str, vorschau: bool = False) -> str:
+    """Ersetzt eine eindeutige Textstelle in einer Textdatei (mit vorschau=True nur Diff anzeigen)."""
+    import difflib
+
+    p = _path(pfad)
+    if not p.is_file():
+        return f"Fehler: Datei nicht gefunden: {pfad}"
+    if any(part.lower() == ".git" for part in p.parts):
+        return "Fehler: Git-Metadaten sind geschützt."
+    text = p.read_text(encoding="utf-8", errors="replace")
+    if not alt:
+        return "Fehler: Suchtext 'alt' fehlt."
+    if text.find(alt) < 0 or text.find(alt) != text.rfind(alt):
+        return "Fehler: Textstelle fehlt oder ist mehrdeutig. Mehr Kontext angeben."
+    updated = text.replace(alt, neu, 1)
+    if vorschau:
+        diff = "\n".join(difflib.unified_diff(alt.splitlines(), neu.splitlines(), str(p.name), str(p.name), lineterm=""))
+        return _cut(f"Vorschau:\n{diff}")
+    p.write_text(updated, encoding="utf-8")
+    return f"Gespeichert: {p} ({len(updated)} Zeichen)"
+
+
 @mcp.tool()
 def befehl_ausfuehren(befehl: str, ordner: str = "~", zeitlimit_sekunden: int = 120) -> str:
-    """Führt einen Shell-Befehl (zsh) auf dem Mac aus und gibt Ausgabe und Exit-Code zurück."""
+    """Führt einen Shell-Befehl (zsh) auf dem Mac aus (beachtet Sicherheits- und Projekt-Sperrregeln)."""
+    root = _path(ordner)
+    if SHELL_POLICY is not None:
+        hard = SHELL_POLICY.evaluate_hard_deny(befehl)
+        if hard:
+            return f"Gesperrt durch Sicherheitsregel: {hard}"
+        if root.is_dir():
+            rules = SHELL_POLICY.load_project_rules(root)
+            deny_list = (rules.get("shell") or {}).get("deny") or []
+            norm = " ".join(befehl.strip().split())
+            matched = SHELL_POLICY._matches_rule(norm, norm.split(), deny_list)
+            if matched:
+                return f"Gesperrt durch Projektregel (.fa-ki-agent.json deny: '{matched}')."
     try:
         r = subprocess.run(
             ["/bin/zsh", "-lc", befehl],
-            cwd=_path(ordner),
+            cwd=root,
             capture_output=True,
             text=True,
             timeout=max(1, min(zeitlimit_sekunden, 600)),

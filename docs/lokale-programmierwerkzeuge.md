@@ -34,6 +34,26 @@ Jede Dateiänderung eines Auftrags wird als Diff (`+`/`-` Zeilen) samt SHA-256-P
 - Jede Datei lässt sich einzeln oder gesammelt **übernehmen** (`accept`) oder **zurücknehmen** (`revert`).
 - **Schutz fremder Änderungen:** Vor jeder Rücknahme prüft der Dienst die aktuelle SHA-256-Prüfsumme der Datei auf der Festplatte. Wurde die Datei nach dem Auftrag manuell oder durch ein anderes Werkzeug verändert, wird die Rücknahme blockiert und die fremde Änderung bleibt vollständig unberührt.
 
+## Sichere Projekt-Shell & Projektregeln (Chat & Agenten)
+
+Sowohl im **normalen Chat** (über die Mac-Werkzeuge `projekt_befehl`, `projekt_regeln` und `stelle_ersetzen` – auch im Offline-Modus) als auch im **Agenten-/Team-Modus** gilt dieselbe gemeinsame Regel-Engine (`scripts/feri/shell_policy.py`) mit optionaler Projektdatei **`.fa-ki-agent.json`**:
+
+```json
+{
+  "shell": {
+    "allow": ["npm run typecheck", "pytest"],
+    "ask": ["npm test", "npm run build"],
+    "deny": ["npm run deploy"]
+  },
+  "maxSteps": 24
+}
+```
+
+- **Automatisch erlaubt (lesend, offline in `sandbox-exec`):** `git status`, `git diff`, `git log`, `git branch`, `git show`, `rg`, `grep`, `wc`, `ls`, `head`, `tail`, `cat`.
+- **Freigabepflichtig im Chat und im Team:** `npm test`, `npm run build`, `npm run typecheck`, `pytest`, `tsc --noEmit`, `vitest`, `cargo test`, `go test` usw. Direkt im Chat- oder Teamfenster lässt sich jede Anfrage **Einmal ausführen**, **Für Projekt erlauben** (schreibt in `.fa-ki-agent.json`), **Ablehnen** oder **Immer sperren**.
+- **Hart gesperrt (nicht überschreibbar):** Shell-Verkettungen (`;`, `&&`, `||`, `|`, `$(...)`, Umleitungen), `sudo`, `rm`, `git push`, `git reset --hard`, `python -c`, `node -e` sowie gesperrte Einträge aus `shell.deny` (greift auch bei `befehl_ausfuehren` im normalen Chat).
+- **Projektanweisungen:** Vorhandene `AGENTS.md` oder `CLAUDE.md` im Projektstamm werden automatisch eingelesen. Das Werkzeug-Schrittlimit liegt bei 24 Schritten (konfigurierbar bis 40 via `maxSteps`), die Übersicht/Typprüfung erfasst bis zu 120 Dateien.
+
 ## Ändern und testen
 
 > Korrigiere die Berechnung, zeige die Änderung und führe danach die Python-Tests aus. Bei einem Fehler prüfe die Ursache und korrigiere sie.

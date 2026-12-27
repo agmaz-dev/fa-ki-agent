@@ -24,6 +24,10 @@ done
 # Dienstprogramme aus der App aktualisieren.
 cp "$P/local-ai-server.py" "$D/local-ai/server.py" || exit 1
 cp "$P/mac-tools-server.py" "$D/mac-tools/server.py" || exit 1
+if [ -f "$P/shell_policy.py" ]; then
+  cp "$P/shell_policy.py" "$D/local-ai/shell_policy.py" || exit 1
+  cp "$P/shell_policy.py" "$D/mac-tools/shell_policy.py" || exit 1
+fi
 # Eingebautes llama.cpp (GGUF): Pfad in der installierten App merken.
 if [ -x "$R/fa-ki-agent-llama/llama-server" ]; then
   printf '%s\n' "$R/fa-ki-agent-llama" > "$D/local-ai/llama-home"

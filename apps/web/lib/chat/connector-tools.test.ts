@@ -27,6 +27,18 @@ describe("desktop connectors", () => {
     expect(value.prompt).toBeNull();
   });
 
+  it("also exposes sandboxed projekt_befehl and projekt_regeln in normal chat when internet is off", () => {
+    const extendedTools = { ...tools, mac_proj_shell: fixture, mac_proj_rules: fixture };
+    const extendedOrigins = {
+      ...origins,
+      mac_proj_shell: { serverId: "mac", toolName: "projekt_befehl" },
+      mac_proj_rules: { serverId: "mac", toolName: "projekt_regeln" },
+    };
+    const value = desktopConnectorTools([mac, github], extendedTools, extendedOrigins, false);
+    expect(Object.keys(value.offlineTools)).toEqual(["mac_read", "mac_proj_shell", "mac_proj_rules"]);
+    expect(value.onlineTools).toEqual({});
+  });
+
   it("keeps activated remote connectors sticky and additive to avoid flapping tool definitions", async () => {
     const value = desktopConnectorTools([mac, github, cloud], tools, origins, true);
     expect(Object.keys(value.onlineTools).filter(value.isActive)).toEqual(["mac_shell", "mac_write", "enable_mcp_server"]);

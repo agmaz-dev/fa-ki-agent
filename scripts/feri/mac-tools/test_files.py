@@ -51,3 +51,46 @@ class MacFilesTest(unittest.TestCase):
         self.assertNotIn(".gitignore", self.tools.ordner_auflisten(str(self.directory)))
         self.assertIn(".gitignore", self.tools.ordner_auflisten(str(self.directory), versteckte_dateien=True))
         self.assertIn("Fehler beim Auflisten", self.tools.ordner_auflisten(str(self.directory / "missing")))
+
+    def test_project_shell_rules_and_safe_replace_in_normal_chat(self):
+        self.assertIsNotNone(self.tools.SHELL_POLICY)
+        (self.directory / "AGENTS.md").write_text("Prefer focused diffs.\n")
+        self.tools.SHELL_POLICY.save_project_shell_rule(self.directory, "deny", "npm run deploy")
+        self.tools.SHELL_POLICY.save_project_shell_rule(self.directory, "allow", "npm run typecheck")
+
+        # Hard-deny and project deny protect befehl_ausfuehren in normal Chat too.
+        self.assertIn("Gesperrt", self.tools.befehl_ausfuehren("rm -rf /", str(self.directory)))
+        self.assertIn("Gesperrt", self.tools.befehl_ausfuehren("sudo ls", str(self.directory)))
+        self.assertIn("Gesperrt", self.tools.befehl_ausfuehren("git push --force", str(self.directory)))
+        self.assertIn("Gesperrt", self.tools.befehl_ausfuehren("npm run deploy", str(self.directory)))
+
+        # projekt_regeln surfaces rules and AGENTS.md to normal Chat models.
+        reg = self.tools.projekt_regeln(str(self.directory))
+        self.assertIn("npm run typecheck", reg)
+        self.assertIn("Prefer focused diffs.", reg)
+
+        # projekt_befehl blocks chaining/push, auto-runs allowed rules, and asks for non-allowlisted commands.
+        self.assertIn("Gesperrt", self.tools.projekt_befehl("git status && echo bad", str(self.directory)))
+        self.assertIn("Gesperrt", self.tools.projekt_befehl("git push", str(self.directory)))
+        with patch.object(self.tools.SHELL_POLICY, "resolve_safe_argv", return_value=["/usr/bin/true"]), \
+                patch.object(self.tools.SHELL_POLICY, "run_sandboxed_command",
+                             return_value={"exit": 0, "reason": None, "output": "typecheck ok"}) as run_cmd:
+            res = self.tools.projekt_befehl("npm run typecheck", str(self.directory))
+            self.assertIn("Exit-Code 0", res)
+            self.assertIn("typecheck ok", res)
+            run_cmd.assert_called_once()
+
+        with patch.object(self.tools, "_request_chat_shell_approval", return_value="deny") as ask:
+            denied = self.tools.projekt_befehl("npm test", str(self.directory))
+            self.assertIn("nicht freigegeben", denied)
+            ask.assert_called_once()
+
+        # stelle_ersetzen works safely in normal Chat too.
+        target = self.directory / "sample.ts"
+        target.write_text("const a = 1;\nconst b = 2;\n")
+        preview = self.tools.stelle_ersetzen(str(target), "const a = 1;", "const a = 42;", vorschau=True)
+        self.assertIn("+const a = 42;", preview)
+        self.assertIn("const a = 1;", target.read_text())
+        saved = self.tools.stelle_ersetzen(str(target), "const a = 1;", "const a = 42;")
+        self.assertIn("Gespeichert", saved)
+        self.assertIn("const a = 42;", target.read_text())

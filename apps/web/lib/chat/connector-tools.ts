@@ -5,7 +5,8 @@ import type { McpServerRow } from "@/lib/db/mcpServers";
 import type { McpToolOrigins } from "@/lib/mcp/runtime";
 
 // General shell and write tools can control other processes on the Mac.
-const OFFLINE_MAC_TOOLS = new Set(["datei_lesen", "ordner_auflisten"]);
+// Sandboxed project shell (projekt_befehl) and rule inspection (projekt_regeln) run strictly offline.
+const OFFLINE_MAC_TOOLS = new Set(["datei_lesen", "ordner_auflisten", "projekt_befehl", "projekt_regeln"]);
 const ENABLE_MCP_TOOL_NAME = "enable_mcp_server";
 
 export function isBundledMacTools(server: McpServerRow) {

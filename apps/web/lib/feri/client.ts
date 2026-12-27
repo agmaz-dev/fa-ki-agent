@@ -339,10 +339,21 @@ export interface ProjectPolicy {
   gitDirtyCount: number;
   offline: boolean;
   readOnly: boolean;
+  hasRulesFile?: boolean;
+  shellRulesCount?: number;
+}
+
+export interface PendingShellRequest {
+  request: string;
+  source: string;
+  folder: string;
+  command: string;
+  needsWrite: boolean;
+  created: number;
 }
 
 export interface TeamMember {
-  testRequest?: { request: string; command: string; folder: string };
+  testRequest?: { request: string; command: string; folder: string; kind?: "test" | "shell"; canRemember?: boolean };
   testResults?: { command: string; exit: number; reason: string | null; output: string }[];
   id: TeamMemberId;
   name: string;

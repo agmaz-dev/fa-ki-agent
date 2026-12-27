@@ -812,10 +812,15 @@ function TestApproval({ run, member }: { run: TeamRun; member: TeamMember }) {
   const pending = member.testRequest;
   if (!pending || run.status !== "running") return null;
 
-  const decide = async (allow: boolean) => {
+  const decide = async (allow: boolean, remember?: "allow" | "deny") => {
     setBusy(true);
     try {
-      await post("team/test-decision", { id: run.id, request: pending.request, allow });
+      await post("team/test-decision", {
+        id: run.id,
+        request: pending.request,
+        allow,
+        ...(remember ? { remember } : {}),
+      });
       void client.invalidateQueries({ queryKey: ["feri", "team-chat", run.chatId] });
     } catch (error) {
       setBusy(false);
@@ -823,21 +828,39 @@ function TestApproval({ run, member }: { run: TeamRun; member: TeamMember }) {
     }
   };
 
+  const title =
+    pending.kind === "shell"
+      ? t("feri.agents.shellRequest", { name: member.name })
+      : t("feri.agents.testRequest", { name: member.name });
+
   return (
     <section className="space-y-2 rounded-xl border bg-background p-4 text-sm" aria-live="polite">
-      <strong>{t("feri.agents.testRequest", { name: member.name })}</strong>
+      <strong>{title}</strong>
       <div className="rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap break-all">
         <bdi>{pending.folder}</bdi>
         <div>{pending.command}</div>
       </div>
-      <p className="text-xs text-muted-foreground">{t("feri.agents.testWarning")}</p>
+      <p className="text-xs text-muted-foreground">
+        {t("feri.agents.testWarning")}{" "}
+        {pending.canRemember !== false && t("feri.agents.shellRulesHint")}
+      </p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void decide(false)}>
           {t("feri.agents.denyTest")}
         </Button>
-        <Button type="button" size="sm" disabled={busy} onClick={() => void decide(true)}>
+        {pending.canRemember !== false && (
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void decide(false, "deny")}>
+            {t("feri.agents.denyProjectShell")}
+          </Button>
+        )}
+        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void decide(true)}>
           {t("feri.agents.allowTest")}
         </Button>
+        {pending.canRemember !== false && (
+          <Button type="button" size="sm" disabled={busy} onClick={() => void decide(true, "allow")}>
+            {t("feri.agents.allowProjectShell")}
+          </Button>
+        )}
       </div>
     </section>
   );

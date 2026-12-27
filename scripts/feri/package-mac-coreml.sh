@@ -91,6 +91,7 @@ find "$services/python" -name __pycache__ -type d -prune -exec rm -rf {} +
 cp scripts/feri/installer/install-services.sh "$services/install.sh"
 chmod 755 "$services/install.sh"
 cp scripts/feri/local-ai/server.py "$services/local-ai-server.py"
+cp scripts/feri/shell_policy.py "$services/shell_policy.py"
 cp scripts/feri/local-ai/source-map.cjs "$services/source-map.cjs"
 cp node_modules/typescript/lib/typescript.js "$services/typescript.js"
 cp node_modules/typescript/LICENSE.txt "$services/typescript-LICENSE.txt"

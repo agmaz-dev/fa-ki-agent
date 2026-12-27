@@ -701,3 +701,98 @@ class TeamTest(unittest.TestCase):
         self.assertIn("Gespeichert", service._exec_folder_tool(
             str(proj), "stelle_ersetzen", {"pfad": "src/calc.py", "alt": "x + 10", "neu": "x + 20"}, dev_b, sb))
         self.assertIn("x + 20", (proj / "src" / "calc.py").read_text())
+
+    def test_shell_policy_enforces_hard_deny_readonly_and_project_rules(self):
+        service = self.service
+        policy = service.SHELL_POLICY
+        self.assertIsNotNone(policy)
+        proj = self.home / "shell_proj"
+        proj.mkdir()
+        (proj / "AGENTS.md").write_text("Always keep changes minimal.\n")
+
+        # Hard-denied commands and shell chaining are always blocked.
+        for bad in (
+            "git status && rm -rf /",
+            "git status | cat",
+            "sudo ls",
+            "git push origin main",
+            "git reset --hard HEAD",
+            "python -c 'print(1)'",
+            "node -e 'process.exit(0)'",
+            "rm -rf /tmp/x",
+        ):
+            self.assertEqual(policy.evaluate_shell_command(bad, proj)["decision"], "deny", bad)
+
+        # Read-only inspection commands auto-allow; build/test commands ask by default.
+        self.assertEqual(policy.evaluate_shell_command("git status", proj)["decision"], "allow")
+        self.assertEqual(policy.evaluate_shell_command("git diff --stat", proj)["decision"], "allow")
+        self.assertEqual(policy.evaluate_shell_command("npm test", proj)["decision"], "ask")
+        self.assertEqual(policy.evaluate_shell_command("npm run build", proj)["decision"], "ask")
+        self.assertTrue(policy.evaluate_shell_command("npm run build", proj)["needsWrite"])
+        self.assertFalse(policy.evaluate_shell_command("tsc --noEmit", proj)["needsWrite"])
+
+        # Persisting project rules into .fa-ki-agent.json changes subsequent decisions.
+        with self.assertRaises(ValueError):
+            policy.save_project_shell_rule(proj, "allow", "sudo ls")
+        policy.save_project_shell_rule(proj, "allow", "npm run typecheck")
+        policy.save_project_shell_rule(proj, "deny", "npm run build")
+        self.assertEqual(policy.evaluate_shell_command("npm run typecheck", proj)["decision"], "allow")
+        self.assertEqual(policy.evaluate_shell_command("npm run build", proj)["decision"], "deny")
+
+        # Global chat approval hub (used by normal Chat Mac-Tools MCP) unblocks and persists rules.
+        chat_decision = []
+        t = threading.Thread(target=lambda: chat_decision.append(
+            service.request_shell_approval({"source": "chat", "folder": str(proj), "command": "pytest", "needsWrite": False})
+        ))
+        t.start()
+        self.addCleanup(t.join, 2)
+        pending = []
+        for _ in range(100):
+            pending = service.list_pending_shell()
+            if pending:
+                break
+            threading.Event().wait(0.01)
+        self.assertEqual(len(pending), 1)
+        self.assertEqual(pending[0]["command"], "pytest")
+        service.decide_shell_approval({"request": pending[0]["request"], "decision": "allow_project"})
+        t.join(2)
+        self.assertEqual(chat_decision[0]["decision"], "allow_project")
+        self.assertEqual(policy.evaluate_shell_command("pytest", proj)["decision"], "allow")
+
+        # Team _request_project_shell runs auto-allowed commands and honors remember="allow" on ask.
+        member = {"id": "lo", "name": "Lokales Modell", "workRole": "dev"}
+        run = {"id": "rshell01", "task": "Prüfe Projekt", "members": [member]}
+        with patch.object(policy, "resolve_safe_argv", return_value=["/usr/bin/true"]), \
+                patch.object(policy, "run_sandboxed_command", return_value={"exit": 0, "reason": None, "output": "ok"}) as runner:
+            out_ro = service._request_project_shell(run, member, "git status", str(proj))
+            self.assertEqual(json.loads(out_ro)["exit"], 0)
+            self.assertEqual(runner.call_count, 1)
+            out_deny = service._request_project_shell(run, member, "git push", str(proj))
+            self.assertIn("Gesperrt", out_deny)
+            self.assertEqual(runner.call_count, 1)
+
+            ask_out = []
+            t2 = threading.Thread(target=lambda: ask_out.append(
+                service._request_project_shell(run, member, "npm test", str(proj))
+            ))
+            t2.start()
+            self.addCleanup(t2.join, 2)
+            for _ in range(100):
+                if "testRequest" in member:
+                    break
+                threading.Event().wait(0.01)
+            req_id = member["testRequest"]["request"]
+            self.assertEqual(member["testRequest"]["kind"], "shell")
+            service.decide_project_test({"id": run["id"], "request": req_id, "allow": True, "remember": "allow"})
+            t2.join(2)
+            self.assertEqual(json.loads(ask_out[0])["exit"], 0)
+            self.assertEqual(policy.evaluate_shell_command("npm test", proj)["decision"], "allow")
+
+        # AGENTS.md is automatically loaded into local team prompts and projekt_befehl is offered to dev.
+        with patch.object(service, "_http_chat_raw", return_value={"content": "OK"}) as chat:
+            service._http_chat_with_folder("localhost", 5099, "/", {"messages": []}, {}, str(proj),
+                                           run, member=member, local_model=True)
+        sys_prompt = chat.call_args.args[3]["messages"][0]["content"]
+        self.assertIn("Always keep changes minimal.", sys_prompt)
+        offered = {tool["function"]["name"] for tool in chat.call_args.args[3]["tools"]}
+        self.assertIn("projekt_befehl", offered)
