@@ -304,6 +304,42 @@ export function guessCapabilities(id: string, pipeline?: string, tags: string[] 
 
 export type LocalTeamMemberId = "lo" | "lo2" | "lo3";
 export type TeamMemberId = "cc" | "cx" | "ag" | "he" | LocalTeamMemberId | "or";
+export type WorkRole = "auto" | "plan" | "dev" | "design" | "test" | "review";
+
+export interface MemberPermissions {
+  workRole: WorkRole;
+  label: string;
+  read: boolean;
+  write: "all" | "tests" | "none";
+  tests: boolean;
+  preview: boolean;
+  typecheck: boolean;
+  internet: boolean;
+}
+
+export interface RunChange {
+  id: string;
+  path: string;
+  memberId?: string | null;
+  memberName?: string | null;
+  created: number;
+  existedBefore: boolean;
+  beforeHash: string | null;
+  afterHash: string;
+  gitDirtyBefore: boolean;
+  addedLines: number;
+  removedLines: number;
+  diff: string;
+  status: "applied" | "accepted" | "reverted";
+}
+
+export interface ProjectPolicy {
+  isGitRepo: boolean;
+  gitBranch: string | null;
+  gitDirtyCount: number;
+  offline: boolean;
+  readOnly: boolean;
+}
 
 export interface TeamMember {
   testRequest?: { request: string; command: string; folder: string };
@@ -312,6 +348,8 @@ export interface TeamMember {
   name: string;
   model?: string | null;
   role: "l" | "h";
+  workRole?: WorkRole;
+  permissions?: MemberPermissions;
   task: string;
   status: "waiting" | "running" | "done" | "error" | "skipped";
   phase?: "plan" | "wait" | "final";
@@ -336,6 +374,9 @@ export interface TeamRun {
   plan: { id: TeamMemberId; task: string }[] | null;
   fileNames?: string[];
   think?: "off" | "low" | "medium" | "high";
+  projectPolicy?: ProjectPolicy;
+  changes?: RunChange[];
+  touchedFiles?: { path: string; memberId?: string | null; memberName?: string | null }[];
   members: TeamMember[];
 }
 

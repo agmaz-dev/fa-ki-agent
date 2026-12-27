@@ -501,3 +501,203 @@ class TeamTest(unittest.TestCase):
             commands.reset_mock()
             self.assertEqual(service.set_up_antigravity()[0]["path"], str(installed))
             self.assertFalse(any(call.args[0][0] == "/usr/bin/curl" for call in commands.call_args_list))
+
+    def test_python_semantic_typecheck_catches_scope_import_and_call_errors(self):
+        pkg = self.home / "pkg"
+        pkg.mkdir()
+        (pkg / "__init__.py").write_text("")
+        (pkg / "mathlib.py").write_text(
+            "def add(a: int, b: int = 1) -> int:\n    return a + b\n"
+            "raise RuntimeError('must never execute')\n"
+        )
+        ok_report = self.coding("typen_pruefen", pfad="pkg/mathlib.py")
+        self.assertIn("Typprüfung OK", ok_report)
+
+        (pkg / "broken.py").write_text(
+            "from .mathlib import add, missing_sym\n"
+            "def calc(x):\n"
+            "    total = add(x, 2, 3)\n"
+            "    return totl\n"
+            "def calc(y):\n"
+            "    return await y\n"
+        )
+        report = self.coding("typen_pruefen", pfad="pkg")
+        self.assertIn("PY_IMPORT", report)
+        self.assertIn("missing_sym", report)
+        self.assertIn("PY_CALL", report)
+        self.assertIn("PY_UNDEFINED", report)
+        self.assertIn("totl", report)
+        self.assertIn("PY_DUPLICATE", report)
+        self.assertIn("PY_CONTROL", report)
+
+    def test_typescript_semantic_typecheck_when_dependencies_installed(self):
+        if not (Path(__file__).resolve().parents[3] / "node_modules/typescript/lib/typescript.js").is_file():
+            self.skipTest("Run after npm ci")
+        src = self.home / "tsproj"
+        src.mkdir()
+        (src / "helper.ts").write_text("export function double(n: number): number { return n * 2; }\n")
+        (src / "ok.ts").write_text("import { double } from './helper';\nexport const v: number = double(21);\n")
+        self.assertIn("Typprüfung OK", self.coding("typen_pruefen", pfad="tsproj"))
+
+        (src / "bad.ts").write_text(
+            "import React from 'react';\n"
+            "import { double } from './helper';\n"
+            "import { nope } from './does-not-exist';\n"
+            "export const wrong: number = 'text';\n"
+            "export const badCall = double('x');\n"
+        )
+        report = self.coding("typen_pruefen", pfad="tsproj")
+        self.assertIn("TS2322", report)
+        self.assertIn("TS2345", report)
+        self.assertIn("TS2307", report)
+        self.assertIn("./does-not-exist", report)
+        self.assertNotIn("Cannot find module 'react'", report)
+
+    def test_persistent_change_history_selective_accept_revert_and_foreign_edit_protection(self):
+        service = self.service
+        proj = self.home / "proj"
+        proj.mkdir()
+        orig = proj / "app.py"
+        orig.write_text("value = 1\n")
+
+        # Initialize a real git repo if git is available to verify git status awareness.
+        git = shutil.which("git")
+        if git:
+            service.subprocess.run([git, "-C", str(proj), "init", "-q"], check=False)
+            service.subprocess.run([git, "-C", str(proj), "config", "user.email", "test@example.com"], check=False)
+            service.subprocess.run([git, "-C", str(proj), "config", "user.name", "Test"], check=False)
+            service.subprocess.run([git, "-C", str(proj), "add", "app.py"], check=False)
+            service.subprocess.run([git, "-C", str(proj), "commit", "-q", "-m", "init"], check=False)
+            (proj / "foreign.txt").write_text("untracked foreign work\n")
+            git_st = service._git_workspace_status(proj)
+            self.assertTrue(git_st["isGitRepo"])
+            self.assertGreaterEqual(git_st["dirtyCount"], 1)
+
+        member = {"id": "lo", "name": "Lokales Modell", "workRole": "dev"}
+        run = {"id": "runhist01", "chatId": "chat1", "folder": str(proj), "members": [member]}
+        service.team_runs[run["id"]] = run
+        session = {"run": run, "member": member}
+
+        service._exec_folder_tool(str(proj), "datei_lesen", {"pfad": "app.py"}, member, session)
+        res1 = service._exec_folder_tool(str(proj), "stelle_ersetzen",
+                                         {"pfad": "app.py", "alt": "value = 1", "neu": "value = 2"}, member, session)
+        self.assertIn("Gespeichert", res1)
+        res2 = service._exec_folder_tool(str(proj), "datei_schreiben",
+                                         {"pfad": "new_mod.py", "inhalt": "created = True\n"}, member, session)
+        self.assertIn("Gespeichert", res2)
+        self.assertEqual(len(run["changes"]), 2)
+        store_file = service._change_store_path(run["id"])
+        self.assertTrue(store_file.is_file())
+        self.assertEqual(store_file.stat().st_mode & 0o077, 0)
+
+        # Simulate cross-chat / post-restart retrieval after clearing in-memory runs.
+        service.team_runs.clear()
+        fetched = service.get_run_changes(run["id"])
+        self.assertEqual(len(fetched["changes"]), 2)
+        self.assertIn("+value = 2", fetched["changes"][0]["diff"])
+        self.assertFalse(fetched["changes"][1]["existedBefore"])
+
+        # Selectively accept the existing-file edit and revert the newly created file.
+        c_edit, c_new = fetched["changes"][0]["id"], fetched["changes"][1]["id"]
+        acc = service.decide_run_changes({"runId": run["id"], "action": "accept", "changeId": c_edit})
+        self.assertEqual(acc["accepted"], [c_edit])
+        with self.assertRaisesRegex(ValueError, "bereits übernommen"):
+            service.decide_run_changes({"runId": run["id"], "action": "revert", "changeId": c_edit})
+
+        rev = service.decide_run_changes({"runId": run["id"], "action": "revert", "changeId": c_new})
+        self.assertEqual(rev["reverted"], [c_new])
+        self.assertFalse((proj / "new_mod.py").exists())
+        self.assertEqual(orig.read_text(), "value = 2\n")
+
+        # Second run: foreign external modification must be protected against revert.
+        run2 = {"id": "runhist02", "chatId": "chat2", "folder": str(proj), "members": [member]}
+        s2 = {"run": run2, "member": member}
+        service._exec_folder_tool(str(proj), "datei_lesen", {"pfad": "app.py"}, member, s2)
+        service._exec_folder_tool(str(proj), "stelle_ersetzen",
+                                  {"pfad": "app.py", "alt": "value = 2", "neu": "value = 3"}, member, s2)
+        service._exec_folder_tool(str(proj), "datei_schreiben",
+                                  {"pfad": "clean.py", "inhalt": "ok = 1\n"}, member, s2)
+        # External user edits app.py directly!
+        orig.write_text("value = 999 # user edit\n")
+        c_conflict = run2["changes"][0]["id"]
+        with self.assertRaisesRegex(ValueError, "Fremde Änderung"):
+            service.decide_run_changes({"runId": run2["id"], "action": "revert", "changeId": c_conflict})
+        self.assertEqual(orig.read_text(), "value = 999 # user edit\n")
+
+        # revert_all reverts clean.py while protecting app.py and reporting the conflict.
+        bulk = service.decide_run_changes({"runId": run2["id"], "action": "revert_all"})
+        self.assertEqual(len(bulk["reverted"]), 1)
+        self.assertEqual(len(bulk["conflicts"]), 1)
+        self.assertFalse((proj / "clean.py").exists())
+        self.assertEqual(orig.read_text(), "value = 999 # user edit\n")
+
+    def test_work_roles_enforce_permissions_and_coordinate_concurrent_writes(self):
+        service = self.service
+        proj = self.home / "roles_proj"
+        proj.mkdir()
+        (proj / "src").mkdir()
+        (proj / "src" / "calc.py").write_text("def inc(x):\n    return x + 1\n")
+
+        # 1. Review and Plan roles are strictly read-only.
+        for role_id in ("plan", "review"):
+            member = {"id": "lo", "name": "Lokales Modell", "workRole": role_id}
+            run = {"id": f"r-{role_id}", "task": "Prüfe Code", "members": [member]}
+            with patch.object(service, "_http_chat_raw", return_value={"content": "OK"}) as chat:
+                service._http_chat_with_folder("localhost", 5099, "/", {"messages": []}, {}, str(proj),
+                                               run, member=member, local_model=True)
+            offered = {t["function"]["name"] for t in chat.call_args.args[3]["tools"]}
+            self.assertEqual(offered, service.READ_ONLY_TOOLS)
+            err = service._exec_folder_tool(str(proj), "datei_schreiben",
+                                            {"pfad": "src/new.py", "inhalt": "x = 1\n"},
+                                            member, {"run": run, "member": member})
+            self.assertIn("kein Schreibrecht", err)
+            self.assertFalse((proj / "src" / "new.py").exists())
+
+        # 2. Test role can write test files and request tests, but cannot edit production source files.
+        tester = {"id": "lo2", "name": "Lokales Modell 2", "workRole": "test"}
+        run_t = {"id": "r-test", "task": "Schreibe Tests", "members": [tester]}
+        with patch.object(service, "_http_chat_raw", return_value={"content": "OK"}) as chat:
+            service._http_chat_with_folder("localhost", 5099, "/", {"messages": []}, {}, str(proj),
+                                           run_t, member=tester, local_model=True)
+        offered_t = {t["function"]["name"] for t in chat.call_args.args[3]["tools"]}
+        self.assertIn("projekt_testen", offered_t)
+        self.assertNotIn("vorschau_zeigen", offered_t)
+        s_t = {"run": run_t, "member": tester}
+        service._exec_folder_tool(str(proj), "datei_lesen", {"pfad": "src/calc.py"}, tester, s_t)
+        blocked = service._exec_folder_tool(str(proj), "stelle_ersetzen",
+                                            {"pfad": "src/calc.py", "alt": "x + 1", "neu": "x + 2"}, tester, s_t)
+        self.assertIn("nur Testdateien", blocked)
+        allowed = service._exec_folder_tool(str(proj), "datei_schreiben",
+                                            {"pfad": "tests/test_calc.py", "inhalt": "import unittest\n"}, tester, s_t)
+        self.assertIn("Gespeichert", allowed)
+
+        # 3. Design role gets preview (when online) but not projekt_testen.
+        designer = {"id": "lo3", "name": "Lokales Modell 3", "workRole": "design"}
+        run_d = {"id": "r-design", "task": "Design", "members": [designer]}
+        with patch.object(service, "_http_chat_raw", return_value={"content": "OK"}) as chat:
+            service._http_chat_with_folder("localhost", 5099, "/", {"messages": []}, {}, str(proj),
+                                           run_d, member=designer, local_model=True)
+        offered_d = {t["function"]["name"] for t in chat.call_args.args[3]["tools"]}
+        self.assertIn("vorschau_zeigen", offered_d)
+        self.assertNotIn("projekt_testen", offered_d)
+
+        # 4. Concurrent write coordination prevents two helpers from colliding on the same file.
+        dev_a = {"id": "lo", "name": "Dev A", "workRole": "dev"}
+        dev_b = {"id": "lo2", "name": "Dev B", "workRole": "dev"}
+        run_c = {"id": "r-coord", "task": "Parallel", "members": [dev_a, dev_b]}
+        sa = {"run": run_c, "member": dev_a}
+        sb = {"run": run_c, "member": dev_b}
+        service._exec_folder_tool(str(proj), "datei_lesen", {"pfad": "src/calc.py"}, dev_a, sa)
+        service._exec_folder_tool(str(proj), "datei_lesen", {"pfad": "src/calc.py"}, dev_b, sb)
+        self.assertIn("Gespeichert", service._exec_folder_tool(
+            str(proj), "stelle_ersetzen", {"pfad": "src/calc.py", "alt": "x + 1", "neu": "x + 10"}, dev_a, sa))
+        collision = service._exec_folder_tool(
+            str(proj), "stelle_ersetzen", {"pfad": "src/calc.py", "alt": "x + 1", "neu": "x + 99"}, dev_b, sb)
+        self.assertIn("Konflikt verhindert", collision)
+        self.assertNotIn("_fileClaims", service.team_public(run_c))
+        # After Dev A releases its claims, Dev B can re-read and update cleanly.
+        service._release_member_claims(run_c, dev_a)
+        service._exec_folder_tool(str(proj), "datei_lesen", {"pfad": "src/calc.py"}, dev_b, sb)
+        self.assertIn("Gespeichert", service._exec_folder_tool(
+            str(proj), "stelle_ersetzen", {"pfad": "src/calc.py", "alt": "x + 10", "neu": "x + 20"}, dev_b, sb))
+        self.assertIn("x + 20", (proj / "src" / "calc.py").read_text())

@@ -1,12 +1,38 @@
 # Programmieren im lokalen Team
 
-## Projekt untersuchen
+## Projekt untersuchen & Typprüfung
 
 Wähle einen Projektordner und ausschließlich lokale Modelle. Schreibe zum Beispiel:
 
 > /plan Zeige mir, wo die Wartezeit berechnet wird. Nenne Dateien, Zeilen und die betroffenen Tests.
 
-Die Projektwerkzeuge bleiben dabei schreibgeschützt. Anhänge und externe Agenten sind bei diesem Befehl gesperrt. Die Übersicht erfasst bis zu 60 Dateien mit insgesamt 2 MiB und maximal 512 KiB je Datei. Sie listet Symbole auf oberster Ebene und direkte Importe für Python, JavaScript, TypeScript, JSX und TSX. Für größere Projekte einen Unterordner angeben. Die Syntaxprüfung erkennt beispielsweise fehlende Klammern. Sie ersetzt keine Typprüfung.
+Die Projektwerkzeuge bleiben dabei schreibgeschützt. Anhänge und externe Agenten sind bei diesem Befehl gesperrt. Die Übersicht (`projekt_uebersicht`) erfasst bis zu 60 Dateien mit insgesamt 2 MiB und maximal 512 KiB je Datei. Sie listet Symbole auf oberster Ebene und direkte Importe für Python, JavaScript, TypeScript, JSX und TSX. Für größere Projekte einen Unterordner angeben.
+
+Zusätzlich prüft `typen_pruefen` statisch und offline ohne Code-Ausführung:
+- **TypeScript / JavaScript / JSX / TSX:** echte semantische Typprüfung über die mitgelieferte TypeScript-Compiler-API (`ts.createProgram` im reinen In-Memory-Host, ohne Laden fremder Plugins oder Projekt-`tsconfig.json`). Erkennt u. a. Typfehler (`TS2322`), falsche Argumente (`TS2345`/`TS2554`), unbekannte Eigenschaften (`TS2339`) und defekte relative Importe (`TS2307`). Externe `node_modules`-Pakete werden im Offline-Check bewusst ausgeblendet.
+- **Python:** statische AST-Semantikanalyse für unbekannte Bezeichner (`PY_UNDEFINED`), fehlerhafte relative Projekt-Importe (`PY_IMPORT`), falsche Funktionsargumente (`PY_CALL`), ungültigen Kontrollfluss (`PY_CONTROL`) und doppelte Definitionen (`PY_DUPLICATE`).
+- **Optionale LSP/Checker:** Falls lokal `pyright`, `pyright-langserver` oder `typescript-language-server` im `PATH` vorhanden sind, meldet `typen_pruefen` deren Verfügbarkeit informativ, ohne fremden Projektcode ungeprüft auszuführen.
+
+## Rollen, sichtbare Rechte & parallele Bearbeitung
+
+Für jeden eingeschalteten Agenten lässt sich im Team- oder Einzelmodus eine Fachrolle wählen. Die effektiven Rechte werden sowohl in der Auswahl als auch direkt in der Antwort sichtbar angezeigt und serverseitig erzwungen:
+
+- **Standard (`auto`):** Lesen, Schreiben, Typprüfung, Vorschau (online) und freigegebene Tests (bei rein lokalen Teams).
+- **Planung (`plan`):** Nur Lesen, Suche, Übersicht, Syntax- und Typprüfung. Kein Schreiben, keine Tests.
+- **Entwicklung (`dev`):** Lesen, Schreiben, Ersetzen, Typprüfung und freigegebene Tests.
+- **Design (`design`):** Lesen, Schreiben, Ersetzen, Typprüfung und Browser-Vorschau. Keine Tests.
+- **Tests (`test`):** Lesen, Typprüfung, freigegebene Tests und Schreibrecht ausschließlich für Testdateien (`test_*.py`, `*_test.py`, `*.test.*`, `*.spec.*`, `tests/`, `__tests__/`).
+- **Review (`review`):** Nur Lesen, Suche, Übersicht, Syntax- und Typprüfung. Kein Schreiben, keine Tests.
+
+Arbeiten mehrere Helfer gleichzeitig im selben Auftrag, verhindert eine Dateisperre pro Auftrag (`_fileClaims`) zusammen mit der SHA-256-Lesekontrolle, dass zwei Helfer gleichzeitig dieselbe Datei überschreiben. Der Leiter erhält zusätzlich die Übersicht aller geänderten Dateien je Helfer.
+
+## Dauerhafte Änderungshistorie, Diff-Ansicht & Git-Schutz
+
+Jede Dateiänderung eines Auftrags wird als Diff (`+`/`-` Zeilen) samt SHA-256-Prüfsummen und vorherigem Zustand persistent unter `~/.local/share/fa-ki-agent/local-ai/changes/<runId>.json` (Dateirechte `0600`) gespeichert – auch über Chatgrenzen und App-Neustarts hinweg.
+
+- Direkt im Chatfenster erscheint pro Auftrag eine aufklappbare **Änderungskarte** mit farbigem Diff je Datei, Git-Branch/Status-Hinweis und Kennzeichnung, falls eine Datei schon vor dem Auftrag ungesicherte Git-Änderungen hatte.
+- Jede Datei lässt sich einzeln oder gesammelt **übernehmen** (`accept`) oder **zurücknehmen** (`revert`).
+- **Schutz fremder Änderungen:** Vor jeder Rücknahme prüft der Dienst die aktuelle SHA-256-Prüfsumme der Datei auf der Festplatte. Wurde die Datei nach dem Auftrag manuell oder durch ein anderes Werkzeug verändert, wird die Rücknahme blockiert und die fremde Änderung bleibt vollständig unberührt.
 
 ## Ändern und testen
 
@@ -20,6 +46,7 @@ Wenn das Modell das Testwerkzeug aufruft, zeigt die App den Ordner und den genau
 - Höchstens drei Testanfragen pro Auftrag, jeweils 90 Sekunden. Der Stoppknopf beendet auch den laufenden Test.
 - Die letzten 6000 Bytes der Ausgabe und der Exitcode erscheinen im Teamchat. Prüfe die Testanzahl. Exitcode 0 allein belegt keine Testabdeckung.
 
-## Grenzen
+## Grenzen & Vergleichsprotokoll (OpenCode)
 
-Die Modellantwort hängt von der Werkzeugunterstützung des gewählten Modells ab. Eine Änderungsvorschau muss vom Modell angefordert werden. Die Rücknahme im Werkzeugverlauf gilt nur für die letzte Änderung je vorhandener Datei in derselben Werkzeugschleife (bis zu acht Dateien). Vor größeren Änderungen einen Git-Commit oder eine Sicherung anlegen.
+- Die Modellantwort hängt von der Werkzeugunterstützung des gewählten Modells ab.
+- Ein direkter Messvergleich mit OpenCode am selben Modell und Projekt (große Datei, mehrere Dateien, Fehlerbehebung, Tests, Rücknahme, Offline-Betrieb mit Erfolg, Zeit, RAM und unbeabsichtigten Änderungen) setzt ein lokal installiertes `opencode` voraus und sollte erst nach Installation der gebauten Mac-DMG am Zielgerät mit gemessenen Werten dokumentiert werden.

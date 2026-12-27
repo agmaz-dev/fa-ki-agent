@@ -39,9 +39,12 @@ import {
   useTeamChat,
   useTeamChats,
   type LocalTeamMemberId,
+  type MemberPermissions,
+  type RunChange,
   type TeamMember,
   type TeamMemberId,
   type TeamRun,
+  type WorkRole,
 } from "@/lib/feri/client";
 import { useAdminModelConfigs } from "@/lib/queries/modelConfigs";
 import { useLocalStorage } from "@/lib/useLocalStorage";
@@ -62,12 +65,57 @@ type Mode = "team" | "single";
 
 const LOCAL_MEMBERS: LocalTeamMemberId[] = ["lo", "lo2", "lo3"];
 const ORDER: TeamMemberId[] = ["cc", "cx", "ag", "he", ...LOCAL_MEMBERS, "or"];
+const WORK_ROLE_OPTIONS: WorkRole[] = ["auto", "plan", "dev", "design", "test", "review"];
 const DEFAULT_TEAM: Record<TeamMemberId, Role> = { cc: "l", ag: "h", cx: "o", he: "o", lo: "o", lo2: "o", lo3: "o", or: "o" };
 const DEFAULT_SINGLE: Record<TeamMemberId, boolean> = { cc: true, cx: false, ag: false, he: false, lo: false, lo2: false, lo3: false, or: false };
 type ExtraLocalPicks = Partial<Record<Exclude<LocalTeamMemberId, "lo">, string>>;
 const DEFAULT_EXTRA_LOCAL_PICKS: ExtraLocalPicks = {};
+type WorkRolePicks = Partial<Record<TeamMemberId, WorkRole>>;
+const DEFAULT_WORK_ROLES: WorkRolePicks = {};
 
 const isLocalMember = (id: TeamMemberId): id is LocalTeamMemberId => LOCAL_MEMBERS.some((local) => local === id);
+
+function workRoleLabel(t: TFunction, role: WorkRole | undefined): string {
+  switch (role) {
+    case "plan": return t("feri.agents.workRolePlan");
+    case "dev": return t("feri.agents.workRoleDev");
+    case "design": return t("feri.agents.workRoleDesign");
+    case "test": return t("feri.agents.workRoleTest");
+    case "review": return t("feri.agents.workRoleReview");
+    default: return t("feri.agents.workRoleAuto");
+  }
+}
+
+function rolePermissionSummary(t: TFunction, role: WorkRole, localOnly: boolean): string {
+  const parts: string[] = [t("feri.agents.permRead")];
+  if (role === "plan" || role === "review") {
+    parts.push(t("feri.agents.permReadOnly"), t("feri.agents.permTypecheck"));
+  } else if (role === "test") {
+    parts.push(t("feri.agents.permWriteTests"), t("feri.agents.permTypecheck"));
+    if (localOnly) parts.push(t("feri.agents.permTests"));
+  } else if (role === "design") {
+    parts.push(t("feri.agents.permWriteAll"), t("feri.agents.permPreview"));
+  } else {
+    parts.push(t("feri.agents.permWriteAll"), t("feri.agents.permTypecheck"));
+    if (localOnly) parts.push(t("feri.agents.permTests"));
+  }
+  return parts.join(" · ");
+}
+
+function livePermissionSummary(t: TFunction, perms: MemberPermissions): string {
+  const parts: string[] = [
+    perms.write === "none"
+      ? t("feri.agents.permReadOnly")
+      : perms.write === "tests"
+        ? t("feri.agents.permWriteTests")
+        : t("feri.agents.permWriteAll"),
+  ];
+  if (perms.typecheck) parts.push(t("feri.agents.permTypecheck"));
+  if (perms.tests) parts.push(t("feri.agents.permTests"));
+  if (perms.preview) parts.push(t("feri.agents.permPreview"));
+  if (!perms.internet) parts.push(t("feri.agents.permOffline"));
+  return parts.join(" · ");
+}
 
 const RADIO =
   "flex min-h-6 min-w-0 cursor-pointer items-center justify-center rounded-md px-2 text-xs font-medium text-muted-foreground motion-colors outline-none select-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:bg-background data-checked:text-foreground data-checked:shadow-xs data-disabled:cursor-default data-disabled:opacity-40";
@@ -110,6 +158,7 @@ export function TeamView() {
   const [folder, setFolder] = useLocalStorage<string>("feri.teamFolderPath", "");
   const [localPick, setLocalPick] = useLocalStorage<string>("feri.teamLocalModel", "");
   const [extraLocalPicks, setExtraLocalPicks] = useLocalStorage("feri.teamExtraLocalModels", DEFAULT_EXTRA_LOCAL_PICKS);
+  const [workRoles, setWorkRoles] = useLocalStorage<WorkRolePicks>("feri.teamWorkRoles", DEFAULT_WORK_ROLES);
   const [orPick, setOrPick] = useLocalStorage<string>("feri.teamOpenRouterModel", "");
   const [picks, setPicks] = useLocalStorage<Partial<Record<TeamMemberId, { model?: string; effort?: string }>>>("feri.teamAgentModels", {});
   const [chatId, setChatId] = useLocalStorage<string>("feri.teamChatId", "");
@@ -248,8 +297,11 @@ export function TeamView() {
     if (!canSendNow) return;
     const members =
       mode === "team"
-        ? [{ id: lead!, role: "l" as const }, ...helpers.map((id) => ({ id, role: "h" as const }))]
-        : active.map((id) => ({ id, role: "h" as const, task: (tasks[id] ?? "").trim() }));
+        ? [
+            { id: lead!, role: "l" as const, workRole: workRoles[lead!] ?? "auto" },
+            ...helpers.map((id) => ({ id, role: "h" as const, workRole: workRoles[id] ?? "auto" })),
+          ]
+        : active.map((id) => ({ id, role: "h" as const, workRole: workRoles[id] ?? "auto", task: (tasks[id] ?? "").trim() }));
     setSending(true);
     try {
       const run = await post<TeamRun>("team/start", {
@@ -406,6 +458,35 @@ export function TeamView() {
                   </RadioGroup>
                 )}
               </div>
+              {on && (
+                <div className="mt-1.5 ml-[52px] flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                  <label className="inline-flex items-center gap-1">
+                    <span>{t("feri.agents.workRoleLabel")}:</span>
+                    <select
+                      aria-label={`${names[id]} ${t("feri.agents.workRoleLabel")}`}
+                      value={workRoles[id] ?? "auto"}
+                      onChange={(e) => setWorkRoles({ ...workRoles, [id]: e.target.value as WorkRole })}
+                      className={SELECT}
+                    >
+                      {WORK_ROLE_OPTIONS.map((option) => (
+                        <option key={option} value={option}>
+                          {workRoleLabel(t, option)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <span className="truncate">
+                    {rolePermissionSummary(
+                      t,
+                      workRoles[id] ?? "auto",
+                      isLocalMember(id) &&
+                        (mode === "team"
+                          ? [lead, ...helpers].every((m) => !m || isLocalMember(m))
+                          : active.every((m) => isLocalMember(m))),
+                    )}
+                  </span>
+                </div>
+              )}
               {mode === "single" && single[id] && active.length > 1 && (
                 <input
                   value={tasks[id] ?? ""}
@@ -762,6 +843,171 @@ function TestApproval({ run, member }: { run: TeamRun; member: TeamMember }) {
   );
 }
 
+function RunChanges({ run }: { run: TeamRun }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const changes = run.changes ?? [];
+  if (!changes.length) return null;
+
+  const pendingCount = changes.filter((c) => c.status === "applied").length;
+  const totalAdded = changes.reduce((sum, c) => sum + c.addedLines, 0);
+  const totalRemoved = changes.reduce((sum, c) => sum + c.removedLines, 0);
+  const canAct = run.status !== "running";
+
+  const decide = async (action: "accept" | "revert" | "accept_all" | "revert_all", changeId?: string) => {
+    const key = changeId ? `${action}:${changeId}` : action;
+    setBusyKey(key);
+    try {
+      const res = await post<{ conflicts?: string[] }>("team/change-decision", {
+        runId: run.id,
+        action,
+        changeId,
+      });
+      if (res.conflicts && res.conflicts.length > 0) {
+        toast.error({ title: t("feri.agents.changeConflicts", { count: res.conflicts.length }) });
+      }
+      void client.invalidateQueries({ queryKey: ["feri", "team-chat", run.chatId] });
+    } catch (error) {
+      toast.error({ title: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const badgeLabel = (status: RunChange["status"]) =>
+    status === "accepted"
+      ? t("feri.agents.changeStatusAccepted")
+      : status === "reverted"
+        ? t("feri.agents.changeStatusReverted")
+        : t("feri.agents.changeStatusApplied");
+
+  return (
+    <section className="space-y-2 rounded-xl border bg-card p-3 text-xs">
+      <div className="flex flex-wrap items-center gap-2">
+        <FileText className="size-3.5 text-muted-foreground" />
+        <strong className="font-medium">{t("feri.agents.changesTitle", { count: changes.length })}</strong>
+        <span className="tabular-nums text-green-600 dark:text-green-400">+{totalAdded}</span>
+        <span className="tabular-nums text-red-600 dark:text-red-400">-{totalRemoved}</span>
+        {run.projectPolicy?.isGitRepo && (
+          <span className="rounded-md border px-1.5 py-0.5 text-[11px] text-muted-foreground">
+            {run.projectPolicy.gitBranch
+              ? t("feri.agents.permGitBranch", { branch: run.projectPolicy.gitBranch })
+              : t("feri.agents.permGitClean")}
+            {run.projectPolicy.gitDirtyCount > 0
+              ? ` · ${t("feri.agents.permGitDirty", { count: run.projectPolicy.gitDirtyCount })}`
+              : ""}
+          </span>
+        )}
+        {canAct && pendingCount > 0 && (
+          <div className="ml-auto flex flex-wrap gap-1.5">
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={busyKey !== null}
+              onClick={() => void decide("revert_all")}
+            >
+              {t("feri.agents.changeRevertAll")}
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              disabled={busyKey !== null}
+              onClick={() => void decide("accept_all")}
+            >
+              {t("feri.agents.changeAcceptAll")}
+            </Button>
+          </div>
+        )}
+      </div>
+      <div className="space-y-1.5">
+        {changes.map((change) => (
+          <details key={change.id} className="rounded-lg border bg-background">
+            <summary className="flex cursor-pointer flex-wrap items-center gap-2 px-2.5 py-1.5">
+              <span className="font-mono font-medium">{change.path}</span>
+              {!change.existedBefore && (
+                <span className="rounded border px-1 text-[10px] text-muted-foreground">
+                  {t("feri.agents.changeNewFile")}
+                </span>
+              )}
+              {change.memberName && <span className="text-muted-foreground">· {change.memberName}</span>}
+              <span className="tabular-nums text-green-600 dark:text-green-400">+{change.addedLines}</span>
+              <span className="tabular-nums text-red-600 dark:text-red-400">-{change.removedLines}</span>
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+                  change.status === "accepted"
+                    ? "bg-green-500/15 text-green-700 dark:text-green-300"
+                    : change.status === "reverted"
+                      ? "bg-muted text-muted-foreground"
+                      : "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+                )}
+              >
+                {badgeLabel(change.status)}
+              </span>
+              {change.gitDirtyBefore && (
+                <span className="text-[10px] text-amber-600 dark:text-amber-400">
+                  {t("feri.agents.changeGitDirtyWarning")}
+                </span>
+              )}
+              {canAct && change.status === "applied" && (
+                <span className="ml-auto flex items-center gap-1">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    disabled={busyKey !== null}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      void decide("revert", change.id);
+                    }}
+                  >
+                    {t("feri.agents.changeRevert")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    disabled={busyKey !== null}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      void decide("accept", change.id);
+                    }}
+                  >
+                    {t("feri.agents.changeAccept")}
+                  </Button>
+                </span>
+              )}
+            </summary>
+            {change.diff && (
+              <pre className="max-h-64 overflow-auto border-t bg-muted/20 p-2 font-mono text-[11px] leading-relaxed">
+                {change.diff.split("\n").map((line, i) => (
+                  <div
+                    key={i}
+                    className={cn(
+                      line.startsWith("+") && !line.startsWith("+++")
+                        ? "bg-green-500/10 text-green-700 dark:text-green-300"
+                        : line.startsWith("-") && !line.startsWith("---")
+                          ? "bg-red-500/10 text-red-700 dark:text-red-300"
+                          : line.startsWith("@@")
+                            ? "text-muted-foreground"
+                            : "",
+                    )}
+                  >
+                    {line}
+                  </div>
+                ))}
+              </pre>
+            )}
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function Turn({ run, speech }: { run: TeamRun; speech: Speech }) {
   const { t } = useTranslation();
   const lead = run.mode === "team" ? run.members.find((m) => m.role === "l") : undefined;
@@ -811,6 +1057,7 @@ function Turn({ run, speech }: { run: TeamRun; speech: Speech }) {
       {run.members.map((m) => m.testRequest && (
         <TestApproval key={m.testRequest.request} run={run} member={m} />
       ))}
+      <RunChanges run={run} />
     </div>
   );
 }
@@ -848,10 +1095,20 @@ function Reply({
         <MemberIcon id={m.id} />
       </div>
       <div className="min-w-0 flex-1 space-y-2">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span className="font-medium text-foreground">{m.name}</span>
+          {m.workRole && m.workRole !== "auto" && (
+            <span className="rounded-md border px-1.5 py-0.5 text-[10px] font-medium text-foreground">
+              {workRoleLabel(t, m.workRole)}
+            </span>
+          )}
           {(m.model || (m.id === "ag" && m.status === "done")) &&
             <span>{m.model || t("feri.agents.defaultModel")}</span>}
+          {m.permissions && (
+            <span className="text-[11px] text-muted-foreground/80">
+              {livePermissionSummary(t, m.permissions)}
+            </span>
+          )}
           {busy && (
             <span className="inline-flex items-center gap-1.5">
               <span className="size-1.5 animate-pulse rounded-full bg-green-400" />
@@ -898,10 +1155,18 @@ function HelperWork({ helpers }: { helpers: TeamMember[] }) {
         <div className="space-y-2 border-t px-3 py-2">
           {helpers.map((h) => (
             <div key={h.id}>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <MemberIcon id={h.id} className="size-3.5" />
                 <span className="font-medium">{h.name}</span>
+                {h.workRole && h.workRole !== "auto" && (
+                  <span className="rounded border px-1 text-[10px]">{workRoleLabel(t, h.workRole)}</span>
+                )}
                 <span className="text-muted-foreground">· {statusLabel(t, h)}</span>
+                {h.permissions && (
+                  <span className="text-[10px] text-muted-foreground/80">
+                    ({livePermissionSummary(t, h.permissions)})
+                  </span>
+                )}
               </div>
               {h.task && <p className="mt-0.5 text-muted-foreground">{h.task}</p>}
               {(h.result || h.error) && (

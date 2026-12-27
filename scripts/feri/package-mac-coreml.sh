@@ -94,8 +94,12 @@ cp scripts/feri/local-ai/server.py "$services/local-ai-server.py"
 cp scripts/feri/local-ai/source-map.cjs "$services/source-map.cjs"
 cp node_modules/typescript/lib/typescript.js "$services/typescript.js"
 cp node_modules/typescript/LICENSE.txt "$services/typescript-LICENSE.txt"
+mkdir -p "$services/ts-libs"
+cp node_modules/typescript/lib/lib.d.ts node_modules/typescript/lib/lib.*.d.ts "$services/ts-libs/" 2>/dev/null || true
 echo '[["check.tsx","export const App = () => <div/>;"]]' | \
   "$backend/runtime/bin/node" "$services/source-map.cjs" "$services/typescript.js" | grep -q '"error":null'
+echo '[["bad.ts","export const n: number = \"wrong\";"]]' | \
+  "$backend/runtime/bin/node" "$services/source-map.cjs" "$services/typescript.js" --typecheck | grep -q '"code":"TS2322"'
 cp scripts/feri/mac-tools/server.py "$services/mac-tools-server.py"
 git rev-parse --short HEAD > "$services/VERSION" 2>/dev/null || date +%Y%m%d%H%M > "$services/VERSION"
 service_python="$services/python/bin/python3.12"
