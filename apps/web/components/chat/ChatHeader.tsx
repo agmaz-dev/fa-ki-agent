@@ -19,6 +19,7 @@ export function ChatHeader({
   contextUsage,
   sessionUsage,
   imageUsage,
+  contextPanel,
   showTempToggle,
   temporary,
   onToggleTemporary,
@@ -37,6 +38,8 @@ export function ChatHeader({
   contextUsage?: { usedTokens: number; contextWindow?: number };
   sessionUsage?: UsageTotals;
   imageUsage?: UsageTotals;
+  /** Toggles the docked context inspector side panel. */
+  contextPanel?: { open: boolean; onToggle: () => void };
   showTempToggle: boolean;
   temporary: boolean;
   onToggleTemporary: () => void;
@@ -120,6 +123,7 @@ export function ChatHeader({
           contextUsage={contextUsage}
           sessionUsage={sessionUsage}
           imageUsage={imageUsage}
+          contextPanel={contextPanel}
         />
         {showTempToggle ? (
           <Button

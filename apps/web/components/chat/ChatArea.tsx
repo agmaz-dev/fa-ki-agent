@@ -108,6 +108,7 @@ import { AlertsIntro } from "@/components/AlertsIntro";
 import { toast } from "@/components/ui/toast";
 import { ChatFilesPanel } from "./ChatFiles";
 import { ChatHeader } from "./ChatHeader";
+import { ContextInspectorPanel } from "./ContextInspectorPanel";
 import { ModelPicker } from "@/components/ModelPicker";
 import { DocumentPanel } from "./DocumentPanel";
 import { DocumentPanelProvider } from "./DocumentPanelContext";
@@ -136,7 +137,8 @@ function documentPanelDocks() {
 type PanelView =
   | { kind: "files" }
   | { kind: "file"; file: PanelFile }
-  | { kind: "document"; toolCallId: string };
+  | { kind: "document"; toolCallId: string }
+  | { kind: "context" };
 
 interface Props {
   chatId: string;
@@ -584,6 +586,10 @@ export function ChatArea({
   const [panel, setPanel] = useState<PanelView | null>(null);
   const closePanel = useCallback(() => setPanel(null), []);
   const showFiles = useCallback(() => setPanel({ kind: "files" }), []);
+  const toggleContextPanel = useCallback(
+    () => setPanel((shown) => (shown?.kind === "context" ? null : { kind: "context" })),
+    [],
+  );
   const openDocument = useCallback(
     (toolCallId: string) => setPanel({ kind: "document", toolCallId }),
     [],
@@ -993,8 +999,11 @@ export function ChatArea({
         sharingDisabled={streaming}
         files={{
           count: files.outputs.length + files.uploads.length,
-          open: panel !== null,
-          onToggle: () => setPanel((shown) => (shown ? null : { kind: "files" })),
+          open: panel !== null && panel.kind !== "context",
+          onToggle: () =>
+            setPanel((shown) =>
+              shown && shown.kind !== "context" ? null : { kind: "files" },
+            ),
         }}
         title={headerTitle}
         scheduledTaskName={scheduledTaskName}
@@ -1003,7 +1012,17 @@ export function ChatArea({
             ? { id: project.id, name: project.name }
             : undefined
         }
-        contextUsage={contextUsage}
+        contextUsage={
+          contextUsage ??
+          (contextMeterEnabled && messages.length > 0
+            ? { usedTokens: 0, contextWindow: selectedModel?.contextWindow }
+            : undefined)
+        }
+        contextPanel={
+          contextMeterEnabled && messages.length > 0
+            ? { open: panel?.kind === "context", onToggle: toggleContextPanel }
+            : undefined
+        }
         sessionUsage={sessionCostEnabled ? chatUsage?.usage : undefined}
         imageUsage={sessionCostEnabled ? chatUsage?.images : undefined}
         showTempToggle={canToggleTemporary}
@@ -1110,6 +1129,20 @@ export function ChatArea({
         </>
       )}
     </div>
+    {panel?.kind === "context" && (
+      <ContextInspectorPanel
+        chatId={chatId}
+        messages={messages}
+        storedStats={storedStats}
+        contextUsage={contextUsage}
+        sessionUsage={chatUsage?.usage}
+        projectName={project?.name}
+        modelName={selectedModel?.name ?? selectedModel?.model}
+        streaming={streaming}
+        onCompact={configured && messages.length > 0 ? handleCompact : undefined}
+        onClose={closePanel}
+      />
+    )}
     {panel?.kind === "files" && (
       <ChatFilesPanel
         files={files}

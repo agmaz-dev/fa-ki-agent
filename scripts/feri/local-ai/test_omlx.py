@@ -148,6 +148,98 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(messages[3]["content"], "kurze normale Ausgabe")
         self.assertFalse(s.sanitize_local_messages(messages))
 
+    def test_sanitize_local_messages_handles_list_tool_content(self):
+        s = self.s
+        messages = [
+            {
+                "role": "tool",
+                "tool_call_id": "call-list",
+                "content": [
+                    {"type": "image", "data": "B" * 50_000, "mimeType": "image/png"},
+                    {"type": "text", "text": "a" * (s.MAX_LOCAL_TOOL_CHARS + 1000)},
+                ],
+            }
+        ]
+        self.assertTrue(s.sanitize_local_messages(messages))
+        parts = messages[0]["content"]
+        self.assertEqual(parts[0]["type"], "text")
+        self.assertIn("[image (image/png), im Chat angezeigt]", parts[0]["text"])
+        self.assertLessEqual(len(parts[1]["text"]), s.MAX_LOCAL_TOOL_CHARS)
+
+    def test_omlx_scheduler_defaults_enable_chunked_prefill(self):
+        s = self.s
+        s.OMLX_DIR.mkdir(parents=True, exist_ok=True)
+        (s.OMLX_DIR / "settings.json").write_text(json.dumps({
+            "scheduler": {"chunked_prefill": False, "max_concurrent_requests": 8}
+        }))
+        s.omlx_apply_cache_limit()
+        data = json.loads((s.OMLX_DIR / "settings.json").read_text())
+        self.assertTrue(data["scheduler"]["chunked_prefill"])
+        self.assertEqual(data["scheduler"]["max_concurrent_requests"], 4)
+
+    def test_forward_runtime_closes_connection_on_broken_pipe(self):
+        s = self.s
+        handler = object.__new__(s.Handler)
+        handler.path = "/v1/chat/completions"
+        handler.send_response = lambda code: None
+        handler.send_header = lambda k, v: None
+        handler.end_headers = lambda: None
+
+        class BrokenWriter:
+            def write(self, data):
+                raise BrokenPipeError("client gone")
+            def flush(self):
+                pass
+
+        handler.wfile = BrokenWriter()
+        with patch.object(s.http.client, "HTTPConnection") as connection:
+            resp = connection.return_value.getresponse.return_value
+            resp.status = 200
+            resp.getheaders.return_value = [("Content-Type", "text/event-stream")]
+            resp.read1.side_effect = [b"data: {}\n\n", b""]
+            with self.assertRaises(BrokenPipeError):
+                handler._forward_runtime("POST", s.OMLX_PORT, b"{}")
+            connection.return_value.close.assert_called_once()
+
+    def test_json_swallows_broken_pipe(self):
+        s = self.s
+        handler = object.__new__(s.Handler)
+        handler.send_response = lambda code: None
+        handler.send_header = lambda k, v: None
+        handler.end_headers = lambda: None
+
+        class BrokenWriter:
+            def write(self, data):
+                raise BrokenPipeError("client gone")
+
+        handler.wfile = BrokenWriter()
+        handler._json(200, {"ok": True})
+
+    def test_proxy_respects_client_temperature(self):
+        s = self.s
+        s.save_settings({"temperature": 0.6})
+        captured = []
+
+        def fake_forward(method, port, raw):
+            captured.append(json.loads(raw))
+
+        for req_body, expected_temp in [
+            ({"model": str(self.model), "messages": [], "temperature": 0.1}, 0.1),
+            ({"model": str(self.model), "messages": []}, 0.6),
+        ]:
+            handler = object.__new__(s.Handler)
+            payload = json.dumps(req_body).encode()
+            handler.path = "/v1/chat/completions"
+            handler.headers = {"Content-Length": str(len(payload))}
+            import io
+            handler.rfile = io.BytesIO(payload)
+            handler._forward_runtime = fake_forward
+            with patch.object(s, "use_runtime") as use_rt:
+                use_rt.return_value.__enter__.return_value = (s.OMLX_PORT, self.model.name)
+                use_rt.return_value.__exit__.return_value = False
+                handler._proxy("POST")
+        self.assertEqual([c["temperature"] for c in captured], [0.1, 0.6])
+
 
 class ContextTest(unittest.TestCase):
     def setUp(self):

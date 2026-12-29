@@ -163,8 +163,9 @@ def omlx_cache_used_gb() -> float:
 
 
 def omlx_apply_cache_limit() -> None:
-    """Schreibt die gewählte Obergrenze in die oMLX-Einstellungen; ist der Cache größer, wird er geleert.
-    oMLX hält selbst die Grenze ein und wirft die am längsten unbenutzten Blöcke zuerst hinaus."""
+    """Schreibt die gewählte Obergrenze und Scheduler-Defaults in die oMLX-Einstellungen;
+    ist der Cache größer, wird er geleert. oMLX hält selbst die Grenze ein und wirft die am
+    längsten unbenutzten Blöcke zuerst hinaus."""
     import shutil
     limit = load_settings().get("omlxCacheGb", 10)
     settings = OMLX_DIR / "settings.json"
@@ -175,6 +176,14 @@ def omlx_apply_cache_limit() -> None:
     cache = data.setdefault("cache", {})
     cache["enabled"] = limit > 0
     cache["ssd_cache_max_size"] = f"{max(limit, 1)}GB"
+    scheduler = data.setdefault("scheduler", {})
+    scheduler["chunked_prefill"] = True
+    try:
+        max_conc = int(scheduler.get("max_concurrent_requests", 0))
+    except (TypeError, ValueError):
+        max_conc = 0
+    if max_conc <= 0 or max_conc > 4:
+        scheduler["max_concurrent_requests"] = 4
     OMLX_DIR.mkdir(parents=True, exist_ok=True)
     settings.write_text(json.dumps(data, indent=2), encoding="utf-8")
     if (OMLX_DIR / "cache").is_dir() and omlx_cache_used_gb() > limit:
@@ -706,6 +715,9 @@ def runtime_kind(model: str) -> str:
 
 def stop_runtime(kind: str) -> None:
     proc = runtimes.pop(kind)["proc"]
+    if kind == "omlx":
+        with _omlx_context_lock:
+            _omlx_context_applied.clear()
     if proc.poll() is None:
         proc.terminate()
         try:
@@ -862,17 +874,26 @@ def omlx_take_over_settings() -> None:
             # Die FA-KI-Agent-Engine ist nur lokal erreichbar und meldet sich selbst nicht an.
             for section, key, value in (("server", "host", HOST), ("server", "port", OMLX_PORT),
                                         ("server", "auto_start_on_launch", False),
-                                        ("model", "model_dirs", [str(MODELS_DIR)]), ("model", "model_dir", str(MODELS_DIR))):
+                                        ("model", "model_dirs", [str(MODELS_DIR)]), ("model", "model_dir", str(MODELS_DIR)),
+                                        ("scheduler", "chunked_prefill", True)):
                 if data.setdefault(section, {}).get(key) != value:
                     data[section][key] = value
                     changed = True
+            sched = data.setdefault("scheduler", {})
+            try:
+                max_conc = int(sched.get("max_concurrent_requests", 0))
+            except (TypeError, ValueError):
+                max_conc = 0
+            if max_conc <= 0 or max_conc > 4:
+                sched["max_concurrent_requests"] = 4
+                changed = True
             if changed:
                 settings.write_text(json.dumps(data, indent=2), encoding="utf-8")
         except (OSError, ValueError, AttributeError):
             pass
 
 
-OMLX_START_TIMEOUT = 45
+OMLX_START_TIMEOUT = 90
 omlx_start_lock = threading.Lock()
 
 
@@ -926,13 +947,13 @@ def ensure_omlx() -> None:
             with runtime_lock:
                 if runtimes.get("omlx") is rt:
                     stop_runtime("omlx")
-                    _omlx_context_applied.clear()
         raise RuntimeError(
             "Die oMLX-Engine wurde auch nach einem Neustart nicht bereit. Wähle MLX in den "
             "Einstellungen oder prüfe das Startprotokoll local-ai/omlx.log."
         )
 
 
+_omlx_context_lock = threading.Lock()
 _omlx_context_applied: dict[str, int | None] = {}
 
 
@@ -940,21 +961,22 @@ def omlx_apply_context(name: str) -> None:
     """Setzt in oMLX das Kontext-Fenster des Modells (None = volle Modelllänge)."""
     chosen = load_settings().get("contextLength", 0)
     wanted = chosen if chosen > 0 else None
-    if name in _omlx_context_applied and _omlx_context_applied[name] == wanted:
-        return
-    conn = http.client.HTTPConnection(HOST, OMLX_PORT, timeout=30)
-    try:
-        conn.request("PUT", f"/admin/api/models/{name}/settings",
-                     json.dumps({"max_context_window": wanted}),
-                     {"Content-Type": "application/json", **runtime_headers(OMLX_PORT)})
-        response = conn.getresponse()
-        response.read()
-        if response.status != 200:
-            raise RuntimeError(f"oMLX hat das Kontext-Fenster nicht übernommen (HTTP {response.status}).")
-        _omlx_context_applied[name] = wanted
-        log("oMLX-Kontext", name, wanted or "Modell-Maximum")
-    finally:
-        conn.close()
+    with _omlx_context_lock:
+        if name in _omlx_context_applied and _omlx_context_applied[name] == wanted:
+            return
+        conn = http.client.HTTPConnection(HOST, OMLX_PORT, timeout=30)
+        try:
+            conn.request("PUT", f"/admin/api/models/{name}/settings",
+                         json.dumps({"max_context_window": wanted}),
+                         {"Content-Type": "application/json", **runtime_headers(OMLX_PORT)})
+            response = conn.getresponse()
+            response.read()
+            if response.status != 200:
+                raise RuntimeError(f"oMLX hat das Kontext-Fenster nicht übernommen (HTTP {response.status}).")
+            _omlx_context_applied[name] = wanted
+            log("oMLX-Kontext", name, wanted or "Modell-Maximum")
+        finally:
+            conn.close()
 
 
 def omlx_model(model: str) -> str:
@@ -5257,6 +5279,36 @@ def sanitize_local_messages(messages) -> bool:
             if updated != content:
                 msg["content"] = updated
                 changed = True
+        elif isinstance(content, list):
+            parts = []
+            list_changed = False
+            remaining = MAX_LOCAL_TOOL_CHARS
+            for item in content:
+                if isinstance(item, dict) and item.get("type") == "text" and isinstance(item.get("text"), str):
+                    cleaned = sanitize_local_tool_content(item["text"])
+                    if len(cleaned) > remaining:
+                        cleaned = _truncate_local_tool_text(cleaned[:max(0, remaining)]) if remaining > 0 else ""
+                    if cleaned != item["text"]:
+                        list_changed = True
+                    remaining = max(0, remaining - len(cleaned))
+                    if cleaned:
+                        parts.append({**item, "text": cleaned})
+                    else:
+                        list_changed = True
+                elif isinstance(item, dict) and item.get("type") in ("image", "image_url", "audio"):
+                    mime = item.get("mimeType") or item.get("mediaType") or item["type"]
+                    placeholder = f"[{item['type']} ({mime}), im Chat angezeigt]"
+                    parts.append({"type": "text", "text": placeholder})
+                    remaining = max(0, remaining - len(placeholder))
+                    list_changed = True
+                else:
+                    stripped = _strip_mcp_binary_payloads(item)
+                    if stripped != item:
+                        list_changed = True
+                    parts.append(stripped)
+            if list_changed:
+                msg["content"] = parts
+                changed = True
     return changed
 
 
@@ -5268,11 +5320,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def _json(self, code: int, data):
         body = json.dumps(data, ensure_ascii=False).encode()
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            return
 
     def _auth(self) -> bool:
         tok = token()
@@ -5310,7 +5365,7 @@ class Handler(BaseHTTPRequestHandler):
                     limit = min(limit, effective_context(model))
                 body["max_tokens"] = limit
                 changed = True
-            if isinstance(body, dict) and cfg.get("temperature") is not None:
+            if isinstance(body, dict) and cfg.get("temperature") is not None and body.get("temperature") is None:
                 body["temperature"] = cfg["temperature"]
                 changed = True
             if isinstance(body, dict) and sanitize_local_messages(body.get("messages")):
@@ -5373,25 +5428,28 @@ class Handler(BaseHTTPRequestHandler):
     def _forward_runtime(self, method: str, port: int, raw: bytes):
         self._runtime_response_started = False
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=1800)
-        headers = {"Content-Type": "application/json"}
-        headers.update(runtime_headers(port))
-        conn.request(method, self.path, raw, headers)
-        resp = conn.getresponse()
-        self._runtime_response_started = True
-        self.send_response(resp.status)
-        for k, v in resp.getheaders():
-            if k.lower() in ("content-length", "transfer-encoding", "connection"):
-                continue
-            self.send_header(k, v)
-        self.send_header("Transfer-Encoding", "chunked")
-        self.end_headers()
-        while True:
-            chunk = resp.read1(65536) if hasattr(resp, "read1") else resp.read(65536)
-            if not chunk:
-                break
-            self.wfile.write(f"{len(chunk):X}\r\n".encode() + chunk + b"\r\n")
-            self.wfile.flush()
-        self.wfile.write(b"0\r\n\r\n")
+        try:
+            headers = {"Content-Type": "application/json"}
+            headers.update(runtime_headers(port))
+            conn.request(method, self.path, raw, headers)
+            resp = conn.getresponse()
+            self._runtime_response_started = True
+            self.send_response(resp.status)
+            for k, v in resp.getheaders():
+                if k.lower() in ("content-length", "transfer-encoding", "connection"):
+                    continue
+                self.send_header(k, v)
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            while True:
+                chunk = resp.read1(65536) if hasattr(resp, "read1") else resp.read(65536)
+                if not chunk:
+                    break
+                self.wfile.write(f"{len(chunk):X}\r\n".encode() + chunk + b"\r\n")
+                self.wfile.flush()
+            self.wfile.write(b"0\r\n\r\n")
+        finally:
+            conn.close()
 
     def do_GET(self):
         url = urlparse(self.path)

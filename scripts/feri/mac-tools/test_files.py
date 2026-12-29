@@ -168,3 +168,37 @@ class MacFilesTest(unittest.TestCase):
             ask.assert_called_once()
             self.assertTrue(run_cmd.call_args.kwargs["allow_network"])
             self.assertTrue(run_cmd.call_args.kwargs["allow_project_write"])
+
+    def test_browser_idle_close_releases_resources(self):
+        import asyncio
+        events = []
+
+        class FakePage:
+            async def close(self):
+                events.append("page.close")
+
+        class FakeBrowser:
+            async def close(self):
+                events.append("browser.close")
+
+        class FakePlaywright:
+            async def stop(self):
+                events.append("pw.stop")
+
+        async def run():
+            orig_idle = self.tools.BROWSER_IDLE_SECONDS
+            self.tools.BROWSER_IDLE_SECONDS = 0.05
+            try:
+                self.tools._browser["page"] = FakePage()
+                self.tools._browser["browser"] = FakeBrowser()
+                self.tools._browser["pw"] = FakePlaywright()
+                self.tools._touch_browser()
+                await asyncio.sleep(0.12)
+                self.assertEqual(events, ["page.close", "browser.close", "pw.stop"])
+                self.assertIsNone(self.tools._browser["browser"])
+                self.assertIsNone(self.tools._browser["pw"])
+                self.assertIsNone(self.tools._browser["page"])
+            finally:
+                self.tools.BROWSER_IDLE_SECONDS = orig_idle
+
+        asyncio.run(run())

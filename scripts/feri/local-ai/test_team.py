@@ -423,7 +423,7 @@ class TeamTest(unittest.TestCase):
                 service.ensure_omlx()
         self.assertEqual(launch.call_count, 2)
         self.assertEqual(launch.return_value.terminate.call_count, 2)
-        self.assertEqual([attempt.args for attempt in ready.call_args_list], [(45,), (45,)])
+        self.assertEqual([attempt.args for attempt in ready.call_args_list], [(90,), (90,)])
         self.assertNotIn("omlx", service.runtimes)
 
     def test_cli_can_read_imported_skill_files_and_the_copy_is_removed(self):

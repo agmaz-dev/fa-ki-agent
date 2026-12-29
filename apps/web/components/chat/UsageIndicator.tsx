@@ -25,6 +25,7 @@ interface UsageIndicatorProps {
   contextUsage?: ContextUsage;
   sessionUsage?: UsageTotals;
   imageUsage?: UsageTotals;
+  contextPanel?: { open: boolean; onToggle: () => void };
   compact?: boolean;
   side?: "top" | "bottom";
   className?: string;
@@ -130,6 +131,7 @@ export function UsageIndicator({
   contextUsage,
   sessionUsage,
   imageUsage,
+  contextPanel,
   compact = false,
   side = "bottom",
   className,
@@ -184,6 +186,55 @@ export function UsageIndicator({
         })
       : t("chat.usage.triggerSingle", { first: triggerDetails[0] ?? "" });
 
+  const triggerContent = (
+    <>
+      {context ? (
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5",
+            contextTone(context),
+          )}
+        >
+          <ContextRing values={context} />
+          {!compact && <span>{contextValue}</span>}
+        </span>
+      ) : null}
+      {context && total && !compact ? (
+        <span aria-hidden="true" className="mx-2 h-4 w-px bg-border" />
+      ) : null}
+      {total ? (
+        <span className="inline-flex items-center gap-1.5">
+          <CircleDollarSign className="size-4" />
+          {!compact && <span>{visibleCost}</span>}
+        </span>
+      ) : null}
+    </>
+  );
+
+  if (contextPanel) {
+    return (
+      <button
+        type="button"
+        aria-label={triggerAriaLabel}
+        aria-expanded={contextPanel.open}
+        title={
+          contextPanel.open
+            ? t("chat.usage.closeContextPanel")
+            : t("chat.usage.openContextPanel")
+        }
+        onClick={contextPanel.onToggle}
+        className={cn(
+          "inline-flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium tabular-nums text-muted-foreground outline-none motion-colors hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 max-md:h-9",
+          contextPanel.open && "bg-accent text-foreground hover:bg-accent",
+          compact && "w-8 justify-center px-0 max-md:size-10",
+          className,
+        )}
+      >
+        {triggerContent}
+      </button>
+    );
+  }
+
   return (
     <Popover.Root>
       <Popover.Trigger
@@ -196,26 +247,7 @@ export function UsageIndicator({
           className,
         )}
       >
-        {context ? (
-          <span
-            className={cn(
-              "inline-flex items-center gap-1.5",
-              contextTone(context),
-            )}
-          >
-            <ContextRing values={context} />
-            {!compact && <span>{contextValue}</span>}
-          </span>
-        ) : null}
-        {context && total && !compact ? (
-          <span aria-hidden="true" className="mx-2 h-4 w-px bg-border" />
-        ) : null}
-        {total ? (
-          <span className="inline-flex items-center gap-1.5">
-            <CircleDollarSign className="size-4" />
-            {!compact && <span>{visibleCost}</span>}
-          </span>
-        ) : null}
+        {triggerContent}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner

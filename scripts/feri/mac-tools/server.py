@@ -7,12 +7,14 @@ wird er von der Desktop-App (launchd-Job de.agmaz.fakiagent.mactools).
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import http.client
 import importlib.util
 import json
 import os
 import subprocess
+import time
 from pathlib import Path
 
 import uvicorn
@@ -575,10 +577,48 @@ def mail_entwurf(an: list[str], betreff: str, text: str, konto: str = "") -> str
 # also opened in the user's own browser so they see them.
 
 PAGES = HOME / "FA-KI-Agent-Seiten"
-_browser = {"pw": None, "browser": None, "page": None}
+BROWSER_IDLE_SECONDS = int(os.environ.get("MAC_TOOLS_BROWSER_IDLE_SECONDS", "300"))
+_browser = {"pw": None, "browser": None, "page": None, "last_used": 0.0, "idle_task": None}
+
+
+async def _close_browser() -> None:
+    task = _browser.get("idle_task")
+    _browser["idle_task"] = None
+    if task is not None and task is not asyncio.current_task() and not task.done():
+        task.cancel()
+    page, browser, pw = _browser["page"], _browser["browser"], _browser["pw"]
+    _browser["page"] = _browser["browser"] = _browser["pw"] = None
+    for obj, method in ((page, "close"), (browser, "close"), (pw, "stop")):
+        if obj is not None:
+            try:
+                await getattr(obj, method)()
+            except Exception:
+                pass
+
+
+async def _watch_browser_idle() -> None:
+    try:
+        while _browser["browser"] is not None or _browser["pw"] is not None:
+            remaining = BROWSER_IDLE_SECONDS - (time.monotonic() - _browser["last_used"])
+            if remaining <= 0:
+                await _close_browser()
+                return
+            await asyncio.sleep(min(remaining, 30.0))
+    except asyncio.CancelledError:
+        return
+
+
+def _touch_browser() -> None:
+    _browser["last_used"] = time.monotonic()
+    if BROWSER_IDLE_SECONDS <= 0:
+        return
+    task = _browser.get("idle_task")
+    if task is None or task.done():
+        _browser["idle_task"] = asyncio.create_task(_watch_browser_idle())
 
 
 async def _page():
+    _touch_browser()
     if _browser["page"] is None or _browser["page"].is_closed():
         if _browser["browser"] is None:
             _browser["pw"] = await async_playwright().start()
@@ -586,6 +626,7 @@ async def _page():
         _browser["page"] = await _browser["browser"].new_page(
             viewport={"width": 1280, "height": 800}, locale="de-DE"
         )
+    _touch_browser()
     return _browser["page"]
 
 
@@ -684,6 +725,14 @@ def build_app():
     inner = app
 
     async def guarded(scope, receive, send):
+        if scope["type"] == "lifespan":
+            async def on_receive():
+                msg = await receive()
+                if msg.get("type") == "lifespan.shutdown":
+                    await _close_browser()
+                return msg
+            await inner(scope, on_receive, send)
+            return
         if scope["type"] == "http":
             auth = dict(scope.get("headers") or []).get(b"authorization", b"").decode()
             if not hmac.compare_digest(auth, f"Bearer {TOKEN}"):
