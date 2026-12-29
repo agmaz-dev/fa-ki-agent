@@ -112,6 +112,7 @@ printf '{"root":"%s","action":"definition","file":"app.ts","symbol":"greet"}\n{"
   "$backend/runtime/bin/node" "$services/source-map.cjs" "$services/typescript.js" --lsp-daemon | grep -q '"daemon":true'
 rm -rf "$lsp_smoke"
 cp scripts/feri/mac-tools/server.py "$services/mac-tools-server.py"
+cp scripts/feri/mac-tools/skydive_native.py "$services/skydive_native.py"
 git rev-parse --short HEAD > "$services/VERSION" 2>/dev/null || date +%Y%m%d%H%M > "$services/VERSION"
 service_python="$services/python/bin/python3.12"
 env -i HOME="$HOME" "$service_python" -c \

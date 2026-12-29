@@ -219,6 +219,7 @@ export async function runChat(
     reasoningLevel = "default",
     temporary,
     clientRequestId,
+    skydiveEnabled = false,
   } = parsedRequest;
   const manualCompaction = action.type === "compact";
   const continuing = action.type === "continue";
@@ -657,7 +658,22 @@ export async function runChat(
     mcpServers.length > 0
       ? await acquireMcpBinding({ userId, chatId }, mcpServers)
       : null;
-  const mcpTools = mcpBinding?.tools ?? {};
+  const rawMcpTools = mcpBinding?.tools ?? {};
+  const mcpTools = skydiveEnabled
+    ? rawMcpTools
+    : Object.fromEntries(
+        Object.entries(rawMcpTools).filter(
+          ([name]) => !/(^|[_:])skydive_/.test(name),
+        ),
+      );
+  const hasSkydiveTools =
+    skydiveEnabled &&
+    Object.keys(mcpTools).some((name) => /(^|[_:])skydive_/.test(name));
+  const skydivePrompt = skydiveEnabled
+    ? hasSkydiveTools
+      ? "SKYDIVE IST AKTIV: Der Nutzer hat den Skydive-Schalter oben rechts eingeschaltet. Du darfst den echten Mauszeiger sichtbar über den Bildschirm bewegen, Fenster auslesen und Programme/Tastatur auf diesem Mac direkt steuern. Nutze dazu die Skydive-Werkzeuge: skydive_status, skydive_scan (immer zuerst aufrufen, um Buttons/Felder mit [ID] und Koordinaten 0.00–1.00 zu sehen), skydive_click (bevorzugt mit element_id, sonst x/y; der Mauszeiger gleitet dabei sichtbar zum Ziel), skydive_move, skydive_type, skydive_key, skydive_hotkey (cmd+l, cmd+t, cmd+w, cmd+c, cmd+v, cmd+a, cmd+z, cmd+space), skydive_scroll und skydive_open_app. Bestätige kurz, wenn die Aktion abgeschlossen ist. Führe niemals destruktive Aktionen (Dateien löschen, bezahlen, sensible Daten endgültig absenden) ohne Rückfrage aus."
+      : "SKYDIVE IST AKTIV: Der Nutzer hat den Skydive-Schalter oben rechts eingeschaltet, aber die Skydive-MCP-Werkzeuge wurden in dieser Sitzung nicht gefunden. Weise kurz darauf hin, dass der Mac-Werkzeugdienst (mac-tools) aktualisiert bzw. neu gestartet werden muss."
+    : null;
   const connectors = usesInternetSetting
     ? desktopConnectorTools(
         mcpServers,
@@ -691,6 +707,7 @@ export async function runChat(
     sandboxInfo ? codeExecutionPrompt(sandboxInfo) : null,
     imageToolsEnabled ? IMAGE_TOOL_PROMPT : null,
     sideBrowserPrompt,
+    skydivePrompt,
     imageGeneration
       ? "The user selected Create image for this turn. Treat their message as an image generation or editing request. Research with available tools or ask a clarifying question first when needed, then use the image tools when ready."
       : null,

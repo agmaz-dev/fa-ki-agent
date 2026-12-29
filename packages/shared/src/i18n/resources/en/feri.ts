@@ -524,6 +524,9 @@ export const feri = {
     sessionCost: "Cost of this session",
     credit: "OpenRouter credit",
     browserToggle: "Open or close the browser on the right",
+    skydiveLabel: "Skydive",
+    skydiveOn: "Skydive is active – mouse and Mac control allowed (click to turn off)",
+    skydiveOff: "Turn on Skydive (allow mouse and Mac control)",
     spentToday: "Spent today",
   },
   usage: {

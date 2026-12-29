@@ -1,0 +1,50 @@
+"""Unit tests for the zero-dependency native macOS Skydive helper."""
+
+import importlib.util
+from pathlib import Path
+import unittest
+
+
+def _load_module():
+    spec = importlib.util.spec_from_file_location(
+        "skydive_native", Path(__file__).with_name("skydive_native.py")
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class SkydiveNativeTest(unittest.TestCase):
+    def setUp(self):
+        self.sd = _load_module()
+
+    def test_format_window_scan(self):
+        text = self.sd.format_window_scan({
+            "app_name": "Rechner",
+            "window_title": "Rechner",
+            "screen_width": 1800,
+            "screen_height": 1169,
+            "elements": [
+                {"id": 1, "role": "AXButton", "label": "7", "value": "", "x": 0.27, "y": 0.65},
+                {"id": 2, "role": "AXStaticText", "label": "12", "value": "", "x": 0.36, "y": 0.56},
+            ],
+        })
+        self.assertIn("Aktive App: Rechner", text)
+        self.assertIn('[1] Button "7"', text)
+        self.assertIn('[2] StaticText "12"', text)
+
+    def test_validation_rejects_bad_coords_keys_hotkeys_and_apps(self):
+        with self.assertRaises(ValueError):
+            self.sd._check_norm(1.2, "x")
+        with self.assertRaises(ValueError):
+            self.sd._check_norm(-0.1, "y")
+        with self.assertRaises(ValueError):
+            self.sd.press_key("cmd+q")
+        with self.assertRaises(ValueError):
+            self.sd.press_hotkey("cmd+q")
+        with self.assertRaises(ValueError):
+            self.sd.scroll("left", 3)
+        with self.assertRaises(ValueError):
+            self.sd.open_app("Safari; rm -rf /")
+        with self.assertRaises(ValueError):
+            self.sd.type_text("")

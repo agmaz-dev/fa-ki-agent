@@ -1,7 +1,7 @@
 "use client";
 
 import { Link } from "@tanstack/react-router";
-import { CalendarClock, ChevronRight, Folder, Ghost, PanelRight } from "lucide-react";
+import { CalendarClock, ChevronRight, Folder, Ghost, MousePointerClick, PanelRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -27,6 +27,7 @@ export function ChatHeader({
   sharingDisabled,
   files,
   modelSlot,
+  skydive,
 }: {
   title: string | null;
   /** FA KI Agent: the model picker, right next to the title. */
@@ -47,6 +48,8 @@ export function ChatHeader({
   sharingDisabled?: boolean;
   /** Toggles the panel with the conversation's files when it has any. */
   files?: { count: number; open: boolean; onToggle: () => void };
+  /** Toggles native macOS Skydive mouse & UI control for the chat model. */
+  skydive?: { enabled: boolean; onToggle: () => void };
 }) {
   const { t } = useTranslation();
   return (
@@ -103,7 +106,31 @@ export function ChatHeader({
         )}
         {modelSlot && <div className="ml-1 flex min-w-0 shrink items-center">{modelSlot}</div>}
       </div>
-      <div className="flex shrink-0 items-center">
+      <div className="flex shrink-0 items-center gap-1">
+        {skydive && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-pressed={skydive.enabled}
+            aria-label={
+              skydive.enabled ? t("feri.chat.skydiveOn") : t("feri.chat.skydiveOff")
+            }
+            title={
+              skydive.enabled ? t("feri.chat.skydiveOn") : t("feri.chat.skydiveOff")
+            }
+            onClick={skydive.onToggle}
+            className={cn(
+              "h-8 gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors max-md:h-9",
+              skydive.enabled
+                ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-600 hover:bg-emerald-500/25 dark:text-emerald-300"
+                : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
+            )}
+          >
+            <MousePointerClick className="size-3.5" />
+            <span>{t("feri.chat.skydiveLabel")}</span>
+          </Button>
+        )}
         {desktopBridge()?.toggleBrowser && (
           <Button
             type="button"

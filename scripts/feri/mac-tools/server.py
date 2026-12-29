@@ -60,6 +60,21 @@ def _load_code_intel():
 
 CODE_INTEL = _load_code_intel()
 
+
+def _load_skydive():
+    here = Path(__file__).resolve().parent
+    for candidate in (here / "skydive_native.py", here.parent / "skydive_native.py"):
+        if candidate.is_file():
+            spec = importlib.util.spec_from_file_location("fa_skydive_native", candidate)
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                return mod
+    return None
+
+
+SKYDIVE = _load_skydive()
+
 mcp = MCPServer(
     name="mac",
     title="Mac-Werkzeuge",
@@ -713,6 +728,123 @@ async def seite_ausfuellen(feld: str, wert: str) -> list:
         except Exception:
             continue
     return ["Feld nicht gefunden: " + feld]
+
+
+# --------------------------------------------------------------------------- Skydive (native macOS UI control)
+
+@mcp.tool()
+def skydive_status() -> str:
+    """Prüft die macOS-Berechtigungen (Gerätesteuerung, Bildschirmaufnahme), Bildschirmgröße und aktive App für Skydive."""
+    if SKYDIVE is None:
+        return "Skydive-Modul fehlt in dieser Installation."
+    return json.dumps(SKYDIVE.status(), ensure_ascii=False, indent=2)
+
+
+@mcp.tool()
+def skydive_scan() -> str:
+    """Liest das aktuell aktive macOS-Fenster via Bedienungshilfen aus und liefert alle Buttons, Felder und Texte mit [ID] und normalisierten Koordinaten (0.00–1.00)."""
+    if SKYDIVE is None:
+        return "Skydive-Modul fehlt in dieser Installation."
+    return SKYDIVE.format_window_scan(SKYDIVE.scan_active_window())
+
+
+@mcp.tool()
+def skydive_move(x: float, y: float) -> str:
+    """Bewegt den echten Mauszeiger sichtbar (sanfte Gleitbewegung) zu den normalisierten Koordinaten x, y (0.00–1.00)."""
+    if SKYDIVE is None:
+        return "Skydive-Modul fehlt in dieser Installation."
+    try:
+        px, py = SKYDIVE.smooth_move_norm(x, y, duration=0.35)
+        return f"Mauszeiger bewegt zu ({px}, {py}) [x={x:.3f}, y={y:.3f}]."
+    except Exception as exc:
+        return f"Fehler bei skydive_move: {exc}"
+
+
+@mcp.tool()
+def skydive_click(
+    x: float = -1.0,
+    y: float = -1.0,
+    element_id: int = 0,
+    doppelklick: bool = False,
+    rechtsklick: bool = False,
+) -> str:
+    """Bewegt den Mauszeiger sichtbar zum Ziel und klickt. Bevorzuge element_id aus skydive_scan; alternativ normalisierte Koordinaten x, y (0.00–1.00)."""
+    if SKYDIVE is None:
+        return "Skydive-Modul fehlt in dieser Installation."
+    try:
+        label = ""
+        if element_id and element_id > 0:
+            snap = SKYDIVE.scan_active_window()
+            el = next((item for item in (snap.get("elements") or []) if item["id"] == element_id), None)
+            if el is None:
+                return f"UI-Element #{element_id} im aktuellen Fenster nicht gefunden. Bitte skydive_scan erneut aufrufen."
+            x, y = float(el["x"]), float(el["y"])
+            label = f' [{el["id"]}] {str(el["role"]).removeprefix("AX")} "{el.get("label") or "?"}"'
+        px, py = SKYDIVE.click_norm(x, y, double_click=doppelklick, right_click=rechtsklick, duration=0.35)
+        art = "Doppelklick" if doppelklick else ("Rechtsklick" if rechtsklick else "Klick")
+        return f"{art}{label} bei ({px}, {py}) ausgeführt."
+    except Exception as exc:
+        return f"Fehler bei skydive_click: {exc}"
+
+
+@mcp.tool()
+def skydive_type(text: str) -> str:
+    """Tippt Unicode-Text (inkl. deutscher Umlaute) direkt über die virtuelle macOS-Tastatur in das fokussierte Feld."""
+    if SKYDIVE is None:
+        return "Skydive-Modul fehlt in dieser Installation."
+    try:
+        SKYDIVE.type_text(text)
+        return f"Text eingegeben ({len(text)} Zeichen)."
+    except Exception as exc:
+        return f"Fehler bei skydive_type: {exc}"
+
+
+@mcp.tool()
+def skydive_key(taste: str) -> str:
+    """Drückt eine erlaubte Einzeltaste (enter, tab, escape, space, backspace, delete, up, down, left, right)."""
+    if SKYDIVE is None:
+        return "Skydive-Modul fehlt in dieser Installation."
+    try:
+        SKYDIVE.press_key(taste)
+        return f"Taste gedrückt: {taste}"
+    except Exception as exc:
+        return f"Fehler bei skydive_key: {exc}"
+
+
+@mcp.tool()
+def skydive_hotkey(kombination: str) -> str:
+    """Führt eine erlaubte Tastenkombination aus (cmd+l, cmd+v, cmd+c, cmd+t, cmd+w, cmd+a, cmd+z, cmd+space)."""
+    if SKYDIVE is None:
+        return "Skydive-Modul fehlt in dieser Installation."
+    try:
+        SKYDIVE.press_hotkey(kombination)
+        return f"Tastenkombination ausgeführt: {kombination}"
+    except Exception as exc:
+        return f"Fehler bei skydive_hotkey: {exc}"
+
+
+@mcp.tool()
+def skydive_scroll(richtung: str = "down", schritte: int = 3) -> str:
+    """Scrollt vertikal nach 'up' oder 'down' (1–10 Schritte)."""
+    if SKYDIVE is None:
+        return "Skydive-Modul fehlt in dieser Installation."
+    try:
+        SKYDIVE.scroll(richtung, schritte)
+        return f"Gescrollt: {richtung} ({schritte})"
+    except Exception as exc:
+        return f"Fehler bei skydive_scroll: {exc}"
+
+
+@mcp.tool()
+def skydive_open_app(programm: str) -> str:
+    """Öffnet ein macOS-Programm nach Name (z. B. Safari, Google Chrome, Rechner)."""
+    if SKYDIVE is None:
+        return "Skydive-Modul fehlt in dieser Installation."
+    try:
+        SKYDIVE.open_app(programm)
+        return f"Programm geöffnet: {programm}"
+    except Exception as exc:
+        return f"Fehler bei skydive_open_app: {exc}"
 
 
 def build_app():

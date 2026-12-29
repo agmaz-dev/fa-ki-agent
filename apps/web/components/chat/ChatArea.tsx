@@ -56,7 +56,7 @@ import {
 } from "@/lib/queries/chats";
 import { useChatReplyAlert } from "@/lib/notifications/useChatReplyAlert";
 import { useLocalStorage } from "@/lib/useLocalStorage";
-import { LIVE_VOICE_STORAGE_KEY } from "@/lib/feri/preferences";
+import { LIVE_VOICE_STORAGE_KEY, SKYDIVE_STORAGE_KEY } from "@/lib/feri/preferences";
 import { useSpeech } from "@/lib/useSpeech";
 import {
   DEFAULT_WEB_SEARCH_ENABLED,
@@ -285,6 +285,7 @@ export function ChatArea({
   const composerRef = useRef<ComposerHandle>(null);
   // FA KI Agent: Settings → Services → Live voice.
   const [liveVoiceEnabled] = useLocalStorage<boolean>(LIVE_VOICE_STORAGE_KEY, true);
+  const [skydiveEnabled, setSkydiveEnabled] = useLocalStorage<boolean>(SKYDIVE_STORAGE_KEY, false);
 
   useEffect(() => {
     if (!configured || !shouldAutofocusComposer()) return;
@@ -577,6 +578,7 @@ export function ChatArea({
     temporary,
     action,
     reasoningLevel,
+    skydiveEnabled,
   });
 
   const streaming = status === "streaming" || status === "submitted";
@@ -1023,6 +1025,10 @@ export function ChatArea({
             ? { open: panel?.kind === "context", onToggle: toggleContextPanel }
             : undefined
         }
+        skydive={{
+          enabled: skydiveEnabled,
+          onToggle: () => setSkydiveEnabled((enabled) => !enabled),
+        }}
         sessionUsage={sessionCostEnabled ? chatUsage?.usage : undefined}
         imageUsage={sessionCostEnabled ? chatUsage?.images : undefined}
         showTempToggle={canToggleTemporary}

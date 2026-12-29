@@ -32,6 +32,9 @@ if [ -f "$P/code_intel.py" ]; then
   cp "$P/code_intel.py" "$D/local-ai/code_intel.py" || exit 1
   cp "$P/code_intel.py" "$D/mac-tools/code_intel.py" || exit 1
 fi
+if [ -f "$P/skydive_native.py" ]; then
+  cp "$P/skydive_native.py" "$D/mac-tools/skydive_native.py" || exit 1
+fi
 if [ -f "$P/git_worktrees.py" ]; then
   cp "$P/git_worktrees.py" "$D/local-ai/git_worktrees.py" || exit 1
 fi

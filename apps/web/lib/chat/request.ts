@@ -81,6 +81,7 @@ const ChatRequestEnvelopeSchema = z.object({
   messageId: z.string().optional(),
   temporary: z.boolean().optional().default(false),
   responseStyle: z.enum(["text", "voice"]).optional().default("text"),
+  skydiveEnabled: z.boolean().optional().default(false),
 });
 
 export interface ParsedChatRequest {
@@ -107,6 +108,7 @@ export interface ParsedChatRequest {
   reasoningLevel: ChatReasoningLevel;
   temporary: boolean;
   responseStyle?: "text" | "voice";
+  skydiveEnabled?: boolean;
 }
 
 export class ChatRequestError extends Error {
@@ -142,6 +144,7 @@ export function chatRequestFingerprint({
   reasoningLevel,
   temporary,
   responseStyle = "text",
+  skydiveEnabled = false,
 }: ParsedChatRequest): string {
   return createHash("sha256")
     .update(
@@ -162,6 +165,7 @@ export function chatRequestFingerprint({
         gmailComposeSupported,
         // Left out when off, so requests from before it existed hash the same.
         ...(scheduledTasksSupported ? { scheduledTasksSupported } : {}),
+        ...(skydiveEnabled ? { skydiveEnabled } : {}),
         imageGeneration,
         timeZone: timeZone ?? null,
         projectId: projectId ?? null,
@@ -260,6 +264,7 @@ export async function parseChatRequest(
     reasoningLevel: envelope.data.reasoningLevel,
     temporary: envelope.data.temporary,
     responseStyle: envelope.data.responseStyle,
+    skydiveEnabled: envelope.data.skydiveEnabled,
   };
 }
 

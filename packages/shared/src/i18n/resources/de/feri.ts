@@ -534,6 +534,9 @@ export const feri: Translation["feri"] = {
     sessionCost: "Kosten dieser Sitzung",
     credit: "OpenRouter-Guthaben",
     browserToggle: "Browser rechts öffnen oder schließen",
+    skydiveLabel: "Skydive",
+    skydiveOn: "Skydive ist aktiv – Maus- und Mac-Steuerung erlaubt (klicken zum Ausschalten)",
+    skydiveOff: "Skydive einschalten (Maus- und Mac-Steuerung erlauben)",
     spentToday: "Heute verbraucht",
   },
   usage: {

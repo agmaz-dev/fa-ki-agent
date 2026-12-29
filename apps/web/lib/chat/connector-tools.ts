@@ -6,7 +6,23 @@ import type { McpToolOrigins } from "@/lib/mcp/runtime";
 
 // General shell and write tools can control other processes on the Mac.
 // Sandboxed project shell (projekt_befehl), rule inspection (projekt_regeln), file globbing (dateien_suchen), and LSP code_intelligenz run strictly offline.
-const OFFLINE_MAC_TOOLS = new Set(["datei_lesen", "ordner_auflisten", "dateien_suchen", "projekt_befehl", "projekt_regeln", "code_intelligenz"]);
+const OFFLINE_MAC_TOOLS = new Set([
+  "datei_lesen",
+  "ordner_auflisten",
+  "dateien_suchen",
+  "projekt_befehl",
+  "projekt_regeln",
+  "code_intelligenz",
+  "skydive_status",
+  "skydive_scan",
+  "skydive_move",
+  "skydive_click",
+  "skydive_type",
+  "skydive_key",
+  "skydive_hotkey",
+  "skydive_scroll",
+  "skydive_open_app",
+]);
 const ENABLE_MCP_TOOL_NAME = "enable_mcp_server";
 
 export function isBundledMacTools(server: McpServerRow) {
