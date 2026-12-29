@@ -1137,7 +1137,7 @@ export function ChatArea({
         contextUsage={contextUsage}
         sessionUsage={chatUsage?.usage}
         projectName={project?.name}
-        modelName={selectedModel?.name ?? selectedModel?.model}
+        modelName={selectedModel?.label ?? selectedModel?.model}
         streaming={streaming}
         onCompact={configured && messages.length > 0 ? handleCompact : undefined}
         onClose={closePanel}
