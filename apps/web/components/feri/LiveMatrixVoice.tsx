@@ -353,13 +353,19 @@ export function useLiveMatrixVoice({
     [drainTtsQueue, requestSpeech],
   );
 
-  // Say briefly what is happening while a tool works, so a long pause does not feel like a hang.
-  const announcedToolsRef = useRef<Set<string>>(new Set());
+  // Say once per reply what is happening while tools work, so a long pause does not feel like a hang.
+  // Agent runs (e.g. Skydive) call many tools in a row; announcing each one repeated the same sentence.
+  const toolAnnouncedRef = useRef(false);
   const runningToolId = runningTool?.id ?? null;
   const runningToolName = runningTool?.name ?? "";
   useEffect(() => {
-    if (!active || !runningToolId || announcedToolsRef.current.has(runningToolId)) return;
-    announcedToolsRef.current.add(runningToolId);
+    if (!busy) toolAnnouncedRef.current = false;
+  }, [busy]);
+  useEffect(() => {
+    if (!active || !runningToolId || toolAnnouncedRef.current) return;
+    toolAnnouncedRef.current = true;
+    // Already talking: no extra notice needed.
+    if (ttsQueueRef.current.length > 0 || activeSourcesRef.current.size > 0) return;
     enqueueSentence(toolNotice(runningToolName));
   }, [active, runningToolId, runningToolName, enqueueSentence]);
 
