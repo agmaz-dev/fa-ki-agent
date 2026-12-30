@@ -160,6 +160,7 @@ export function formatMcpToolOutputForModel(
 
 const SKYDIVE_SCAN_TOOL_RE = /(^|[_:])skydive_(scan|open_app)$/;
 const SKYDIVE_COMPACT_MIN_CHARS = 300;
+export const SKYDIVE_SCAN_EPOCH_SIZE = 6;
 const SKYDIVE_COMPACT_NOTICE =
   "[Älterer Fenster-Scan gekürzt — für aktuelle Elemente skydive_scan aufrufen]";
 
@@ -193,23 +194,36 @@ export function summarizeStaleSkydiveScan(rawText: string): string {
  * Sanitizes persisted tool-result messages before replaying them to a model so
  * existing chats containing base64 MCP screenshots, giant tool dumps, or dozens
  * of stale Skydive window scans do not overflow the context window.
- * Keeps the single most recent Skydive scan intact and shrinks all older ones
- * to a compact header line (~96% token reduction in long Skydive chats).
+ *
+ * Skydive scan compaction uses fixed-size epochs (`SKYDIVE_SCAN_EPOCH_SIZE`):
+ * scans 1..6 stay untouched across turns so the local KV prefix cache hits 100%,
+ * then at scan 7 scans 1..6 compact once together into deterministic headers and
+ * scans 7..12 again stay prefix-stable.
  */
 export function sanitizeModelToolResults(
   messages: ModelMessage[],
 ): ModelMessage[] {
-  let lastScanLocation: { msgIdx: number; partIdx: number } | null = null;
+  const largeScanKeys: string[] = [];
   for (let msgIdx = 0; msgIdx < messages.length; msgIdx++) {
     const message = messages[msgIdx];
     if (message.role !== "tool") continue;
     for (let partIdx = 0; partIdx < message.content.length; partIdx++) {
       const part = message.content[partIdx];
-      if (part.type === "tool-result" && SKYDIVE_SCAN_TOOL_RE.test(part.toolName)) {
-        lastScanLocation = { msgIdx, partIdx };
+      if (part.type !== "tool-result" || !SKYDIVE_SCAN_TOOL_RE.test(part.toolName)) {
+        continue;
+      }
+      const text = extractToolResultText(part.output);
+      if (text && text.length > SKYDIVE_COMPACT_MIN_CHARS) {
+        largeScanKeys.push(`${msgIdx}:${partIdx}`);
       }
     }
   }
+  const compactCount =
+    largeScanKeys.length > SKYDIVE_SCAN_EPOCH_SIZE
+      ? Math.floor((largeScanKeys.length - 1) / SKYDIVE_SCAN_EPOCH_SIZE) *
+        SKYDIVE_SCAN_EPOCH_SIZE
+      : 0;
+  const compactScanSet = new Set(largeScanKeys.slice(0, compactCount));
 
   let anyChanged = false;
   const next = messages.map((message, msgIdx): ModelMessage => {
@@ -217,11 +231,7 @@ export function sanitizeModelToolResults(
     let messageChanged = false;
     const content = message.content.map((part, partIdx) => {
       if (part.type !== "tool-result") return part;
-      const isStaleSkydiveScan =
-        SKYDIVE_SCAN_TOOL_RE.test(part.toolName) &&
-        lastScanLocation !== null &&
-        (msgIdx !== lastScanLocation.msgIdx || partIdx !== lastScanLocation.partIdx);
-      if (isStaleSkydiveScan) {
+      if (compactScanSet.has(`${msgIdx}:${partIdx}`)) {
         const text = extractToolResultText(part.output);
         if (text && text.length > SKYDIVE_COMPACT_MIN_CHARS) {
           messageChanged = true;

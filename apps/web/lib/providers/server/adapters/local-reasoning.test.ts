@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { applyLocalReasoningLevel } from "./local-reasoning";
+import {
+  applyLocalReasoningLevel,
+  withOmlxTemplateKwargs,
+} from "./local-reasoning";
 
 describe("applyLocalReasoningLevel", () => {
   it("leaves manual parameters untouched for the default selection", () => {
@@ -67,5 +70,38 @@ describe("applyLocalReasoningLevel", () => {
     expect(
       applyLocalReasoningLevel(body, "default", { reasoning_effort: "low" }),
     ).toBe(body);
+  });
+});
+
+describe("withOmlxTemplateKwargs", () => {
+  it("mirrors top-level enable_thinking=false into chat_template_kwargs for oMLX", () => {
+    expect(withOmlxTemplateKwargs({ enable_thinking: false })).toEqual({
+      enable_thinking: false,
+      chat_template_kwargs: { enable_thinking: false },
+    });
+  });
+
+  it("mirrors top-level enable_thinking and reasoning_effort without clobbering existing kwargs", () => {
+    expect(
+      withOmlxTemplateKwargs({
+        enable_thinking: true,
+        reasoning_effort: "low",
+        chat_template_kwargs: { custom: 1 },
+      }),
+    ).toEqual({
+      enable_thinking: true,
+      reasoning_effort: "low",
+      chat_template_kwargs: {
+        custom: 1,
+        enable_thinking: true,
+        reasoning_effort: "low",
+      },
+    });
+  });
+
+  it("returns template-only configs unchanged", () => {
+    const input = { chat_template_kwargs: { enable_thinking: false } };
+    expect(withOmlxTemplateKwargs(input)).toBe(input);
+    expect(withOmlxTemplateKwargs(undefined)).toBeUndefined();
   });
 });

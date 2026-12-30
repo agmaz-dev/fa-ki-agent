@@ -172,6 +172,7 @@ import {
   resolveModelContextWindow,
 } from "@/lib/providers/server/model-catalog";
 import { createConfiguredLanguageModel } from "@/lib/providers/server/registry";
+import { withOmlxTemplateKwargs } from "@/lib/providers/server/adapters/local-reasoning";
 import { readReasoningOverride } from "@/lib/model-config/reasoning-override";
 import { readLlamaCppInferenceActivity } from "@/lib/providers/server/llamacpp-activity";
 import * as cancelRegistry from "@/lib/streams/cancel-registry";
@@ -399,11 +400,19 @@ export async function runChat(
     modelSupportsChatReasoningLevel(modelCapabilities, "off") &&
     (!reasoningOverride || Boolean(reasoningOverride.requests["off"]))
       ? "off"
-      : reasoningLevel;
-  const reasoningRequest =
+      : reasoningLevel === "default" &&
+          usesInternetSetting &&
+          reasoningOverride?.defaultLevel &&
+          Boolean(reasoningOverride.requests[reasoningOverride.defaultLevel])
+        ? reasoningOverride.defaultLevel
+        : reasoningLevel;
+  const rawReasoningRequest =
     effectiveReasoningLevel === "default"
       ? undefined
       : reasoningOverride?.requests[effectiveReasoningLevel];
+  const reasoningRequest = usesInternetSetting
+    ? withOmlxTemplateKwargs(rawReasoningRequest)
+    : rawReasoningRequest;
   if (
     effectiveReasoningLevel !== "default" &&
     (!modelSupportsChatReasoningLevel(modelCapabilities, effectiveReasoningLevel) ||
@@ -689,7 +698,7 @@ export async function runChat(
     Object.keys(mcpTools).some((name) => SKYDIVE_TOOL_RE.test(name));
   const skydivePrompt = skydiveEnabled
     ? hasSkydiveTools
-      ? "SKYDIVE IST AKTIV: Du steuerst den echten Mac sichtbar ausschließlich über die skydive_*-Werkzeuge (skydive_open_app, skydive_scan, skydive_move, skydive_click, skydive_type, skydive_key, skydive_hotkey, skydive_scroll, skydive_status).\nWICHTIG FÜR GESCHWINDIGKEIT UND SYNCHRONE SPRACHE:\n- Schreibe KEINEN Text und KEINE Zwischenkommentare vor oder zwischen Werkzeugaufrufen! Führe alle nötigen Skydive-Schritte stumm direkt hintereinander aus.\n- Antworte erst ganz am Ende, wenn die Aufgabe fertig ist (oder bei einer kurzen Rückfrage), mit maximal 1 bis 2 kurzen, natürlichen Sätzen auf Deutsch — ohne Emojis, ohne Listen, ohne Markdown.\n- Nutze vor Klicks oder Texteingaben skydive_scan (oder den Scan aus skydive_open_app), damit du sicher im richtigen aktiven Fenster klickst.\n- Befolge Einschränkungen des Nutzers wörtlich (z. B. bei „nur Maus bewegen“ oder „keine Tastatur“ ausschließlich skydive_move aufrufen, niemals tippen oder Hotkeys senden).\n- Wenn ein Schritt nach 2 Versuchen nicht klappt, stoppe sofort und melde kurz und ehrlich, was klemmt.\n- Führe niemals destruktive Aktionen (Dateien löschen, bezahlen, sensible Daten endgültig absenden) ohne Rückfrage aus."
+      ? "SKYDIVE IST AKTIV: Du steuerst den echten Mac sichtbar ausschließlich über die skydive_*-Werkzeuge (skydive_open_app, skydive_scan, skydive_move, skydive_click, skydive_type, skydive_key, skydive_hotkey, skydive_scroll, skydive_status).\nWICHTIG FÜR GESCHWINDIGKEIT UND SYNCHRONE SPRACHE:\n- Schreibe KEINEN Text und KEINE Zwischenkommentare vor oder zwischen Werkzeugaufrufen! Führe alle nötigen Skydive-Schritte stumm direkt hintereinander aus.\n- Antworte erst ganz am Ende, wenn die Aufgabe fertig ist (oder bei einer kurzen Rückfrage), mit maximal 1 bis 2 kurzen, natürlichen Sätzen auf Deutsch — ohne Emojis, ohne Listen, ohne Markdown.\n- Nutze vor Klicks oder Texteingaben skydive_scan (oder den Scan aus skydive_open_app), damit du sicher im richtigen aktiven Fenster klickst, aber vermeide unnötige wiederholte Scans, wenn sich das Fenster nicht geändert hat.\n- Befolge Einschränkungen des Nutzers wörtlich (z. B. bei „nur Maus bewegen“ oder „keine Tastatur“ ausschließlich skydive_move aufrufen, niemals tippen oder Hotkeys senden).\n- Wenn ein Schritt nach 2 Versuchen nicht klappt, stoppe sofort und melde kurz und ehrlich, was klemmt.\n- Führe niemals destruktive Aktionen (Dateien löschen, bezahlen, sensible Daten endgültig absenden) ohne Rückfrage aus."
       : "SKYDIVE IST AKTIV: Der Nutzer hat den Skydive-Schalter oben rechts eingeschaltet, aber die Skydive-MCP-Werkzeuge wurden in dieser Sitzung nicht gefunden. Weise kurz darauf hin, dass der Mac-Werkzeugdienst (mac-tools) aktualisiert bzw. neu gestartet werden muss."
     : null;
   const connectors =
@@ -1050,8 +1059,8 @@ export async function runChat(
             tools: agentTools,
             toolOrder,
             stopWhen: interactiveUiOffered
-              ? [isStepCount(hasSkydiveTools ? 16 : 50), hasSuccessfulOpenUI]
-              : isStepCount(hasSkydiveTools ? 16 : 50),
+              ? [isStepCount(hasSkydiveTools ? 12 : 50), hasSuccessfulOpenUI]
+              : isStepCount(hasSkydiveTools ? 12 : 50),
             toolChoice: "auto",
             prepareStep,
             providerOptions: requestProviderOptions,
