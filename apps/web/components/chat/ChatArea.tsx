@@ -897,6 +897,27 @@ export function ChatArea({
         .map((p) => p.text)
         .join("\n")
     : "";
+  const lastUserMessage = [...messages].reverse().find((m) => m.role === "user");
+  const activeTask = lastUserMessage
+    ? lastUserMessage.parts
+        .filter((p): p is { type: "text"; text: string } => p.type === "text")
+        .map((p) => p.text)
+        .join(" ")
+        .trim()
+        .slice(0, 300)
+    : "";
+  const recentChat = messages
+    .slice(-4)
+    .map((m) => ({
+      role: (m.role === "assistant" ? "assistant" : "user") as "user" | "assistant",
+      text: m.parts
+        .filter((p): p is { type: "text"; text: string } => p.type === "text")
+        .map((p) => p.text)
+        .join(" ")
+        .trim()
+        .slice(0, 220),
+    }))
+    .filter((m) => m.text.length > 0);
   const liveMatrixVoice = useLiveMatrixVoice({
     onSend: (text) => {
       handleSubmit(text, []);
@@ -906,6 +927,14 @@ export function ChatArea({
     latestReplyId: lastAssistant?.id ?? null,
     latestReplyText: lastAssistantText,
     runningTool: streaming ? runningToolOf(lastAssistant?.parts ?? []) : null,
+    talkerContext: {
+      modelConfigId: selectedId,
+      activeTask,
+      completedTools: completedToolsOf(lastAssistant?.parts ?? []),
+      partialReply: lastAssistantText.slice(-600),
+      recentChat,
+      skydiveEnabled,
+    },
   });
 
   const composer = (
@@ -1187,4 +1216,16 @@ function runningToolOf(parts: readonly unknown[]): { id: string; name: string } 
     return null;
   }
   return null;
+}
+
+function completedToolsOf(parts: readonly unknown[]): string[] {
+  const names: string[] = [];
+  for (const raw of parts) {
+    const part = raw as { type?: string; state?: string; toolName?: string };
+    const isTool = part?.type === "dynamic-tool" || part?.type?.startsWith("tool-");
+    if (!isTool || part.state !== "output-available") continue;
+    const name = part.toolName ?? part.type ?? "";
+    if (name) names.push(name);
+  }
+  return names.slice(-8);
 }

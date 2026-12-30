@@ -22,11 +22,22 @@ export interface LiveMatrixVoiceHandle {
   muted: boolean;
   phase: LiveVoicePhase;
   queuedCount: number;
+  talkerBusy: boolean;
+  workerBusy: boolean;
   audioLevelRef: React.MutableRefObject<number>;
   start: () => Promise<void>;
   stop: () => void;
   toggleMute: () => void;
 }
+
+export type LiveTalkerContext = {
+  modelConfigId: string;
+  activeTask: string;
+  completedTools: string[];
+  partialReply: string;
+  recentChat: Array<{ role: "user" | "assistant"; text: string }>;
+  skydiveEnabled: boolean;
+};
 
 const PURE_STOP_RE =
   /^(stopp?|halt|abbrechen|abbruch|aufhören|aufhoeren|warte(\s+mal)?|genug|ruhe|still|lass\s+gut\s+sein)[.!?\s]*$/i;
@@ -96,6 +107,7 @@ export function useLiveMatrixVoice({
   latestReplyId,
   latestReplyText,
   runningTool = null,
+  talkerContext,
 }: {
   onSend: (text: string) => void;
   onInterrupt?: () => void;
@@ -104,11 +116,15 @@ export function useLiveMatrixVoice({
   latestReplyText: string;
   /** A tool call of the current reply that has not finished yet. */
   runningTool?: { id: string; name: string } | null;
+  /** Live Worker context enabling parallel local Talker answers while the Worker runs. */
+  talkerContext?: LiveTalkerContext;
 }): LiveMatrixVoiceHandle {
   const [active, setActive] = useState(false);
   const [muted, setMuted] = useState(false);
   const [phase, setPhase] = useState<LiveVoicePhase>("listening");
   const [queuedCount, setQueuedCount] = useState(0);
+  const [talkerBusy, setTalkerBusy] = useState(false);
+  const [talkerTick, setTalkerTick] = useState(0);
 
   const activeRef = useRef(false);
   const mutedRef = useRef(false);
@@ -117,13 +133,23 @@ export function useLiveMatrixVoice({
   const audioLevelRef = useRef(0);
   const onSendRef = useRef(onSend);
   const onInterruptRef = useRef(onInterrupt);
+  const talkerContextRef = useRef<LiveTalkerContext | undefined>(talkerContext);
+  const runningToolNameRef = useRef(runningTool?.name ?? "");
+  const talkerInFlightRef = useRef(false);
+  const talkerAbortRef = useRef<AbortController | null>(null);
+  const talkerHistoryRef = useRef<Array<{ role: "user" | "assistant"; text: string }>>([]);
   useEffect(() => {
     onSendRef.current = onSend;
     onInterruptRef.current = onInterrupt;
     busyRef.current = busy;
     mutedRef.current = muted;
     phaseRef.current = phase;
-  }, [onSend, onInterrupt, busy, muted, phase]);
+    talkerContextRef.current = talkerContext;
+    runningToolNameRef.current = runningTool?.name ?? "";
+    if (!busy && !talkerInFlightRef.current) {
+      talkerHistoryRef.current = [];
+    }
+  }, [onSend, onInterrupt, busy, muted, phase, talkerContext, runningTool]);
 
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -167,6 +193,11 @@ export function useLiveMatrixVoice({
   const stop = useCallback(() => {
     activeRef.current = false;
     awaitingNewReplyRef.current = false;
+    talkerAbortRef.current?.abort();
+    talkerAbortRef.current = null;
+    talkerInFlightRef.current = false;
+    talkerHistoryRef.current = [];
+    setTalkerBusy(false);
     queuedFollowUpsRef.current = [];
     setQueuedCount(0);
     setActive(false);
@@ -388,6 +419,10 @@ export function useLiveMatrixVoice({
       return;
     }
 
+    // Hold back Worker sentences briefly while a parallel Talker reply is in flight
+    // so the Talker's answer plays first and Worker prose continues cleanly right after.
+    if (talkerInFlightRef.current) return;
+
     // Strip finished fenced code blocks and hold back any unclosed trailing fence
     // so prose after a code block is spoken live without reading raw code aloud.
     const cleanedFull = cleanForSpeech(stripStreamingCodeBlocks(latestReplyText));
@@ -422,7 +457,7 @@ export function useLiveMatrixVoice({
         setPhase("listening");
       }
     }
-  }, [active, busy, latestReplyId, latestReplyText, enqueueSentence]);
+  }, [active, busy, latestReplyId, latestReplyText, enqueueSentence, talkerTick]);
 
   const start = useCallback(async () => {
     if (activeRef.current) return;
@@ -490,6 +525,11 @@ export function useLiveMatrixVoice({
 
           // Voice stop/cancel command works even while the AI is working!
           if (PURE_STOP_RE.test(text)) {
+            talkerAbortRef.current?.abort();
+            talkerAbortRef.current = null;
+            talkerInFlightRef.current = false;
+            talkerHistoryRef.current = [];
+            setTalkerBusy(false);
             stopPlayback();
             queuedFollowUpsRef.current = [];
             setQueuedCount(0);
@@ -498,17 +538,128 @@ export function useLiveMatrixVoice({
             return;
           }
 
-          const interruptMatch = text.match(INTERRUPT_PREFIX_RE);
           if (busyRef.current) {
+            const ctx = talkerContextRef.current;
+            if (ctx?.modelConfigId) {
+              talkerAbortRef.current?.abort();
+              const controller = new AbortController();
+              talkerAbortRef.current = controller;
+              talkerInFlightRef.current = true;
+              setTalkerBusy(true);
+              type TalkerPayload = {
+                ok?: boolean;
+                action?: "chat" | "queue" | "replace" | "cancel";
+                reply?: string;
+                workerInstruction?: string;
+              };
+              const talkerData: TalkerPayload | null = await (async () => {
+                try {
+                  const talkerRes = await fetch(apiUrl("/api/feri/voice-talker"), {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      modelConfigId: ctx.modelConfigId,
+                      utterance: text,
+                      activeTask: ctx.activeTask,
+                      runningTool: runningToolNameRef.current || null,
+                      completedTools: ctx.completedTools,
+                      partialReply: ctx.partialReply,
+                      recentChat: ctx.recentChat,
+                      talkerHistory: talkerHistoryRef.current,
+                      skydiveEnabled: ctx.skydiveEnabled,
+                      queuedTasks: queuedFollowUpsRef.current,
+                    }),
+                    signal: controller.signal,
+                  });
+                  if (!talkerRes.ok) return null;
+                  return (await talkerRes.json().catch(() => null)) as TalkerPayload | null;
+                } catch {
+                  return null;
+                } finally {
+                  if (talkerAbortRef.current === controller) {
+                    talkerAbortRef.current = null;
+                    talkerInFlightRef.current = false;
+                    setTalkerBusy(false);
+                    setTalkerTick((n) => n + 1);
+                  }
+                }
+              })();
+
+              if (!activeRef.current || controller.signal.aborted) return;
+
+              if (talkerData?.ok && talkerData.action && talkerData.reply) {
+                const reply = talkerData.reply.trim();
+                const action = talkerData.action;
+                const nextTask = (talkerData.workerInstruction || text).trim();
+                if (action === "chat") {
+                  talkerHistoryRef.current = [
+                    ...talkerHistoryRef.current,
+                    { role: "user" as const, text },
+                    { role: "assistant" as const, text: reply },
+                  ].slice(-8);
+                  enqueueSentence(reply);
+                  return;
+                }
+                if (action === "queue") {
+                  talkerHistoryRef.current = [
+                    ...talkerHistoryRef.current,
+                    { role: "user" as const, text },
+                    { role: "assistant" as const, text: reply },
+                  ].slice(-8);
+                  enqueueSentence(reply);
+                  if (busyRef.current) {
+                    queuedFollowUpsRef.current.push(nextTask);
+                    setQueuedCount(queuedFollowUpsRef.current.length);
+                  } else {
+                    awaitingNewReplyRef.current = true;
+                    setPhase("thinking");
+                    onSendRef.current(nextTask);
+                  }
+                  return;
+                }
+                if (action === "replace") {
+                  stopPlayback();
+                  talkerHistoryRef.current = [];
+                  enqueueSentence(reply);
+                  if (busyRef.current) {
+                    queuedFollowUpsRef.current = [nextTask];
+                    setQueuedCount(1);
+                    onInterruptRef.current?.();
+                  } else {
+                    awaitingNewReplyRef.current = true;
+                    setPhase("thinking");
+                    onSendRef.current(nextTask);
+                  }
+                  return;
+                }
+                if (action === "cancel") {
+                  stopPlayback();
+                  queuedFollowUpsRef.current = [];
+                  setQueuedCount(0);
+                  talkerHistoryRef.current = [];
+                  onInterruptRef.current?.();
+                  enqueueSentence(reply);
+                  return;
+                }
+              }
+            }
+
+            // Fallback (non-local model or local Talker offline): preserve safe interrupt/queue behavior.
+            const interruptMatch = text.match(INTERRUPT_PREFIX_RE);
             if (interruptMatch?.[3]) {
               stopPlayback();
               onInterruptRef.current?.();
               queuedFollowUpsRef.current = [interruptMatch[3].trim()];
               setQueuedCount(1);
-            } else {
-              // Queue follow-up while the AI keeps working in the background
+            } else if (busyRef.current) {
               queuedFollowUpsRef.current.push(text);
               setQueuedCount(queuedFollowUpsRef.current.length);
+              if (ttsQueueRef.current.length === 0 && activeSourcesRef.current.size === 0) {
+                enqueueSentence("Ich bin gerade noch beschäftigt und habe mir deine Nachricht gemerkt.");
+              }
+            } else {
+              awaitingNewReplyRef.current = true;
+              onSendRef.current(text);
             }
             return;
           }
@@ -628,6 +779,8 @@ export function useLiveMatrixVoice({
     muted,
     phase,
     queuedCount,
+    talkerBusy,
+    workerBusy: busy,
     audioLevelRef,
     start,
     stop,
@@ -722,13 +875,17 @@ export function LiveMatrixVoiceHeader({ voice }: { voice: LiveMatrixVoiceHandle 
       : "#10b981";
   const statusText = voice.muted
     ? "Stummgeschaltet"
-    : voice.queuedCount > 0
-      ? `Arbeitet… (${voice.queuedCount} Nachfrage vorgemerkt)`
-      : voice.phase === "thinking"
-        ? "Arbeitet… (du kannst reinreden)"
-        : voice.phase === "speaking"
-          ? "Anton spricht…"
-          : "Hört zu…";
+    : voice.workerBusy && voice.talkerBusy
+      ? "Antwortet live (Worker arbeitet weiter)"
+      : voice.workerBusy && voice.phase === "speaking"
+        ? "Spricht live (Worker arbeitet weiter)"
+        : voice.queuedCount > 0
+          ? `Worker arbeitet… (${voice.queuedCount} danach vorgemerkt)`
+          : voice.phase === "thinking"
+            ? "Worker arbeitet… (du kannst frei weiterreden)"
+            : voice.phase === "speaking"
+              ? "Anton spricht…"
+              : "Hört zu…";
 
   return (
     <div className="flex items-center justify-between gap-2 pb-1">
