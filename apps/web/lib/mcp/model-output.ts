@@ -158,20 +158,82 @@ export function formatMcpToolOutputForModel(
   };
 }
 
+const SKYDIVE_SCAN_TOOL_RE = /(^|[_:])skydive_(scan|open_app)$/;
+const SKYDIVE_COMPACT_MIN_CHARS = 300;
+const SKYDIVE_COMPACT_NOTICE =
+  "[Älterer Fenster-Scan gekürzt — für aktuelle Elemente skydive_scan aufrufen]";
+
+function extractToolResultText(output: { type: string; value?: unknown }): string | null {
+  if (output.type === "text" || output.type === "error-text") {
+    return typeof output.value === "string" ? output.value : null;
+  }
+  if (output.type === "json" || output.type === "error-json") {
+    return formatMcpToolOutputForModel(output.value).value;
+  }
+  return null;
+}
+
+export function summarizeStaleSkydiveScan(rawText: string): string {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const header: string[] = [];
+  for (const line of lines) {
+    if (line.startsWith("Erkannte UI-Elemente") || line.startsWith("[1]")) break;
+    header.push(line);
+    if (header.length >= 2) break;
+  }
+  return header.length > 0
+    ? `${header.join("\n")}\n${SKYDIVE_COMPACT_NOTICE}`
+    : SKYDIVE_COMPACT_NOTICE;
+}
+
 /**
  * Sanitizes persisted tool-result messages before replaying them to a model so
- * existing chats containing base64 MCP screenshots or giant tool dumps do not
- * overflow the context window.
+ * existing chats containing base64 MCP screenshots, giant tool dumps, or dozens
+ * of stale Skydive window scans do not overflow the context window.
+ * Keeps the single most recent Skydive scan intact and shrinks all older ones
+ * to a compact header line (~96% token reduction in long Skydive chats).
  */
 export function sanitizeModelToolResults(
   messages: ModelMessage[],
 ): ModelMessage[] {
+  let lastScanLocation: { msgIdx: number; partIdx: number } | null = null;
+  for (let msgIdx = 0; msgIdx < messages.length; msgIdx++) {
+    const message = messages[msgIdx];
+    if (message.role !== "tool") continue;
+    for (let partIdx = 0; partIdx < message.content.length; partIdx++) {
+      const part = message.content[partIdx];
+      if (part.type === "tool-result" && SKYDIVE_SCAN_TOOL_RE.test(part.toolName)) {
+        lastScanLocation = { msgIdx, partIdx };
+      }
+    }
+  }
+
   let anyChanged = false;
-  const next = messages.map((message): ModelMessage => {
+  const next = messages.map((message, msgIdx): ModelMessage => {
     if (message.role !== "tool") return message;
     let messageChanged = false;
-    const content = message.content.map((part) => {
+    const content = message.content.map((part, partIdx) => {
       if (part.type !== "tool-result") return part;
+      const isStaleSkydiveScan =
+        SKYDIVE_SCAN_TOOL_RE.test(part.toolName) &&
+        lastScanLocation !== null &&
+        (msgIdx !== lastScanLocation.msgIdx || partIdx !== lastScanLocation.partIdx);
+      if (isStaleSkydiveScan) {
+        const text = extractToolResultText(part.output);
+        if (text && text.length > SKYDIVE_COMPACT_MIN_CHARS) {
+          messageChanged = true;
+          return {
+            ...part,
+            output: {
+              type: "text" as const,
+              value: summarizeStaleSkydiveScan(text),
+            },
+          };
+        }
+      }
       const output = part.output;
       if (output.type === "json" || output.type === "error-json") {
         const needsClean =

@@ -667,16 +667,14 @@ export async function runChat(
       : null;
   const rawMcpTools = mcpBinding?.tools ?? {};
   const SKYDIVE_TOOL_RE = /(^|[_:])skydive_/;
-  const SKYDIVE_SHADOWED_TOOL_RE =
-    /(^|[_:])(applescript|app_oeffnen|befehl_ausfuehren|seite_oeffnen|seite_ansehen|seite_klicken|seite_ausfuellen)$/;
   const rawHasSkydive = Object.keys(rawMcpTools).some((name) =>
     SKYDIVE_TOOL_RE.test(name),
   );
   const mcpTools =
     skydiveEnabled && rawHasSkydive
       ? Object.fromEntries(
-          Object.entries(rawMcpTools).filter(
-            ([name]) => !SKYDIVE_SHADOWED_TOOL_RE.test(name),
+          Object.entries(rawMcpTools).filter(([name]) =>
+            SKYDIVE_TOOL_RE.test(name),
           ),
         )
       : !skydiveEnabled
@@ -691,18 +689,19 @@ export async function runChat(
     Object.keys(mcpTools).some((name) => SKYDIVE_TOOL_RE.test(name));
   const skydivePrompt = skydiveEnabled
     ? hasSkydiveTools
-      ? "SKYDIVE IST AKTIV: Der Nutzer hat den Skydive-Schalter oben rechts eingeschaltet. Arbeite sichtbar auf dem echten Bildschirm ausschließlich über die skydive_*-Werkzeuge (skydive_open_app, skydive_scan, skydive_move, skydive_click, skydive_type, skydive_key, skydive_hotkey, skydive_scroll, skydive_status). Befolge Einschränkungen des Nutzers sofort und wörtlich (z. B. bei „nur Maus bewegen“ oder „keine Tastatur“ ausschließlich skydive_move aufrufen, niemals tippen oder Hotkeys senden). Rufe vor Klicks oder Texteingaben skydive_scan auf, damit du sicher im richtigen aktiven Fenster arbeitest. Wenn ein Schritt nach 2 Versuchen nicht klappt, stoppe sofort und melde kurz und ehrlich das Problem statt endlos weiterzuprobieren. Bestätige kurz, wenn die Aktion abgeschlossen ist. Führe niemals destruktive Aktionen (Dateien löschen, bezahlen, sensible Daten endgültig absenden) ohne Rückfrage aus."
+      ? "SKYDIVE IST AKTIV: Du steuerst den echten Mac sichtbar ausschließlich über die skydive_*-Werkzeuge (skydive_open_app, skydive_scan, skydive_move, skydive_click, skydive_type, skydive_key, skydive_hotkey, skydive_scroll, skydive_status).\nWICHTIG FÜR GESCHWINDIGKEIT UND SYNCHRONE SPRACHE:\n- Schreibe KEINEN Text und KEINE Zwischenkommentare vor oder zwischen Werkzeugaufrufen! Führe alle nötigen Skydive-Schritte stumm direkt hintereinander aus.\n- Antworte erst ganz am Ende, wenn die Aufgabe fertig ist (oder bei einer kurzen Rückfrage), mit maximal 1 bis 2 kurzen, natürlichen Sätzen auf Deutsch — ohne Emojis, ohne Listen, ohne Markdown.\n- Nutze vor Klicks oder Texteingaben skydive_scan (oder den Scan aus skydive_open_app), damit du sicher im richtigen aktiven Fenster klickst.\n- Befolge Einschränkungen des Nutzers wörtlich (z. B. bei „nur Maus bewegen“ oder „keine Tastatur“ ausschließlich skydive_move aufrufen, niemals tippen oder Hotkeys senden).\n- Wenn ein Schritt nach 2 Versuchen nicht klappt, stoppe sofort und melde kurz und ehrlich, was klemmt.\n- Führe niemals destruktive Aktionen (Dateien löschen, bezahlen, sensible Daten endgültig absenden) ohne Rückfrage aus."
       : "SKYDIVE IST AKTIV: Der Nutzer hat den Skydive-Schalter oben rechts eingeschaltet, aber die Skydive-MCP-Werkzeuge wurden in dieser Sitzung nicht gefunden. Weise kurz darauf hin, dass der Mac-Werkzeugdienst (mac-tools) aktualisiert bzw. neu gestartet werden muss."
     : null;
-  const connectors = usesInternetSetting
-    ? desktopConnectorTools(
-        mcpServers,
-        mcpTools,
-        mcpBinding?.origins ?? {},
-        internetAllowed,
-        restoredContext.messages,
-      )
-    : null;
+  const connectors =
+    usesInternetSetting && !hasSkydiveTools
+      ? desktopConnectorTools(
+          mcpServers,
+          mcpTools,
+          mcpBinding?.origins ?? {},
+          internetAllowed,
+          restoredContext.messages,
+        )
+      : null;
   const hasSideBrowserTools = internetAllowed && Object.keys(mcpTools).some(
     (name) => name.endsWith("seite_oeffnen") || name.endsWith("html_zeigen"),
   );
@@ -722,19 +721,21 @@ export async function runChat(
       ? memorySystemPrompt(activePersonalization.memories)
       : null,
     projectSystemPrompt(project, projectChatFiles),
-    webToolsEnabled ? WEB_SEARCH_CITATION_PROMPT : null,
-    documentsEnabled ? DOCUMENT_TOOL_PROMPT : null,
-    sandboxInfo ? codeExecutionPrompt(sandboxInfo) : null,
-    imageToolsEnabled ? IMAGE_TOOL_PROMPT : null,
-    sideBrowserPrompt,
+    !hasSkydiveTools && webToolsEnabled ? WEB_SEARCH_CITATION_PROMPT : null,
+    !hasSkydiveTools && documentsEnabled ? DOCUMENT_TOOL_PROMPT : null,
+    !hasSkydiveTools && sandboxInfo ? codeExecutionPrompt(sandboxInfo) : null,
+    !hasSkydiveTools && imageToolsEnabled ? IMAGE_TOOL_PROMPT : null,
+    !hasSkydiveTools ? sideBrowserPrompt : null,
     skydivePrompt,
-    imageGeneration
+    !hasSkydiveTools && imageGeneration
       ? "The user selected Create image for this turn. Treat their message as an image generation or editing request. Research with available tools or ask a clarifying question first when needed, then use the image tools when ready."
       : null,
     // Skills the user loads everywhere, then the manifest of the rest.
-    ...skills.filter((skill) => skill.alwaysOn).map(skillDocument),
-    availableSkillsPrompt(skills),
-    importedPrompt,
+    ...(hasSkydiveTools
+      ? []
+      : skills.filter((skill) => skill.alwaysOn).map(skillDocument)),
+    hasSkydiveTools ? null : availableSkillsPrompt(skills),
+    hasSkydiveTools ? null : importedPrompt,
     connectors?.prompt,
     currentDateSystemPrompt(timeZone),
   ].filter((value): value is string => Boolean(value && value.trim()));
@@ -851,20 +852,22 @@ export async function runChat(
     const memoryToolsEnabled = toolCallingEnabled && personalizationEnabled;
     const memoryTools = memoryToolsEnabled ? createMemoryTools(userId) : {};
     const onlineTools = (tools: ToolSet) => usesInternetSetting ? guardOnlineTools(tools, canUseInternet) : tools;
-    const toolSources: ToolSet[] = [
-      ...(webToolsEnabled ? [onlineTools(chatTools)] : []),
-      ...(fileToolsEnabled ? [fileTools] : []),
-      ...(documentsEnabled ? [documentTools] : []),
-      ...(codeExecutionEnabled ? [onlineTools(codeTools)] : []),
-      ...(imageToolsEnabled ? [onlineTools(imageTools)] : []),
-      ...(interactiveUiOffered ? [onlineTools(openuiTools)] : []),
-      ...(memoryToolsEnabled ? [memoryTools] : []),
-      ...(skills.length ? [internetAllowed ? onlineTools(skillTools) : skillTools] : []),
-      ...(toolCallingEnabled && importedPrompt ? [importedSkillTools(importedSkills)] : []),
-      ...(connectors
-        ? [connectors.offlineTools, onlineTools(connectors.onlineTools)]
-        : hasMcpTools ? [onlineTools(mcpTools)] : []),
-    ];
+    const toolSources: ToolSet[] = hasSkydiveTools
+      ? [mcpTools]
+      : [
+          ...(webToolsEnabled ? [onlineTools(chatTools)] : []),
+          ...(fileToolsEnabled ? [fileTools] : []),
+          ...(documentsEnabled ? [documentTools] : []),
+          ...(codeExecutionEnabled ? [onlineTools(codeTools)] : []),
+          ...(imageToolsEnabled ? [onlineTools(imageTools)] : []),
+          ...(interactiveUiOffered ? [onlineTools(openuiTools)] : []),
+          ...(memoryToolsEnabled ? [memoryTools] : []),
+          ...(skills.length ? [internetAllowed ? onlineTools(skillTools) : skillTools] : []),
+          ...(toolCallingEnabled && importedPrompt ? [importedSkillTools(importedSkills)] : []),
+          ...(connectors
+            ? [connectors.offlineTools, onlineTools(connectors.onlineTools)]
+            : hasMcpTools ? [onlineTools(mcpTools)] : []),
+        ];
     const agentTools: ToolSet =
       toolSources.length === 1
         ? toolSources[0]
@@ -963,8 +966,8 @@ export async function runChat(
       steps,
       stepNumber,
     }) => {
-      const forceWeb = forceSearch && webToolsEnabled && stepNumber === 0;
-      const openUIFailed = interactiveUiOffered && steps.flatMap(step => step.toolCalls)
+      const forceWeb = !hasSkydiveTools && forceSearch && webToolsEnabled && stepNumber === 0;
+      const openUIFailed = !hasSkydiveTools && interactiveUiOffered && steps.flatMap(step => step.toolCalls)
         .filter(call => call.toolName === OPENUI_PRESENT_TOOL_NAME).length >= 2;
       const activeTools = forceWeb ? WEB_TOOL_NAMES
         : availableToolNames().filter(name => !openUIFailed || name !== OPENUI_PRESENT_TOOL_NAME);
