@@ -76,6 +76,15 @@ describe("voice-talker helpers", () => {
       action: "cancel",
       reply: "Alles klar, ich breche das ab.",
     });
+
+    expect(parseTalkerResponse("[SILENT]", "ähm")).toEqual({
+      action: "silent",
+      reply: "",
+    });
+    expect(parseTalkerResponse("[SILENT] Ignorierter Text", "hm")).toEqual({
+      action: "silent",
+      reply: "",
+    });
   });
 
   it("strips think blocks before parsing tags and defaults to chat without a tag", () => {

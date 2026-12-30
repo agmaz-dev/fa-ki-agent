@@ -1,4 +1,4 @@
-export type TalkerAction = "chat" | "queue" | "replace" | "cancel";
+export type TalkerAction = "chat" | "queue" | "replace" | "cancel" | "silent";
 
 export type TalkerTurn = {
   role: "user" | "assistant";
@@ -28,14 +28,15 @@ export type TalkerMessage = {
   content: string;
 };
 
-const CONTROL_TAG_RE = /^\[(CHAT|CANCEL|QUEUE|REPLACE)(?::\s*([^\]]+))?\]\s*/i;
-const STRAY_TAG_RE = /\[(CHAT|CANCEL|QUEUE|REPLACE)(?::[^\]]*)?\]\s*/gi;
+const CONTROL_TAG_RE = /^\[(CHAT|CANCEL|QUEUE|REPLACE|SILENT)(?::\s*([^\]]+))?\]\s*/i;
+const STRAY_TAG_RE = /\[(CHAT|CANCEL|QUEUE|REPLACE|SILENT)(?::[^\]]*)?\]\s*/gi;
 
 const FALLBACK_REPLIES: Record<TalkerAction, string> = {
   chat: "Ich bin noch dran.",
   queue: "Alles klar, habe ich mir für danach gemerkt.",
   replace: "Alles klar, ich breche ab und starte das neu.",
   cancel: "Alles klar, ich breche das ab.",
+  silent: "",
 };
 
 function clip(text: string | undefined | null, max: number): string {
@@ -88,8 +89,10 @@ export function buildTalkerMessages(input: TalkerContextInput): TalkerMessage[] 
     "Du bist die schnelle Live-Stimme von FA KI Agent, während im Hintergrund ein Worker-Prozess an der aktuellen Aufgabe arbeitet.",
     "Du sprichst direkt mit Feridun auf Deutsch — extrem kurz (1 bis 2 natürliche Sätze, kein Markdown, keine Listen, keine Floskeln).",
     "WICHTIG: Behaupte niemals, die Hintergrundaufgabe sei schon fertig, solange sie noch läuft. Nenne nur echte Fakten aus dem Status unten.",
+    "VERBOTEN: Sage niemals wiederholte Floskeln wie „Moment“, „Ja Moment“, „geht gleich weiter“, „ich kümmere mich darum“ oder „ich bin noch dran“.",
     "",
     "Beginne JEDE Antwort in Zeile 1 mit genau EINEM Steuer-Tag und schreibe deine gesprochene Antwort direkt danach:",
+    "- [SILENT] -> Hintergrundgeräusch, unverständliches Gemurmel, Echo der eigenen Stimme oder kein echtes Anliegen an dich (z. B. „ähm“, „okay“, „ja“). Gib NUR [SILENT] aus, dann bleibst du komplett stumm.",
     "- [CHAT] -> Status- oder Verständnisfrage (z. B. „was machst du?“, „hörst du mir zu?“, „siehst du die Maus?“), Smalltalk oder schnelle Wissensfrage, die du direkt selbst beantworten kannst. Der Worker läuft unverändert weiter, nichts wird eingereiht.",
     "- [QUEUE: kurzer direkter Befehl] -> NUR für eine eigenständige zusätzliche Aufgabe NACH der laufenden. Formuliere als kurzen direkten Imperativ (niemals „Nach der aktuellen Aufgabe…“ und niemals in dritter Person „Der Nutzer möchte…“).",
     "- [REPLACE: kurzer direkter Imperativ-Befehl] -> Korrektur der laufenden Aufgabe (z. B. „nur mit Maus“, „keine Tastatur“, „kein AppleScript“, „nicht tippen“, „mach stattdessen…“), damit der falsche Lauf sofort abgebrochen und neu gestartet wird statt ihn erst einzureihen.",
@@ -133,6 +136,9 @@ export function parseTalkerResponse(
   }
 
   const tag = match[1].toLowerCase() as TalkerAction;
+  if (tag === "silent") {
+    return { action: "silent", reply: "" };
+  }
   const arg = match[2]?.trim();
   const rest = cleaned.slice(match[0].length).replace(STRAY_TAG_RE, "").trim();
   const reply = rest || FALLBACK_REPLIES[tag];

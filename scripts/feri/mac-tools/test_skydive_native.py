@@ -54,7 +54,7 @@ class SkydiveNativeTest(unittest.TestCase):
         self.sd.is_accessibility_trusted = lambda: False
         try:
             for fn, args in (
-                (self.sd.smooth_move_norm, (0.5, 0.5)),
+                (self.sd.click_norm, (0.5, 0.5)),
                 (self.sd.type_text, ("hi",)),
                 (self.sd.press_key, ("enter",)),
                 (self.sd.press_hotkey, ("cmd+t",)),
@@ -64,6 +64,13 @@ class SkydiveNativeTest(unittest.TestCase):
                     fn(*args)
         finally:
             self.sd.is_accessibility_trusted = orig
+
+    def test_ease_in_out_bounds(self):
+        self.assertEqual(self.sd._ease_in_out(-0.5), 0.0)
+        self.assertEqual(self.sd._ease_in_out(0.0), 0.0)
+        self.assertAlmostEqual(self.sd._ease_in_out(0.5), 0.5, places=6)
+        self.assertEqual(self.sd._ease_in_out(1.0), 1.0)
+        self.assertEqual(self.sd._ease_in_out(1.5), 1.0)
 
     def test_parse_lsappinfo_output(self):
         chrome = (

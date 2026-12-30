@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { MatrixVoiceAvatar, type LiveVoicePhase } from "./MatrixVoiceAvatar";
-import { toolNotice } from "@/lib/feri/tool-images";
 import {
   expandAbbreviations,
   PCM_RATE,
@@ -45,6 +44,8 @@ const INTERRUPT_PREFIX_RE =
   /^(nein|nine|ne|stopp?|halt|sofort\s+abbrechen|abbrechen|hör\s+auf|hoer\s+auf|warte(\s+mal)?|vergiss\s+das)[,:\s]+(.+)$/i;
 const STATUS_QUESTION_RE =
   /^(was\s+machst|hörst\s+du|hoerst\s+du|bist\s+du|wie\s+weit|wo\s+bist|warum\s+)/i;
+const NOISE_UTTERANCE_RE =
+  /^((äh+|eh+|hm+|mhm+|uh+|um+|oh+|ah+|ja+|yeah|yes|ok(ay)?|wow|oh\s+wow|so|nun|also|na)[,!.\s?]*)+$/i;
 
 /** Downsamples Float32 PCM to 16 kHz mono 16-bit WAV so Parakeet decodes it immediately. */
 function encodeWav16k(chunks: Float32Array[], sourceRate: number): Blob {
@@ -396,22 +397,6 @@ export function useLiveMatrixVoice({
     [drainTtsQueue, requestSpeech],
   );
 
-  // Say once per reply what is happening while tools work, so a long pause does not feel like a hang.
-  // Agent runs (e.g. Skydive) call many tools in a row; announcing each one repeated the same sentence.
-  const toolAnnouncedRef = useRef(false);
-  const runningToolId = runningTool?.id ?? null;
-  const runningToolName = runningTool?.name ?? "";
-  useEffect(() => {
-    if (!busy) toolAnnouncedRef.current = false;
-  }, [busy]);
-  useEffect(() => {
-    if (!active || !runningToolId || toolAnnouncedRef.current) return;
-    toolAnnouncedRef.current = true;
-    // Already talking: no extra notice needed.
-    if (ttsQueueRef.current.length > 0 || activeSourcesRef.current.size > 0) return;
-    enqueueSentence(toolNotice(runningToolName));
-  }, [active, runningToolId, runningToolName, enqueueSentence]);
-
   // Stream sentences to the voice AS the model generates, then flush any remaining tail on completion!
   useEffect(() => {
     if (!active) {
@@ -551,6 +536,10 @@ export function useLiveMatrixVoice({
           }
 
           if (busyRef.current) {
+            const compact = text.replace(/[\s.!?,]+/g, "");
+            if (compact.length < 3 || NOISE_UTTERANCE_RE.test(text)) {
+              return;
+            }
             const ctx = talkerContextRef.current;
             if (ctx?.modelConfigId) {
               talkerAbortRef.current?.abort();
@@ -560,7 +549,7 @@ export function useLiveMatrixVoice({
               setTalkerBusy(true);
               type TalkerPayload = {
                 ok?: boolean;
-                action?: "chat" | "queue" | "replace" | "cancel";
+                action?: "chat" | "queue" | "replace" | "cancel" | "silent";
                 reply?: string;
                 workerInstruction?: string;
               };
@@ -598,6 +587,10 @@ export function useLiveMatrixVoice({
               })();
 
               if (!activeRef.current || controller.signal.aborted) return;
+
+              if (talkerData?.ok && talkerData.action === "silent") {
+                return;
+              }
 
               if (talkerData?.ok && talkerData.action && talkerData.reply) {
                 const reply = talkerData.reply.trim();
@@ -655,7 +648,7 @@ export function useLiveMatrixVoice({
               }
             }
 
-            // Fallback (non-local model or local Talker offline): preserve safe interrupt/queue behavior.
+            // Fallback (non-local model or local Talker offline): preserve safe interrupt/queue behavior silently.
             const interruptMatch = text.match(INTERRUPT_PREFIX_RE);
             if (interruptMatch?.[3]) {
               stopPlayback();
@@ -663,15 +656,8 @@ export function useLiveMatrixVoice({
               queuedFollowUpsRef.current = [interruptMatch[3].trim()];
               setQueuedCount(1);
             } else if (busyRef.current) {
-              if (text.endsWith("?") || STATUS_QUESTION_RE.test(text)) {
-                if (ttsQueueRef.current.length === 0 && activeSourcesRef.current.size === 0) {
-                  enqueueSentence("Ich bin noch an der aktuellen Aufgabe dran.");
-                }
-              } else {
+              if (!text.endsWith("?") && !STATUS_QUESTION_RE.test(text)) {
                 pushQueuedFollowUp(text);
-                if (ttsQueueRef.current.length === 0 && activeSourcesRef.current.size === 0) {
-                  enqueueSentence("Ich bin gerade noch beschäftigt und habe mir deine Nachricht gemerkt.");
-                }
               }
             } else {
               awaitingNewReplyRef.current = true;
@@ -721,8 +707,8 @@ export function useLiveMatrixVoice({
         }
 
         if (!isRecording) {
-          // Slightly higher threshold while busy to avoid ambient noise false triggers
-          const startThreshold = busyRef.current ? 0.022 : 0.016;
+          // Higher threshold while busy so ambient room voices do not trigger false talker replies
+          const startThreshold = busyRef.current ? 0.032 : 0.016;
           if (rms > startThreshold) {
             recorded = [...preRoll];
             isRecording = true;

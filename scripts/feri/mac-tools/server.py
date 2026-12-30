@@ -13,6 +13,7 @@ import http.client
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -350,9 +351,32 @@ def stelle_ersetzen(pfad: str, alt: str, neu: str, vorschau: bool = False) -> st
     return f"Gespeichert: {p} ({len(updated)} Zeichen)"
 
 
+_GUI_SHELL_RE = re.compile(
+    r"(?is)\bosascript\b|system\s+events|\bcliclick\b|\bCGEvent\w*|\bCGWarp\w*|"
+    r"\bCoreGraphics\b|\bQuartz\b|\bopen\s+-a\b|/tmp/mou?se"
+)
+
+_GUI_SHELL_HINWEIS = (
+    "Abgelehnt: Für Maus, Tastatur und Fenster-/App-Steuerung sind ausschließlich die Skydive-Werkzeuge erlaubt – "
+    "kein osascript, kein System Events, kein eigenes Maus-Skript und kein 'open -a' über die Shell. "
+    "Richtig so: skydive_open_app('Google Chrome') (öffnet und holt in den Vordergrund), "
+    "skydive_hotkey('cmd+l') für die Adressleiste, skydive_type('https://m.mobile.de'), skydive_key('enter'), "
+    "skydive_scan() für Elemente, skydive_click(element_id=...) oder skydive_click(x, y), skydive_move(x, y), skydive_scroll('down', 3). "
+    "Nutze diese Werkzeuge direkt – sie bewegen den echten Mauszeiger sichtbar und flüssig."
+)
+
+
+def _gui_umgehung_hinweis(befehl: str) -> str:
+    """Lenkt Maus-/Tastatur-/Fenstersteuerung von der Shell auf die Skydive-Werkzeuge um."""
+    return _GUI_SHELL_HINWEIS if _GUI_SHELL_RE.search(befehl or "") else ""
+
+
 @mcp.tool()
 def befehl_ausfuehren(befehl: str, ordner: str = "~", zeitlimit_sekunden: int = 120) -> str:
-    """Führt einen Shell-Befehl (zsh) auf dem Mac aus (beachtet Sicherheits- und Projekt-Sperrregeln)."""
+    """Führt einen Shell-Befehl (zsh) auf dem Mac aus (beachtet Sicherheits- und Projekt-Sperrregeln). NICHT für Maus-, Tastatur- oder App-/Fenstersteuerung verwenden – dafür ausschließlich die skydive_*-Werkzeuge nutzen (kein osascript/System Events/'open -a')."""
+    hinweis = _gui_umgehung_hinweis(befehl)
+    if hinweis:
+        return hinweis
     root = _path(ordner)
     if SHELL_POLICY is not None:
         hard = SHELL_POLICY.evaluate_hard_deny(befehl)
@@ -433,7 +457,7 @@ def app_oeffnen(name: str) -> str:
 
 @mcp.tool()
 def applescript(skript: str) -> str:
-    """Führt AppleScript aus, um Programme auf dem Mac zu steuern."""
+    """Führt AppleScript aus, um Programme auf dem Mac zu steuern. Nicht für Mausbewegung, Klicks, Tippen oder Tastenkürzel verwenden – dafür ausschließlich die skydive_*-Werkzeuge nutzen."""
     r = subprocess.run(["/usr/bin/osascript", "-e", skript], capture_output=True, text=True, timeout=120)
     return _cut(r.stdout if r.returncode == 0 else f"Fehler: {r.stderr}")
 
@@ -742,7 +766,7 @@ def skydive_status() -> str:
 
 @mcp.tool()
 def skydive_scan() -> str:
-    """Liest das aktuell aktive macOS-Fenster via Bedienungshilfen aus und liefert alle Buttons, Felder und Texte mit [ID] und normalisierten Koordinaten (0.00–1.00)."""
+    """Liest das aktuell aktive macOS-Fenster via Bedienungshilfen aus und liefert alle Buttons, Felder und Texte mit [ID] und normalisierten Koordinaten (0.00–1.00). Für Maus/Tastatur immer Skydive nutzen (kein osascript/Shell)."""
     if SKYDIVE is None:
         return "Skydive-Modul fehlt in dieser Installation."
     return SKYDIVE.format_window_scan(SKYDIVE.scan_active_window())
@@ -750,11 +774,11 @@ def skydive_scan() -> str:
 
 @mcp.tool()
 def skydive_move(x: float, y: float) -> str:
-    """Bewegt den echten Mauszeiger sichtbar (sanfte Gleitbewegung) zu den normalisierten Koordinaten x, y (0.00–1.00)."""
+    """Bewegt den echten Mauszeiger sichtbar und flüssig (sanfte Gleitbewegung) zu den normalisierten Koordinaten x, y (0.00–0.999). Nur dieses Werkzeug für Mausbewegung nutzen – kein osascript/Shell/eigenes Skript."""
     if SKYDIVE is None:
         return "Skydive-Modul fehlt in dieser Installation."
     try:
-        px, py = SKYDIVE.smooth_move_norm(x, y, duration=0.35)
+        px, py = SKYDIVE.smooth_move_norm(x, y)
         return f"Mauszeiger bewegt zu ({px}, {py}) [x={x:.3f}, y={y:.3f}]."
     except Exception as exc:
         return f"Fehler bei skydive_move: {exc}"
@@ -768,7 +792,7 @@ def skydive_click(
     doppelklick: bool = False,
     rechtsklick: bool = False,
 ) -> str:
-    """Bewegt den Mauszeiger sichtbar zum Ziel und klickt. Bevorzuge element_id aus skydive_scan; alternativ normalisierte Koordinaten x, y (0.00–1.00)."""
+    """Bewegt den Mauszeiger sichtbar zum Ziel und klickt. Bevorzuge element_id aus skydive_scan; alternativ normalisierte Koordinaten x, y (0.00–0.999). Nur dieses Werkzeug für Klicks nutzen – kein osascript/Shell."""
     if SKYDIVE is None:
         return "Skydive-Modul fehlt in dieser Installation."
     try:
@@ -780,7 +804,7 @@ def skydive_click(
                 return f"UI-Element #{element_id} im aktuellen Fenster nicht gefunden. Bitte skydive_scan erneut aufrufen."
             x, y = float(el["x"]), float(el["y"])
             label = f' [{el["id"]}] {str(el["role"]).removeprefix("AX")} "{el.get("label") or "?"}"'
-        px, py = SKYDIVE.click_norm(x, y, double_click=doppelklick, right_click=rechtsklick, duration=0.35)
+        px, py = SKYDIVE.click_norm(x, y, double_click=doppelklick, right_click=rechtsklick)
         art = "Doppelklick" if doppelklick else ("Rechtsklick" if rechtsklick else "Klick")
         return f"{art}{label} bei ({px}, {py}) ausgeführt."
     except Exception as exc:
@@ -789,7 +813,7 @@ def skydive_click(
 
 @mcp.tool()
 def skydive_type(text: str) -> str:
-    """Tippt Unicode-Text (inkl. deutscher Umlaute) direkt über die virtuelle macOS-Tastatur in das fokussierte Feld."""
+    """Tippt Unicode-Text (inkl. deutscher Umlaute) direkt über die virtuelle macOS-Tastatur in das fokussierte Feld. Nur dieses Werkzeug zum Tippen nutzen – kein osascript/Shell."""
     if SKYDIVE is None:
         return "Skydive-Modul fehlt in dieser Installation."
     try:
@@ -801,7 +825,7 @@ def skydive_type(text: str) -> str:
 
 @mcp.tool()
 def skydive_key(taste: str) -> str:
-    """Drückt eine erlaubte Einzeltaste (enter, tab, escape, space, backspace, delete, up, down, left, right)."""
+    """Drückt eine erlaubte Einzeltaste (enter, tab, escape, space, backspace, delete, up, down, left, right). Nur dieses Werkzeug für Tasten nutzen – kein osascript/Shell."""
     if SKYDIVE is None:
         return "Skydive-Modul fehlt in dieser Installation."
     try:
@@ -813,7 +837,7 @@ def skydive_key(taste: str) -> str:
 
 @mcp.tool()
 def skydive_hotkey(kombination: str) -> str:
-    """Führt eine erlaubte Tastenkombination aus (cmd+l, cmd+v, cmd+c, cmd+t, cmd+w, cmd+a, cmd+z, cmd+space)."""
+    """Führt eine erlaubte Tastenkombination aus: cmd+l (Adressleiste), cmd+t (neuer Tab), cmd+w (Tab schließen), cmd+a (alles markieren), cmd+c (kopieren), cmd+v (einfügen), cmd+z (rückgängig), cmd+space (Spotlight). Nur dieses Werkzeug für Tastenkürzel nutzen – kein osascript/Shell."""
     if SKYDIVE is None:
         return "Skydive-Modul fehlt in dieser Installation."
     try:
@@ -825,7 +849,7 @@ def skydive_hotkey(kombination: str) -> str:
 
 @mcp.tool()
 def skydive_scroll(richtung: str = "down", schritte: int = 3) -> str:
-    """Scrollt vertikal nach 'up' oder 'down' (1–10 Schritte)."""
+    """Scrollt vertikal nach 'up' oder 'down' (1–10 Schritte). Nur dieses Werkzeug zum Scrollen nutzen – kein osascript/Shell."""
     if SKYDIVE is None:
         return "Skydive-Modul fehlt in dieser Installation."
     try:
@@ -837,7 +861,7 @@ def skydive_scroll(richtung: str = "down", schritte: int = 3) -> str:
 
 @mcp.tool()
 def skydive_open_app(programm: str) -> str:
-    """Öffnet ein macOS-Programm nach Name (z. B. Safari, Google Chrome, Rechner), wartet bis es im Vordergrund ist und liefert direkt den Fenster-Scan."""
+    """Öffnet ein macOS-Programm nach Name (z. B. Safari, Google Chrome, Rechner), holt es in den Vordergrund und liefert direkt den Fenster-Scan. Damit Apps öffnen statt 'open -a' in der Shell oder osascript."""
     if SKYDIVE is None:
         return "Skydive-Modul fehlt in dieser Installation."
     try:

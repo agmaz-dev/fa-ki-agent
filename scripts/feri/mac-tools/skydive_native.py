@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import math
 import re
 import subprocess
 import sys
@@ -190,6 +191,10 @@ def _load_frameworks() -> Dict[str, Any]:
     cg.CGEventCreateScrollWheelEvent.restype = ctypes.c_void_p
     cg.CGEventPost.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
     cg.CGEventPost.restype = None
+    cg.CGWarpMouseCursorPosition.argtypes = [_CGPoint]
+    cg.CGWarpMouseCursorPosition.restype = ctypes.c_int32
+    cg.CGAssociateMouseAndMouseCursorPosition.argtypes = [ctypes.c_bool]
+    cg.CGAssociateMouseAndMouseCursorPosition.restype = ctypes.c_int32
 
     # ApplicationServices (Accessibility)
     ax.AXIsProcessTrusted.argtypes = []
@@ -620,27 +625,80 @@ def _require_accessibility() -> None:
         )
 
 
-def smooth_move_norm(nx: float, ny: float, duration: float = 0.35) -> Tuple[int, int]:
+def _ease_in_out(t: float) -> float:
+    """Smootherstep: sanftes Beschleunigen und Abbremsen (keine Rucke am Start/Ziel)."""
+    t = 0.0 if t < 0.0 else (1.0 if t > 1.0 else t)
+    return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+
+
+def _warp_cursor(fw: Dict[str, Any], x: float, y: float) -> None:
+    """Setzt den Zeiger direkt (funktioniert auch ohne Bedienungshilfen-Freigabe)."""
+    fw["cg"].CGWarpMouseCursorPosition(_CGPoint(x, y))
+
+
+def _associate_cursor(fw: Dict[str, Any]) -> None:
+    """Bindet den Zeiger wieder an die physische Maus (nach Warp)."""
+    try:
+        fw["cg"].CGAssociateMouseAndMouseCursorPosition(True)
+    except Exception:
+        pass
+
+
+def smooth_move_norm(nx: float, ny: float, duration: Optional[float] = None) -> Tuple[int, int]:
     nx = _check_norm(nx, "x")
     ny = _check_norm(ny, "y")
-    _require_accessibility()
     fw = _load_frameworks()
     sw, sh = screen_size()
     tx, ty = nx * sw, ny * sh
     sx, sy = cursor_position()
-    steps = max(1, int(round(max(0.05, min(1.5, duration)) / 0.016)))
+    dist = math.hypot(tx - sx, ty - sy)
+    trusted = is_accessibility_trusted()
+    if dist < 0.5:
+        if trusted:
+            _post_mouse(fw, _kCGEventMouseMoved, tx, ty)
+        else:
+            _warp_cursor(fw, tx, ty)
+            _associate_cursor(fw)
+        return int(round(tx)), int(round(ty))
+    if duration is None:
+        # Kurze Strecken zügig, weite Strecken ruhiger – immer eine weiche Gleitbewegung.
+        duration = max(0.18, min(0.90, 0.16 + dist / 1400.0))
+    duration = max(0.05, min(1.5, float(duration)))
+    frame = 1.0 / 120.0  # 120 Hz: passt zum Display des MacBook
+    steps = max(2, int(round(duration / frame)))
+    start = time.perf_counter()
     for i in range(1, steps + 1):
         t = i / float(steps)
-        # Smooth ease-out curve
-        eased = 1.0 - (1.0 - t) ** 2
-        _post_mouse(fw, _kCGEventMouseMoved, sx + (tx - sx) * eased, sy + (ty - sy) * eased)
-        time.sleep(0.012)
+        eased = _ease_in_out(t)
+        px, py = sx + (tx - sx) * eased, sy + (ty - sy) * eased
+        if trusted:
+            _post_mouse(fw, _kCGEventMouseMoved, px, py)
+        else:
+            # Cursor-Bewegung braucht keine Bedienungshilfen-Freigabe.
+            _warp_cursor(fw, px, py)
+        delay = start + duration * t - time.perf_counter()
+        if delay > 0.0004:
+            time.sleep(delay)
+    # Zielpunkt exakt setzen (kein Rundungsrest) und finales Bewegungsereignis senden.
+    if trusted:
+        _post_mouse(fw, _kCGEventMouseMoved, tx, ty)
+    else:
+        _warp_cursor(fw, tx, ty)
+        _associate_cursor(fw)
+    ax, ay = cursor_position()
+    if abs(ax - tx) > 1.5 or abs(ay - ty) > 1.5:
+        _warp_cursor(fw, tx, ty)
+        _associate_cursor(fw)
+        if trusted:
+            _post_mouse(fw, _kCGEventMouseMoved, tx, ty)
     return int(round(tx)), int(round(ty))
 
 
-def click_norm(nx: float, ny: float, *, double_click: bool = False, right_click: bool = False, duration: float = 0.35) -> Tuple[int, int]:
+def click_norm(nx: float, ny: float, *, double_click: bool = False, right_click: bool = False, duration: Optional[float] = None) -> Tuple[int, int]:
+    _require_accessibility()
     tx, ty = smooth_move_norm(nx, ny, duration=duration)
     fw = _load_frameworks()
+    time.sleep(0.05)  # kurz warten, damit Hover/Buttons am Ziel reagieren
     if right_click:
         _post_mouse(fw, _kCGEventRightMouseDown, tx, ty, _kCGMouseButtonRight, 1)
         time.sleep(0.02)
@@ -723,16 +781,18 @@ def scroll(direction: str = "down", clicks: int = 3) -> None:
         raise ValueError("richtung muss 'up' oder 'down' sein.")
     _require_accessibility()
     n = max(1, min(10, int(clicks)))
-    delta = -n if d == "down" else n
+    step = -1 if d == "down" else 1
     fw = _load_frameworks()
     cg, cf = fw["cg"], fw["cf"]
-    ev = cg.CGEventCreateScrollWheelEvent(None, _kCGScrollEventUnitLine, 1, delta)
-    if not ev:
-        return
-    try:
-        cg.CGEventPost(_kCGHIDEventTap, ev)
-    finally:
-        cf.CFRelease(ev)
+    for _ in range(n):
+        ev = cg.CGEventCreateScrollWheelEvent(None, _kCGScrollEventUnitLine, 1, step)
+        if not ev:
+            return
+        try:
+            cg.CGEventPost(_kCGHIDEventTap, ev)
+        finally:
+            cf.CFRelease(ev)
+        time.sleep(0.025)
 
 
 def open_app(name: str) -> Tuple[str, str, int]:
