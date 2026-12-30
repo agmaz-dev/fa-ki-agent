@@ -40,9 +40,11 @@ export type LiveTalkerContext = {
 };
 
 const PURE_STOP_RE =
-  /^(stopp?|halt|abbrechen|abbruch|aufhören|aufhoeren|warte(\s+mal)?|genug|ruhe|still|lass\s+gut\s+sein)[.!?\s]*$/i;
+  /^((nein|nine|ne)[,:\s]+)?(sofort\s+)?(stopp?|halt|abbrechen|abbruch|brich\s+ab|brech\s+ab|aufhören|aufhoeren|hör(\s+sofort)?\s+auf|hoer(\s+sofort)?\s+auf|warte(\s+mal)?|genug|ruhe|still|lass\s+(das|gut\s+sein))[.!?\s]*$/i;
 const INTERRUPT_PREFIX_RE =
-  /^(stopp?|halt|abbrechen|warte(\s+mal)?|vergiss\s+das)[,:\s]+(.+)$/i;
+  /^(nein|nine|ne|stopp?|halt|sofort\s+abbrechen|abbrechen|hör\s+auf|hoer\s+auf|warte(\s+mal)?|vergiss\s+das)[,:\s]+(.+)$/i;
+const STATUS_QUESTION_RE =
+  /^(was\s+machst|hörst\s+du|hoerst\s+du|bist\s+du|wie\s+weit|wo\s+bist|warum\s+)/i;
 
 /** Downsamples Float32 PCM to 16 kHz mono 16-bit WAV so Parakeet decodes it immediately. */
 function encodeWav16k(chunks: Float32Array[], sourceRate: number): Blob {
@@ -161,6 +163,16 @@ export function useLiveMatrixVoice({
 
   // Follow-up queue when user speaks while the worker/model is still busy
   const queuedFollowUpsRef = useRef<string[]>([]);
+  const pushQueuedFollowUp = useCallback((next: string) => {
+    const trimmed = next.trim();
+    if (!trimmed) return;
+    const key = trimmed.toLowerCase();
+    const existing = queuedFollowUpsRef.current;
+    if (existing.some((item) => item.trim().toLowerCase() === key)) return;
+    const updated = [...existing, trimmed].slice(-3);
+    queuedFollowUpsRef.current = updated;
+    setQueuedCount(updated.length);
+  }, []);
 
   // Sentence-level streaming TTS queue
   const ttsQueueRef = useRef<Array<{ text: string; response?: Promise<Response | null> }>>([]);
@@ -239,7 +251,7 @@ export function useLiveMatrixVoice({
   useEffect(() => {
     if (!active || busy) return;
     if (queuedFollowUpsRef.current.length === 0) return;
-    const combined = queuedFollowUpsRef.current.join(" ").trim();
+    const combined = queuedFollowUpsRef.current.join("\n").trim();
     queuedFollowUpsRef.current = [];
     setQueuedCount(0);
     if (combined) {
@@ -608,8 +620,7 @@ export function useLiveMatrixVoice({
                   ].slice(-8);
                   enqueueSentence(reply);
                   if (busyRef.current) {
-                    queuedFollowUpsRef.current.push(nextTask);
-                    setQueuedCount(queuedFollowUpsRef.current.length);
+                    pushQueuedFollowUp(nextTask);
                   } else {
                     awaitingNewReplyRef.current = true;
                     setPhase("thinking");
@@ -652,10 +663,15 @@ export function useLiveMatrixVoice({
               queuedFollowUpsRef.current = [interruptMatch[3].trim()];
               setQueuedCount(1);
             } else if (busyRef.current) {
-              queuedFollowUpsRef.current.push(text);
-              setQueuedCount(queuedFollowUpsRef.current.length);
-              if (ttsQueueRef.current.length === 0 && activeSourcesRef.current.size === 0) {
-                enqueueSentence("Ich bin gerade noch beschäftigt und habe mir deine Nachricht gemerkt.");
+              if (text.endsWith("?") || STATUS_QUESTION_RE.test(text)) {
+                if (ttsQueueRef.current.length === 0 && activeSourcesRef.current.size === 0) {
+                  enqueueSentence("Ich bin noch an der aktuellen Aufgabe dran.");
+                }
+              } else {
+                pushQueuedFollowUp(text);
+                if (ttsQueueRef.current.length === 0 && activeSourcesRef.current.size === 0) {
+                  enqueueSentence("Ich bin gerade noch beschäftigt und habe mir deine Nachricht gemerkt.");
+                }
               }
             } else {
               awaitingNewReplyRef.current = true;

@@ -126,6 +126,11 @@ describe("voice-talker helpers", () => {
     expect(messages[0].content).toContain("skydive_open_app, skydive_move");
     expect(messages[0].content).toContain("Rechner öffnen");
     expect(messages[0].content).toContain("Vorherige Frage");
+    expect(messages[0].content).toContain("sofort abbrechen");
+    expect(messages[0].content).toContain("MUSS immer [CANCEL] sein");
+    expect(messages[0].content).toContain("keine Tastatur");
+    expect(messages[0].content).toContain("niemals „Nach der aktuellen Aufgabe…“");
+    expect(messages[0].content).toContain("hörst du mir zu?");
     expect(messages[0].content).not.toContain("const secret = 1");
     expect(messages[0].content).not.toContain("A".repeat(350));
     expect(messages.slice(1)).toEqual([

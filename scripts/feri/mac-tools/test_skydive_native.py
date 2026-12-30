@@ -64,3 +64,49 @@ class SkydiveNativeTest(unittest.TestCase):
                     fn(*args)
         finally:
             self.sd.is_accessibility_trusted = orig
+
+    def test_parse_lsappinfo_output(self):
+        chrome = (
+            '"Google Chrome" ASN:0x0-0x1613612:\n'
+            '    bundleID="com.google.Chrome"\n'
+            "    pid = 35585 !cgsConnection\n"
+        )
+        self.assertEqual(
+            self.sd._parse_lsappinfo_output(chrome),
+            ("Google Chrome", "com.google.Chrome", 35585),
+        )
+
+        faki = (
+            '"FA KI Agent" ASN:0x0-0x1b9ab99: (in front)\n'
+            '    bundleID="de.agmaz.fakiagent"\n'
+            "    pid = 72024 !cgsConnection\n"
+        )
+        self.assertEqual(
+            self.sd._parse_lsappinfo_output(faki),
+            ("FA KI Agent", "de.agmaz.fakiagent", 72024),
+        )
+
+        self.assertEqual(
+            self.sd._parse_lsappinfo_output("kaputte ausgabe"),
+            ("Unbekannt", "", 0),
+        )
+        self.assertEqual(self.sd._parse_lsappinfo_output(""), ("Unbekannt", "", 0))
+
+    def test_frontmost_app_uses_lsappinfo_dynamically(self):
+        orig = self.sd._frontmost_app_lsappinfo
+        samples = iter([
+            ("Systemeinstellungen", "com.apple.systempreferences", 61491),
+            ("Google Chrome", "com.google.Chrome", 35585),
+        ])
+        self.sd._frontmost_app_lsappinfo = lambda: next(samples)
+        try:
+            self.assertEqual(
+                self.sd.frontmost_app(),
+                ("Systemeinstellungen", "com.apple.systempreferences", 61491),
+            )
+            self.assertEqual(
+                self.sd.frontmost_app(),
+                ("Google Chrome", "com.google.Chrome", 35585),
+            )
+        finally:
+            self.sd._frontmost_app_lsappinfo = orig

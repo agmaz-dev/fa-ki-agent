@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import re
 import subprocess
 import sys
 import time
@@ -301,12 +302,74 @@ def cursor_position() -> Tuple[float, float]:
         fw["cf"].CFRelease(ev)
 
 
+_APP_ALIASES: Tuple[Tuple[str, ...], ...] = (
+    ("rechner", "calculator"),
+    ("systemeinstellungen", "system settings", "systempreferences"),
+    ("notizen", "notes"),
+    ("nachrichten", "messages"),
+)
+
+
+def _parse_lsappinfo_output(output: str) -> Tuple[str, str, int]:
+    name_m = re.search(r'^"([^"]+)"', output, re.M)
+    bid_m = re.search(r'bundleID="([^"]+)"', output)
+    pid_m = re.search(r"\bpid\s*=\s*(\d+)", output)
+    return (
+        name_m.group(1).strip() if name_m else "Unbekannt",
+        bid_m.group(1).strip() if bid_m else "",
+        int(pid_m.group(1)) if pid_m else 0,
+    )
+
+
+def _frontmost_app_lsappinfo() -> Optional[Tuple[str, str, int]]:
+    try:
+        front = subprocess.run(
+            ["/usr/bin/lsappinfo", "front"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+        )
+        asn = front.stdout.strip()
+        if front.returncode != 0 or not asn:
+            return None
+        info = subprocess.run(
+            ["/usr/bin/lsappinfo", "info", "-only", "name,bundleid,pid", asn],
+            capture_output=True,
+            text=True,
+            timeout=2,
+        )
+        if info.returncode != 0 or not info.stdout.strip():
+            return None
+        name, bundle_id, pid = _parse_lsappinfo_output(info.stdout)
+        if pid > 0:
+            return name, bundle_id, pid
+    except Exception:
+        return None
+    return None
+
+
+def _app_matches(target: str, app_name: str, bundle_id: str) -> bool:
+    want = target.strip().lower()
+    if not want:
+        return False
+    haystack = f"{app_name} {bundle_id}".lower().replace("\xad", "")
+    if want in haystack:
+        return True
+    for group in _APP_ALIASES:
+        if any(alias in want for alias in group) and any(alias in haystack for alias in group):
+            return True
+    return False
+
+
 def frontmost_app() -> Tuple[str, str, int]:
+    live = _frontmost_app_lsappinfo()
+    if live is not None:
+        return live
     fw = _load_frameworks()
     cf, objc = fw["cf"], fw["objc"]
     msg = objc.objc_msgSend
     try:
-        # Use CGEvent-based or proper CFUNCTYPE for objc_msgSend with typed returns
+        # Fallback when lsappinfo is unavailable (note: NSWorkspace can cache without an NSRunLoop).
         cls = objc.objc_getClass(b"NSWorkspace")
         shared = msg(cls, objc.sel_registerName(b"sharedWorkspace"))
         app = msg(shared, objc.sel_registerName(b"frontmostApplication"))
@@ -672,8 +735,16 @@ def scroll(direction: str = "down", clicks: int = 3) -> None:
         cf.CFRelease(ev)
 
 
-def open_app(name: str) -> None:
+def open_app(name: str) -> Tuple[str, str, int]:
     cleaned = name.strip()
     if not cleaned or len(cleaned) > 80 or any(ch in cleaned for ch in (";", "&", "|", "`", "$", "/", "\\", "\n", "\r")):
         raise ValueError(f"Ungültiger Programmname: {name!r}")
     subprocess.run(["/usr/bin/open", "-a", cleaned], check=True, timeout=10)
+    deadline = time.monotonic() + 2.0
+    last = frontmost_app()
+    while time.monotonic() < deadline:
+        if _app_matches(cleaned, last[0], last[1]):
+            return last
+        time.sleep(0.12)
+        last = frontmost_app()
+    return last

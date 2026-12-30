@@ -837,12 +837,13 @@ def skydive_scroll(richtung: str = "down", schritte: int = 3) -> str:
 
 @mcp.tool()
 def skydive_open_app(programm: str) -> str:
-    """Öffnet ein macOS-Programm nach Name (z. B. Safari, Google Chrome, Rechner)."""
+    """Öffnet ein macOS-Programm nach Name (z. B. Safari, Google Chrome, Rechner), wartet bis es im Vordergrund ist und liefert direkt den Fenster-Scan."""
     if SKYDIVE is None:
         return "Skydive-Modul fehlt in dieser Installation."
     try:
-        SKYDIVE.open_app(programm)
-        return f"Programm geöffnet: {programm}"
+        app_name, _, _ = SKYDIVE.open_app(programm)
+        snap = SKYDIVE.scan_active_window()
+        return f"Programm geöffnet: {programm} (im Vordergrund: {app_name}).\n{SKYDIVE.format_window_scan(snap)}"
     except Exception as exc:
         return f"Fehler bei skydive_open_app: {exc}"
 
