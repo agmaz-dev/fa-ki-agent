@@ -1027,7 +1027,7 @@ export function ChatArea({
         }
         skydive={{
           enabled: skydiveEnabled,
-          onToggle: () => setSkydiveEnabled((enabled) => !enabled),
+          onToggle: () => setSkydiveEnabled(!skydiveEnabled),
         }}
         sessionUsage={sessionCostEnabled ? chatUsage?.usage : undefined}
         imageUsage={sessionCostEnabled ? chatUsage?.images : undefined}
