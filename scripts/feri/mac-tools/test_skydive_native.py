@@ -48,3 +48,19 @@ class SkydiveNativeTest(unittest.TestCase):
             self.sd.open_app("Safari; rm -rf /")
         with self.assertRaises(ValueError):
             self.sd.type_text("")
+
+    def test_actions_fail_clearly_without_accessibility_permission(self):
+        orig = self.sd.is_accessibility_trusted
+        self.sd.is_accessibility_trusted = lambda: False
+        try:
+            for fn, args in (
+                (self.sd.smooth_move_norm, (0.5, 0.5)),
+                (self.sd.type_text, ("hi",)),
+                (self.sd.press_key, ("enter",)),
+                (self.sd.press_hotkey, ("cmd+t",)),
+                (self.sd.scroll, ("down", 2)),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "Gerätesteuerung und Datenzugriff"):
+                    fn(*args)
+        finally:
+            self.sd.is_accessibility_trusted = orig

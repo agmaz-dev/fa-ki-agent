@@ -339,9 +339,9 @@ def status() -> Dict[str, Any]:
 
 def scan_active_window(
     *,
-    max_depth: int = 12,
+    max_depth: int = 24,
     max_elements: int = 120,
-    max_nodes_visited: int = 1500,
+    max_nodes_visited: int = 3000,
 ) -> Dict[str, Any]:
     fw = _load_frameworks()
     cf, ax = fw["cf"], fw["ax"]
@@ -549,9 +549,18 @@ def _post_mouse(fw: Dict[str, Any], event_type: int, x: float, y: float, button:
         cf.CFRelease(ev)
 
 
+def _require_accessibility() -> None:
+    if not is_accessibility_trusted():
+        raise RuntimeError(
+            "macOS-Freigabe 'Gerätesteuerung und Datenzugriff' fehlt für FA KI Agent. "
+            "Bitte unter Systemeinstellungen → Datenschutz & Sicherheit → Gerätesteuerung und Datenzugriff aktivieren."
+        )
+
+
 def smooth_move_norm(nx: float, ny: float, duration: float = 0.35) -> Tuple[int, int]:
     nx = _check_norm(nx, "x")
     ny = _check_norm(ny, "y")
+    _require_accessibility()
     fw = _load_frameworks()
     sw, sh = screen_size()
     tx, ty = nx * sw, ny * sh
@@ -587,6 +596,7 @@ def click_norm(nx: float, ny: float, *, double_click: bool = False, right_click:
 def type_text(text: str) -> None:
     if not text:
         raise ValueError("Text darf nicht leer sein.")
+    _require_accessibility()
     fw = _load_frameworks()
     cg, cf = fw["cg"], fw["cf"]
     utf16 = text.encode("utf-16-le")
@@ -608,6 +618,7 @@ def press_key(key: str) -> None:
     k = key.strip().lower()
     if k not in ALLOWED_KEYS:
         raise ValueError(f"Taste nicht erlaubt: {key!r}. Erlaubt: {', '.join(sorted(ALLOWED_KEYS))}")
+    _require_accessibility()
     fw = _load_frameworks()
     cg, cf = fw["cg"], fw["cf"]
     code = ALLOWED_KEYS[k]
@@ -626,6 +637,7 @@ def press_hotkey(combo: str) -> None:
     c = combo.strip().lower()
     if c not in ALLOWED_HOTKEYS:
         raise ValueError(f"Tastenkombination nicht erlaubt: {combo!r}. Erlaubt: {', '.join(sorted(ALLOWED_HOTKEYS))}")
+    _require_accessibility()
     fw = _load_frameworks()
     cg, cf = fw["cg"], fw["cf"]
     _, key_name = c.split("+", 1)
@@ -646,6 +658,7 @@ def scroll(direction: str = "down", clicks: int = 3) -> None:
     d = direction.strip().lower()
     if d not in {"up", "down"}:
         raise ValueError("richtung muss 'up' oder 'down' sein.")
+    _require_accessibility()
     n = max(1, min(10, int(clicks)))
     delta = -n if d == "down" else n
     fw = _load_frameworks()
