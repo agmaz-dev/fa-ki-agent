@@ -42,6 +42,12 @@ OUTPUT_DIR = HOME / "Movies/FA-KI-Agent-Videos"
 PHOSPHENE_DIR = HOME / ".local/share/fa-ki-agent/phosphene"
 PHOSPHENE_URL = "http://127.0.0.1:8198"
 PHOSPHENE_PORT = 8198
+PHOSPHENE_MAC_APP_SUPPORT = HOME / "Library/Application Support/Phosphene"
+PHOSPHENE_DISCOVERY_DIR = HOME / ".phosphene/servers"
+PHOSPHENE_MAC_APPS = (
+    Path("/Applications/Phosphene.app"),
+    HOME / "Applications/Phosphene.app",
+)
 LTX_VENV_DIR = DATA_ROOT / "venv"
 
 DEFAULT_RESOLUTIONS = {
@@ -216,6 +222,108 @@ def _detect_ltx_runner() -> Optional[dict[str, str]]:
     return None
 
 
+def _pid_alive(pid: Any) -> bool:
+    if isinstance(pid, bool):
+        return False
+    try:
+        pid_int = int(pid)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    if pid_int <= 0:
+        return False
+    try:
+        os.kill(pid_int, 0)
+    except (ProcessLookupError, OverflowError):
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _probe_phosphene_url(url: str, timeout: float = 1.2) -> Optional[dict[str, Any]]:
+    """Checks whether a live Phosphene studio answers at `url`."""
+    import urllib.request
+    base = url.rstrip("/")
+    for path in ("/agents/info", "/status"):
+        try:
+            with urllib.request.urlopen(base + path, timeout=timeout) as resp:
+                if resp.status != 200:
+                    continue
+                data = json.loads(resp.read().decode("utf-8", "replace") or "{}")
+                if isinstance(data, dict) and (
+                    data.get("app") == "phosphene"
+                    or "queue" in data
+                    or "history" in data
+                    or "running" in data
+                ):
+                    return data
+        except Exception:
+            continue
+    return None
+
+
+def _discover_phosphene_server() -> Optional[dict[str, Any]]:
+    """Finds a running Phosphene Mac App or MIT web studio via ~/.phosphene/servers/*.json or local ports."""
+    explicit = (os.environ.get("PHOSPHENE_URL") or "").strip().rstrip("/")
+    if explicit:
+        info = _probe_phosphene_url(explicit)
+        if info is not None:
+            return {"url": explicit, "source": "env", "info": info}
+    seen: set[str] = set()
+    try:
+        records = sorted(
+            PHOSPHENE_DISCOVERY_DIR.glob("*.json"),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+    except OSError:
+        records = []
+    for rec_file in records:
+        try:
+            rec = json.loads(rec_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(rec, dict) or rec.get("app") != "phosphene" or not rec.get("url"):
+            continue
+        url = str(rec["url"]).rstrip("/")
+        if url in seen or not _pid_alive(rec.get("pid")):
+            continue
+        seen.add(url)
+        info = _probe_phosphene_url(url)
+        if info is not None:
+            return {"url": url, "source": "discovery", "record": rec, "info": info}
+    for port in (PHOSPHENE_PORT, 8199, *range(8930, 8945)):
+        url = f"http://127.0.0.1:{port}"
+        if url in seen or not _port_open(port):
+            continue
+        seen.add(url)
+        info = _probe_phosphene_url(url)
+        if info is not None:
+            return {"url": url, "source": "port", "info": info}
+    return None
+
+
+def _phosphene_mac_app() -> Optional[Path]:
+    for app in PHOSPHENE_MAC_APPS:
+        if app.is_dir():
+            return app
+    return None
+
+
+def _list_phosphene_models() -> list[str]:
+    models_dir = PHOSPHENE_MAC_APP_SUPPORT / "models"
+    try:
+        if not models_dir.is_dir():
+            return []
+        return sorted(
+            p.name
+            for p in models_dir.iterdir()
+            if p.is_dir() and not p.name.startswith(".") and p.name not in ("characters", "tae")
+        )
+    except OSError:
+        return []
+
+
 def _phosphene_install_dir() -> Optional[Path]:
     for candidate in (
         PHOSPHENE_DIR,
@@ -225,6 +333,15 @@ def _phosphene_install_dir() -> Optional[Path]:
     ):
         if (candidate / "mlx_ltx_panel.py").is_file():
             return candidate
+    app_root = PHOSPHENE_MAC_APP_SUPPORT / "app"
+    try:
+        if app_root.is_dir():
+            versions = sorted((p for p in app_root.iterdir() if p.is_dir()), key=lambda p: p.name, reverse=True)
+            for ver in versions:
+                if (ver / "agents/phosphene_client.py").is_file() or (ver / "mlx_ltx_panel.py").is_file():
+                    return ver
+    except OSError:
+        pass
     return None
 
 
@@ -232,23 +349,32 @@ def engine_status() -> dict[str, Any]:
     _load_state()
     ltx = _detect_ltx_runner()
     phosphene_dir = _phosphene_install_dir()
-    phosphene_running = _port_open(PHOSPHENE_PORT)
+    phosphene_app = _phosphene_mac_app()
+    phosphene_models = _list_phosphene_models()
+    live_phosphene = _discover_phosphene_server()
+    phosphene_running = live_phosphene is not None
+    phosphene_url = live_phosphene["url"] if live_phosphene else PHOSPHENE_URL
     phosphene_mcp = (
         str(phosphene_dir / "agents/phosphene_mcp.py")
         if phosphene_dir and (phosphene_dir / "agents/phosphene_mcp.py").is_file()
         else None
     )
     ffmpeg = _ffmpeg_bin()
-    ready = bool(ltx or phosphene_running)
+    phosphene_ready = phosphene_running or (phosphene_app is not None and len(phosphene_models) > 0)
+    ready = bool(phosphene_ready or ltx)
+    active_backend = "phosphene" if phosphene_ready else (ltx["kind"] if ltx else None)
     return {
         "ready": ready,
-        "activeBackend": ltx["kind"] if ltx else ("phosphene" if phosphene_running else None),
+        "activeBackend": active_backend,
         "ltxInstalled": bool(ltx),
         "ltxBackend": ltx,
-        "phospheneInstalled": bool(phosphene_dir),
-        "phospheneDir": str(phosphene_dir) if phosphene_dir else None,
+        "phospheneInstalled": bool(phosphene_dir or phosphene_app),
+        "phospheneAppInstalled": bool(phosphene_app),
+        "phospheneModels": phosphene_models,
+        "phospheneModelsCount": len(phosphene_models),
+        "phospheneDir": str(phosphene_dir) if phosphene_dir else (str(phosphene_app) if phosphene_app else None),
         "phospheneRunning": phosphene_running,
-        "phospheneUrl": PHOSPHENE_URL,
+        "phospheneUrl": phosphene_url,
         "phospheneMcpPath": phosphene_mcp,
         "ffmpegAvailable": bool(ffmpeg),
         "setup": dict(_setup_state),
@@ -431,6 +557,130 @@ def merge_scenes_ffmpeg(scene_paths: list[Path], output_path: Path) -> Path:
         tmp_out.unlink(missing_ok=True)
 
 
+def _phosphene_upload_image(base_url: str, image_path: Path) -> str:
+    import mimetypes
+    import urllib.request
+
+    boundary = "----fakiPhosphene" + uuid.uuid4().hex
+    mime = mimetypes.guess_type(str(image_path))[0] or "image/png"
+    raw_file = image_path.read_bytes()
+    body = (
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="image"; filename="{image_path.name}"\r\n'
+        f"Content-Type: {mime}\r\n\r\n"
+    ).encode("utf-8") + raw_file + f"\r\n--{boundary}--\r\n".encode("utf-8")
+    req = urllib.request.Request(
+        base_url.rstrip("/") + "/upload",
+        data=body,
+        method="POST",
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+    )
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        doc = json.loads(resp.read().decode("utf-8", "replace") or "{}")
+    uploaded = doc.get("path") if isinstance(doc, dict) else None
+    if not uploaded:
+        raise RuntimeError(f"Phosphene hat das Referenzbild {image_path.name} nicht angenommen.")
+    return str(uploaded)
+
+
+def _phosphene_extract_outputs(row: dict[str, Any]) -> list[str]:
+    outputs: list[str] = []
+    for key in ("output", "output_path", "video_path", "path", "file"):
+        val = row.get(key)
+        if isinstance(val, str) and val.strip():
+            outputs.append(val.strip())
+    for key in ("outputs", "files"):
+        val = row.get(key)
+        if isinstance(val, list):
+            for item in val:
+                if isinstance(item, str) and item.strip():
+                    outputs.append(item.strip())
+                elif isinstance(item, dict) and isinstance(item.get("path"), str):
+                    outputs.append(item["path"].strip())
+    seen: set[str] = set()
+    return [o for o in outputs if not (o in seen or seen.add(o))]
+
+
+def _render_scene_via_phosphene(
+    base_url: str,
+    *,
+    prompt: str,
+    duration_seconds: int,
+    output_path: Path,
+    anchor_image: Optional[Path],
+) -> Path:
+    """Renders one complete scene through the user's installed Phosphene studio (0 GB duplicate downloads)."""
+    import urllib.parse
+    import urllib.request
+
+    base = base_url.rstrip("/")
+    form: dict[str, str] = {
+        "prompt": prompt,
+        "engine": "ltx",
+        "mode": "i2v" if (anchor_image and anchor_image.is_file()) else "t2v",
+        "duration": str(max(3, int(duration_seconds))),
+        "open_when_done": "off",
+        "preset_label": "FA KI Agent",
+    }
+    if anchor_image and anchor_image.is_file():
+        form["image"] = _phosphene_upload_image(base, anchor_image)
+    encoded = urllib.parse.urlencode(form).encode("utf-8")
+    req = urllib.request.Request(
+        base + "/queue/add",
+        data=encoded,
+        method="POST",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        queued = json.loads(resp.read().decode("utf-8", "replace") or "{}")
+    job_id = str((queued.get("id") if isinstance(queued, dict) else None) or ((queued.get("job") or {}).get("id") if isinstance(queued, dict) else "") or "")
+    if not job_id:
+        raise RuntimeError(f"Phosphene hat keine Job-ID zurückgegeben: {queued}")
+
+    deadline = time.time() + 1800
+    final_row: Optional[dict[str, Any]] = None
+    while time.time() < deadline:
+        with urllib.request.urlopen(base + "/status", timeout=30) as resp:
+            status_doc = json.loads(resp.read().decode("utf-8", "replace") or "{}")
+        row = None
+        if isinstance(status_doc, dict):
+            running = status_doc.get("running")
+            running_list = [running] if isinstance(running, dict) else (running if isinstance(running, list) else [])
+            for group in (running_list, status_doc.get("queue") or [], status_doc.get("history") or []):
+                for item in group:
+                    if isinstance(item, dict) and str(item.get("id") or "") == job_id:
+                        row = item
+                        break
+                if row is not None:
+                    break
+        if row is not None:
+            st = str(row.get("status") or "").lower()
+            if st in ("done", "failed", "cancelled", "stopped", "error"):
+                final_row = row
+                break
+        time.sleep(2.5)
+
+    if final_row is None:
+        raise RuntimeError("Zeitüberschreitung beim Warten auf Phosphene.")
+    if str(final_row.get("status") or "").lower() != "done":
+        raise RuntimeError(str(final_row.get("error") or f"Phosphene-Render beendet mit Status: {final_row.get('status')}"))
+
+    outputs = _phosphene_extract_outputs(final_row)
+    if not outputs:
+        raise RuntimeError("Phosphene hat keine fertige Videodatei gemeldet.")
+    src = outputs[0]
+    src_path = Path(src)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    if src_path.is_file():
+        shutil.copy2(src_path, output_path)
+    else:
+        with urllib.request.urlopen(base + "/file?path=" + urllib.parse.quote(src), timeout=300) as resp:
+            output_path.write_bytes(resp.read())
+    if not output_path.is_file() or output_path.stat().st_size == 0:
+        raise RuntimeError("Die von Phosphene gelieferte MP4-Datei ist leer.")
+    return output_path
+
+
 def _render_single_scene(
     *,
     prompt: str,
@@ -444,11 +694,27 @@ def _render_single_scene(
 ) -> Path:
     """Runs one full LTX-2.5 MLX render to completion (never interrupted mid-render)."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    preferred = str(_settings.get("preferredEngine") or "auto").strip().lower()
+    if preferred in ("auto", "phosphene"):
+        live = _discover_phosphene_server()
+        if live is None and _phosphene_mac_app() is not None and _list_phosphene_models():
+            started = start_phosphene_studio()
+            if started.get("running") and started.get("url"):
+                live = {"url": str(started["url"])}
+        if live is not None:
+            duration_s = max(3, int(round(frames / max(1, fps))))
+            return _render_scene_via_phosphene(
+                live["url"],
+                prompt=prompt,
+                duration_seconds=duration_s,
+                output_path=output_path,
+                anchor_image=anchor_image,
+            )
     runner = _detect_ltx_runner()
     if runner is None:
         raise RuntimeError(
-            "LTX-2.5 MLX-Engine ist noch nicht installiert. Bitte im Reiter „Videos“ einmal auf "
-            "„Kostenlose LTX-2.5 Engine einrichten“ klicken."
+            "Weder Phosphene noch eine lokale LTX-2.5 MLX-Engine ist bereit. Bitte öffne Phosphene "
+            "oder richte im Reiter „Videos“ die Engine ein."
         )
     if runner["kind"] == "ltx-2-mlx":
         cmd = (
@@ -886,12 +1152,31 @@ def start_engine_setup(target: str = "ltx-2-mlx") -> dict[str, Any]:
 
 
 def start_phosphene_studio() -> dict[str, Any]:
-    """Starts the local Phosphene MIT web panel on 127.0.0.1:8198 if installed."""
+    """Connects to a running Phosphene Mac App, opens it if installed, or starts the MIT panel on 127.0.0.1:8198."""
     global _phosphene_proc
-    if _port_open(PHOSPHENE_PORT):
-        return {"ok": True, "running": True, "url": PHOSPHENE_URL}
+    live = _discover_phosphene_server()
+    if live is not None:
+        return {"ok": True, "running": True, "url": live["url"]}
+    mac_app = _phosphene_mac_app()
+    if mac_app is not None:
+        try:
+            subprocess.Popen(
+                ["open", "-g", "-a", str(mac_app)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except Exception:
+            pass
+        deadline = time.time() + 20.0
+        while time.time() < deadline:
+            found = _discover_phosphene_server()
+            if found is not None:
+                return {"ok": True, "running": True, "url": found["url"]}
+            time.sleep(0.5)
+        return {"ok": True, "running": False, "url": PHOSPHENE_URL}
     pdir = _phosphene_install_dir()
-    if pdir is None:
+    if pdir is None or not (pdir / "mlx_ltx_panel.py").is_file():
         return {"ok": False, "running": False, "error": "Phosphene ist noch nicht eingerichtet."}
     py = pdir / ".venv/bin/python3"
     if not py.is_file():
@@ -911,10 +1196,12 @@ def start_phosphene_studio() -> dict[str, Any]:
             )
     deadline = time.time() + 12.0
     while time.time() < deadline:
-        if _port_open(PHOSPHENE_PORT):
-            return {"ok": True, "running": True, "url": PHOSPHENE_URL}
+        found = _discover_phosphene_server()
+        if found is not None:
+            return {"ok": True, "running": True, "url": found["url"]}
         time.sleep(0.35)
-    return {"ok": True, "running": _port_open(PHOSPHENE_PORT), "url": PHOSPHENE_URL}
+    found = _discover_phosphene_server()
+    return {"ok": True, "running": found is not None, "url": found["url"] if found else PHOSPHENE_URL}
 
 
 def stop_phosphene_studio() -> None:

@@ -65,6 +65,32 @@ class VideoStudioTests(unittest.TestCase):
         self.assertEqual(mime, "image/png")
         self.assertTrue(path.is_file())
 
+    def test_phosphene_discovery_marks_engine_ready_without_duplicate_download(self):
+        root = Path(self.tmp.name)
+        disc_dir = root / ".phosphene/servers"
+        disc_dir.mkdir(parents=True)
+        (disc_dir / "8931.json").write_text(
+            '{"app":"phosphene","url":"http://127.0.0.1:8931","pid":999999}',
+            encoding="utf-8",
+        )
+        models_dir = root / "Library/Application Support/Phosphene/models"
+        (models_dir / "ltx-2.5-mlx-q8").mkdir(parents=True)
+        fake_app = root / "Phosphene.app"
+        fake_app.mkdir()
+        with mock.patch.object(vs, "PHOSPHENE_DISCOVERY_DIR", disc_dir), \
+                mock.patch.object(vs, "PHOSPHENE_MAC_APP_SUPPORT", root / "Library/Application Support/Phosphene"), \
+                mock.patch.object(vs, "PHOSPHENE_MAC_APPS", (fake_app,)), \
+                mock.patch.object(vs, "_pid_alive", return_value=True), \
+                mock.patch.object(vs, "_probe_phosphene_url", return_value={"app": "phosphene"}), \
+                mock.patch.object(vs, "_detect_ltx_runner", return_value=None):
+            status = vs.engine_status()
+        self.assertTrue(status["ready"])
+        self.assertEqual(status["activeBackend"], "phosphene")
+        self.assertTrue(status["phospheneRunning"])
+        self.assertEqual(status["phospheneUrl"], "http://127.0.0.1:8931")
+        self.assertEqual(status["phospheneModels"], ["ltx-2.5-mlx-q8"])
+        self.assertEqual(status["phospheneModelsCount"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

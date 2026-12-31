@@ -38,7 +38,10 @@ export interface SystemInfo {
   memoryGb: number;
   aiMemoryGb: number;
   llamaCpp: boolean;
-  engine?: "mlx" | "omlx" | "gguf";
+  splash?: boolean;
+  splashVersion?: string | null;
+  splashPort?: number;
+  engine?: "mlx" | "omlx" | "gguf" | "splash";
   omlxCacheGb?: number;
   omlxCacheUsedGb?: number;
   maxTokens?: number;
@@ -471,6 +474,9 @@ export interface VideoEngineStatus {
   activeBackend: string | null;
   ltxInstalled: boolean;
   phospheneInstalled: boolean;
+  phospheneAppInstalled?: boolean;
+  phospheneModels?: string[];
+  phospheneModelsCount?: number;
   phospheneDir: string | null;
   phospheneRunning: boolean;
   phospheneUrl: string;

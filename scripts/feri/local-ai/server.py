@@ -61,6 +61,18 @@ OMLX_KEY_FILE = OMLX_DIR / "api-key"
 OMLX_HOME_FILE = STATE_DIR / "omlx-home"
 LLAMA_HOME_FILE = STATE_DIR / "llama-home"
 OMLX_DEFAULT_HOME = Path("/Applications/FA KI Agent.app/Contents/Resources/fa-ki-agent-omlx")
+SPLASH_PORT = int(os.environ.get("SPLASH_PORT", "8000"))
+SPLASH_DIR = STATE_DIR.parent / "splash"
+SPLASH_HOME_FILE = STATE_DIR / "splash-home"
+SPLASH_DEFAULT_HOME = Path("/Applications/FA KI Agent.app/Contents/Resources/fa-ki-agent-splash")
+SPLASH_RELEASE_VERSION = "1.9.3"
+SPLASH_RELEASE_URL = (
+    f"https://github.com/incoai/splash/releases/download/{SPLASH_RELEASE_VERSION}/"
+    f"splash-{SPLASH_RELEASE_VERSION}-arm64-macos26.tar.gz"
+)
+SPLASH_RELEASE_SHA256 = "d6af21edb269290b286c270b1e5f9e866561f49c56eb65f7e15e3ed6d1b19756"
+SPLASH_START_TIMEOUT = 180
+VALID_ENGINES = ("mlx", "omlx", "gguf", "splash")
 MLX_PORT = 5096
 LLAMA_PORT = 5097
 VLM_PORT = 5098
@@ -196,7 +208,7 @@ def load_settings() -> dict:
         if SETTINGS_FILE.is_file():
             raw = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
             if isinstance(raw, dict):
-                if raw.get("engine") in ("mlx", "omlx", "gguf"):
+                if raw.get("engine") in VALID_ENGINES:
                     defaults["engine"] = raw["engine"]
                 mt = int(raw.get("maxTokens", defaults["maxTokens"]))
                 cl = int(raw.get("contextLength", defaults["contextLength"]))
@@ -215,13 +227,14 @@ def load_settings() -> dict:
 def save_settings(patch: dict) -> dict:
     cur = load_settings()
     if "engine" in patch:
-        if patch["engine"] not in ("mlx", "omlx", "gguf"):
+        if patch["engine"] not in VALID_ENGINES:
             raise ValueError("Ungültige lokale Engine.")
         cur["engine"] = patch["engine"]
-        if patch["engine"] != "omlx":
-            with runtime_lock:
-                if "omlx" in runtimes:
-                    stop_runtime("omlx")
+        with runtime_lock:
+            if patch["engine"] != "omlx" and "omlx" in runtimes:
+                stop_runtime("omlx")
+            if patch["engine"] != "splash" and "splash" in runtimes:
+                stop_runtime("splash")
     cache_changed = False
     if "omlxCacheGb" in patch:
         if patch["omlxCacheGb"] not in OMLX_CACHE_STEPS:
@@ -244,6 +257,8 @@ def save_settings(patch: dict) -> dict:
         with runtime_lock:
             if "llama" in runtimes and not runtime_in_use("llama"):
                 stop_runtime("llama")
+            if "splash" in runtimes and not runtime_in_use("splash"):
+                stop_runtime("splash")
     if cache_changed:
         # oMLX liest die Grenze nur beim Start: anhalten, Grenze schreiben; der nächste Chat startet neu.
         with runtime_lock:
@@ -706,9 +721,12 @@ def runtime_in_use(kind: str, model: str | None = None) -> bool:
 
 
 def runtime_kind(model: str) -> str:
+    engine = load_settings().get("engine")
+    if engine == "splash":
+        return "splash"
     if model.lower().endswith(".gguf"):
         return "llama"
-    if load_settings().get("engine") == "omlx":
+    if engine == "omlx":
         return "omlx"
     return "vlm" if is_vision_model(model) else "mlx"
 
@@ -1093,23 +1111,212 @@ def save_omlx_model_settings(model: str, patch: dict) -> dict:
     return omlx_model_settings(model)
 
 
+class SplashEngine:
+    """Vierte lokale Inference-Engine: Inco AI Splash (Apple Silicon M3+, DFlash2, Port 8000)."""
+
+    def __init__(self, port: int = SPLASH_PORT) -> None:
+        self.port = port
+        self._version_cache: str | None = None
+        self._install_lock = threading.Lock()
+
+    def _launcher_prefix_in(self, root: Path) -> list[str] | None:
+        py = root / "python/bin/python3"
+        launcher = root / "install/launcher.py"
+        if py.is_file() and os.access(py, os.X_OK) and launcher.is_file():
+            return [str(py), "-s", "-u", str(launcher)]
+        return None
+
+    def command_prefix(self) -> list[str] | None:
+        """Findet Splash: gebündelt, in ~/.local/share/fa-ki-agent/splash, ~/.local/bin oder Homebrew/PATH."""
+        candidates: list[Path] = []
+        try:
+            home_txt = SPLASH_HOME_FILE.read_text(encoding="utf-8").strip()
+            if home_txt:
+                candidates.append(Path(home_txt))
+        except OSError:
+            pass
+        candidates.extend([SPLASH_DEFAULT_HOME, SPLASH_DIR])
+        for root in candidates:
+            prefix = self._launcher_prefix_in(root)
+            if prefix:
+                return prefix
+        for exe in (
+            HOME / ".local/bin/splash",
+            Path("/opt/homebrew/bin/splash"),
+            Path("/usr/local/bin/splash"),
+        ):
+            if exe.is_file() and os.access(exe, os.X_OK):
+                return [str(exe)]
+        found = shutil.which("splash")
+        return [found] if found else None
+
+    def is_available(self) -> bool:
+        return self.command_prefix() is not None
+
+    def version(self) -> str | None:
+        if self._version_cache:
+            return self._version_cache
+        prefix = self.command_prefix()
+        if not prefix:
+            return None
+        try:
+            res = subprocess.run([*prefix, "--version"], capture_output=True, text=True, timeout=10)
+            if res.returncode == 0:
+                text = (res.stdout or res.stderr or "").strip()
+                if text:
+                    self._version_cache = text
+                    return text
+        except Exception:
+            pass
+        return None
+
+    def model_id_for(self, model: str) -> str:
+        """Ermittelt die OpenAI-/API-Modell-ID für `splash serve --model`."""
+        path = Path(model)
+        folder = path.parent if path.is_file() else path
+        meta = read_meta(folder)
+        meta_id = str(meta.get("id") or "").strip()
+        if meta_id:
+            return meta_id
+        name = folder.name
+        if "__" in name:
+            return name.replace("__", "/", 1)
+        return f"local/{path.stem if path.is_file() else name}"
+
+    def build_serve_command(
+        self,
+        model: str,
+        *,
+        context_length: int = 0,
+        offline: bool = False,
+    ) -> tuple[list[str], str]:
+        prefix = self.command_prefix()
+        if not prefix:
+            raise RuntimeError(
+                "Splash ist noch nicht installiert. Klicke unter Einstellungen → Lokale Modelle "
+                "auf „Splash installieren“ oder installiere über Homebrew: brew install incoai/tap/splash."
+            )
+        model_path = Path(model)
+        model_id = self.model_id_for(model)
+        cmd = [
+            *prefix,
+            "serve",
+            "--model",
+            model_id,
+            "--host",
+            HOST,
+            "--port",
+            str(self.port),
+            "--no-webui",
+        ]
+        if model_path.exists():
+            cmd.extend(["--model-dir", str(model_path)])
+        if context_length > 0:
+            cmd.extend(["--max-context", str(context_length)])
+        if offline:
+            cmd.append("--offline")
+        return cmd, model_id
+
+    def wait_ready(self, proc: subprocess.Popen, seconds: float = SPLASH_START_TIMEOUT) -> bool:
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if proc.poll() is not None:
+                return False
+            for path in ("/ready", "/health", "/v1/models"):
+                conn = http.client.HTTPConnection(HOST, self.port, timeout=2)
+                try:
+                    conn.request("GET", path)
+                    resp = conn.getresponse()
+                    resp.read()
+                    if resp.status == 200:
+                        return True
+                except (OSError, http.client.HTTPException):
+                    pass
+                finally:
+                    conn.close()
+            time.sleep(0.5)
+        return False
+
+    def install(self) -> dict:
+        """Installiert Splash über Homebrew (`incoai/tap/splash`) oder direkt aus dem offiziellen Release-Archiv."""
+        with self._install_lock:
+            self._version_cache = None
+            if self.is_available():
+                return {"ok": True, "installed": True, "version": self.version(), "port": self.port}
+            brew = shutil.which("brew") or (
+                "/opt/homebrew/bin/brew" if os.access("/opt/homebrew/bin/brew", os.X_OK) else None
+            )
+            if brew:
+                res = subprocess.run(
+                    [brew, "install", "incoai/tap/splash"],
+                    capture_output=True,
+                    text=True,
+                    timeout=600,
+                )
+                if res.returncode == 0 and self.is_available():
+                    return {"ok": True, "installed": True, "method": "homebrew", "version": self.version(), "port": self.port}
+            import hashlib
+            import tarfile
+            import tempfile
+            import urllib.request
+
+            with tempfile.TemporaryDirectory(prefix="faki-splash-") as tmp:
+                archive = Path(tmp) / "splash.tar.gz"
+                urllib.request.urlretrieve(SPLASH_RELEASE_URL, archive)
+                digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+                if digest != SPLASH_RELEASE_SHA256:
+                    raise RuntimeError("Splash-Download hat eine unerwartete Prüfsumme.")
+                extract_dir = Path(tmp) / "extracted"
+                extract_dir.mkdir(parents=True, exist_ok=True)
+                with tarfile.open(archive, "r:gz") as tf:
+                    tf.extractall(extract_dir)
+                roots = [p for p in extract_dir.iterdir() if p.is_dir() and (p / "install/launcher.py").is_file()]
+                src = roots[0] if roots else extract_dir
+                SPLASH_DIR.parent.mkdir(parents=True, exist_ok=True)
+                if SPLASH_DIR.exists():
+                    shutil.rmtree(SPLASH_DIR)
+                shutil.move(str(src), str(SPLASH_DIR))
+            bin_dir = HOME / ".local/bin"
+            bin_dir.mkdir(parents=True, exist_ok=True)
+            wrapper = bin_dir / "splash"
+            wrapper.write_text(
+                f'#!/bin/sh\nexec "{SPLASH_DIR / "python/bin/python3"}" -s -u "{SPLASH_DIR / "install/launcher.py"}" "$@"\n',
+                encoding="utf-8",
+            )
+            os.chmod(wrapper, 0o755)
+            self._version_cache = None
+            return {"ok": True, "installed": self.is_available(), "method": "release", "version": self.version(), "port": self.port}
+
+
+splash_engine = SplashEngine()
+
+
 def ensure_runtime(model: str, *, kind: str | None = None) -> tuple[int, str]:
     """Start the right server for the model path and return (port, model name for it)."""
     kind = kind or runtime_kind(model)
     if kind == "omlx":
         return OMLX_PORT, omlx_model(model)
-    port = {"llama": LLAMA_PORT, "vlm": VLM_PORT, "mlx": MLX_PORT}[kind]
+    port = {"llama": LLAMA_PORT, "vlm": VLM_PORT, "mlx": MLX_PORT, "splash": splash_engine.port}[kind]
+    served_model = model
     with runtime_lock:
         rt = runtimes.get(kind)
         starting = True
         if rt and rt["proc"].poll() is None and rt["model"] == model:
             # Läuft schon oder lädt gerade (z. B. für eine gleichzeitige Anfrage): unten auf Bereitschaft warten.
             starting = False
+            served_model = rt.get("servedModel") or model
         elif rt and rt["proc"].poll() is None:
             if runtime_in_use(kind, rt["model"]):
                 raise RuntimeError("Das vorherige Modell antwortet noch. Bitte versuche es danach erneut.")
             stop_runtime(kind)
-        if kind == "llama":
+        if kind == "splash":
+            ctx = load_settings().get("contextLength", 0)
+            cmd, served_model = splash_engine.build_serve_command(
+                model,
+                context_length=ctx,
+                offline=not local_internet_enabled(),
+            )
+        elif kind == "llama":
             exe = llama_server_path()
             if not exe:
                 raise RuntimeError("Für GGUF-Modelle fehlt llama.cpp in der App. Bitte FA KI Agent neu installieren.")
@@ -1131,12 +1338,30 @@ def ensure_runtime(model: str, *, kind: str | None = None) -> tuple[int, str]:
             log("Starte", " ".join(cmd))
             with open(STATE_DIR / f"{kind}.log", "ab") as logf:
                 proc = start_local_inference(cmd, logf)
-            runtimes[kind] = {"proc": proc, "model": model}
+            runtimes[kind] = {"proc": proc, "model": model, "servedModel": served_model}
+        else:
+            proc = rt["proc"]
+    if kind == "splash":
+        if not splash_engine.wait_ready(proc, SPLASH_START_TIMEOUT):
+            tail = ""
+            try:
+                tail = (STATE_DIR / "splash.log").read_text(encoding="utf-8", errors="replace").strip()[-320:]
+            except OSError:
+                pass
+            with runtime_lock:
+                if runtimes.get("splash") and runtimes["splash"]["proc"] is proc:
+                    stop_runtime("splash")
+            detail = f" ({tail})" if tail else ""
+            raise RuntimeError(
+                f"Splash konnte das Modell auf Port {port} nicht starten.{detail} "
+                "Hinweis: Splash benötigt Apple Silicon ab M3 und ein von Splash unterstütztes Modell."
+            )
+        return port, served_model
     if not wait_port(port, 300):
         raise RuntimeError("Das Modell konnte nicht gestartet werden (siehe local-ai Protokoll).")
     if kind in ("vlm", "llama") and not wait_vlm_ready(port, 300):
         raise RuntimeError("Das Modell wird noch geladen, bitte gleich nochmal versuchen.")
-    return port, model
+    return port, served_model
 
 
 def wait_vlm_ready(port: int, seconds: float) -> bool:
@@ -5466,6 +5691,9 @@ class Handler(BaseHTTPRequestHandler):
                         return self._json(404, {"error": {"message": "Unbekannter oMLX-Endpunkt."}})
                     body["model"] = name
                     raw = json.dumps(body, ensure_ascii=False).encode()
+                elif port == splash_engine.port:
+                    body["model"] = name
+                    raw = json.dumps(body, ensure_ascii=False).encode()
                 self._forward_runtime(method, port, raw)
         except (BrokenPipeError, ConnectionResetError):
             return
@@ -5508,7 +5736,17 @@ class Handler(BaseHTTPRequestHandler):
         if url.path.startswith("/v1/"):
             return self._proxy("GET")
         if url.path == "/api/system":
-            return self._json(200, system_info() | load_settings() | {"omlxCacheUsedGb": omlx_cache_used_gb()})
+            return self._json(
+                200,
+                system_info()
+                | load_settings()
+                | {
+                    "omlxCacheUsedGb": omlx_cache_used_gb(),
+                    "splash": splash_engine.is_available(),
+                    "splashVersion": splash_engine.version(),
+                    "splashPort": splash_engine.port,
+                },
+            )
         if url.path == "/api/settings":
             return self._json(200, load_settings())
         if url.path == "/api/settings/internet":
@@ -5609,6 +5847,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"ok": True, "deferred": deferred})
             if url.path == "/api/settings":
                 return self._json(200, save_settings(b))
+            if url.path == "/api/splash/install":
+                return self._json(200, splash_engine.install())
             if url.path == "/api/settings/internet":
                 return self._json(200, set_local_internet_enabled(b.get("enabled")))
             if url.path == "/api/omlx/model-settings":

@@ -292,8 +292,29 @@ export function VideoStudioView() {
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 p-4 sm:p-6">
-            {/* One-click free engine setup banner when LTX-2.5 MLX is not yet installed */}
-            {engine && !engine.ltxInstalled && (
+            {/* Phosphene fusion status banner when existing Phosphene Mac App & models are connected */}
+            {engine && engine.activeBackend === "phosphene" && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-foreground">
+                    Phosphene verbunden{engine.phospheneRunning ? ` · ${engine.phospheneUrl}` : " (startet automatisch beim Render)"}
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Nutzt direkt deine bereits installierten Phosphene-Modelle
+                    {engine.phospheneModelsCount ? ` (${engine.phospheneModelsCount} Modelle, inkl. 8-Bit LTX-2.5)` : ""} – 0 GB doppelter Download.
+                  </p>
+                </div>
+                {!engine.phospheneRunning && (
+                  <Button type="button" size="sm" variant="outline" onClick={() => void handleStartPhosphene()}>
+                    <Play className="mr-1.5 size-3.5" />
+                    {t("feri.video.startPhospheneButton")}
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {/* One-click free engine setup banner only when neither Phosphene nor LTX-2.5 MLX is ready */}
+            {engine && !engine.ready && (
               <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
                 <div className="font-medium text-sm">{t("feri.video.engineNotReadyTitle")}</div>
                 <p className="mt-1 text-xs text-muted-foreground">

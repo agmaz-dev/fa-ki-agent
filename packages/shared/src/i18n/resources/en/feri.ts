@@ -47,6 +47,8 @@ export const feri = {
     formatDescription:
       "MLX only runs on Apple chips and is faster there. GGUF runs everywhere, including Windows. Recommended: MLX.",
     ggufMissing: "GGUF needs llama.cpp, which is missing from the app. Reinstall FA KI Agent.",
+    splashMissing: "Splash is not installed yet.",
+    splashInstall: "Install Splash",
     recommendedTitle: "Recommended for this computer",
     recommendedDescription: "Models that fit the available memory appear first.",
     loadedTitle: "Downloaded",

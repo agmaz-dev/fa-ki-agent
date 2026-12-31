@@ -98,8 +98,9 @@ export function LocalModelsPanel() {
   const refresh = useLocalAiRefresh();
   const [legacyFormat] = useLocalStorage<Format>("feri.localFormat", "mlx");
   const engine = system.data?.engine ?? legacyFormat;
-  const format: Format = engine === "omlx" ? "mlx" : engine;
+  const format: Format = engine === "omlx" || engine === "splash" ? "mlx" : engine;
   const [savingEngine, setSavingEngine] = useState(false);
+  const [installingSplash, setInstallingSplash] = useState(false);
   const setEngine = async (value: string) => {
     if (savingEngine) return;
     setSavingEngine(true);
@@ -110,6 +111,19 @@ export function LocalModelsPanel() {
       toast.error(t("feri.common.error", { message: (error as Error).message }));
     } finally {
       setSavingEngine(false);
+    }
+  };
+  const installSplash = async () => {
+    if (installingSplash) return;
+    setInstallingSplash(true);
+    try {
+      await post("splash/install");
+      await system.refetch();
+      toast.success("Splash (Inco AI) wurde installiert und ist startklar.");
+    } catch (error) {
+      toast.error(t("feri.common.error", { message: (error as Error).message }));
+    } finally {
+      setInstallingSplash(false);
     }
   };
   const [mode, setMode] = useState<"search" | "browser">("search");
@@ -320,7 +334,9 @@ export function LocalModelsPanel() {
     }
   };
 
-  const loadedRows: ModelRow[] = loaded.filter((model) => model.format === format).map((m) => ({
+  const loadedRows: ModelRow[] = loaded
+    .filter((model) => engine === "splash" || model.format === format)
+    .map((m) => ({
     key: m.path,
     ini: initialsOf(m.name),
     name: m.name,
@@ -406,6 +422,7 @@ export function LocalModelsPanel() {
               <div className="text-xs text-muted-foreground">
                 {system.data ? t("feri.local.memoryValue", { ai: system.data.aiMemoryGb, total: system.data.memoryGb }) : "…"}
                 {format === "gguf" && system.data && !system.data.llamaCpp ? ` · ${t("feri.local.ggufMissing")}` : ""}
+                {engine === "splash" && system.data && !system.data.splash ? ` · ${t("feri.local.splashMissing")}` : ""}
               </div>
             </div>
             <SettingsChoiceGroup
@@ -417,12 +434,34 @@ export function LocalModelsPanel() {
                 { value: "mlx", label: "MLX" },
                 { value: "gguf", label: "GGUF" },
                 { value: "omlx", label: "oMLX" },
+                { value: "splash", label: "Splash" },
               ]}
-              className="w-[244px]"
+              className="w-[320px]"
             />
           </div>
 
           <MacEngineUpdates />
+
+          {engine === "splash" && (
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
+              <div className="min-w-0">
+                <div className="text-sm font-medium text-foreground">
+                  Splash Engine (Inco AI · DFlash2 · Port {system.data?.splashPort ?? 8000})
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Lokale Apple-Silicon-Engine ab M3 mit DFlash2-Speculative-Decoding. Nutzt deine vorhandenen MLX- und GGUF-Modelle über die OpenAI-API auf localhost:{system.data?.splashPort ?? 8000}.
+                </div>
+              </div>
+              {system.data?.splash ? (
+                <StatusPill label={system.data.splashVersion || t("feri.common.ready")} color={GREEN} />
+              ) : (
+                <Button size="sm" variant="outline" disabled={installingSplash} onClick={() => void installSplash()}>
+                  <Download data-icon="inline-start" />
+                  {installingSplash ? t("feri.common.loading") : t("feri.local.splashInstall")}
+                </Button>
+              )}
+            </div>
+          )}
 
           {engine === "omlx" && (
             <div className="flex items-center justify-between gap-3 px-4 py-4">
@@ -493,9 +532,9 @@ export function LocalModelsPanel() {
               <div className="text-sm font-medium text-foreground">Kontext-Fenster</div>
               <div className="text-xs text-muted-foreground">
                 {currentContextLength === 0 && system.data
-                  ? `Auto: volle Länge des Modells (MLX/oMLX), bei GGUF ${system.data.memoryGb <= 24 ? "8K" : "32K"} passend zu ${system.data.memoryGb} GB RAM`
+                  ? `Auto: volle Länge des Modells (MLX/oMLX/Splash), bei GGUF ${system.data.memoryGb <= 24 ? "8K" : "32K"} passend zu ${system.data.memoryGb} GB RAM`
                   : currentContextLength > 0
-                    ? `Fest auf ${currentContextLength.toLocaleString("de-DE")} Tokens für MLX, oMLX und GGUF – mehr Kontext braucht mehr Arbeitsspeicher`
+                    ? `Fest auf ${currentContextLength.toLocaleString("de-DE")} Tokens für MLX, oMLX, GGUF und Splash – mehr Kontext braucht mehr Arbeitsspeicher`
                     : "Automatisch oder selbst festlegen"}
               </div>
             </div>

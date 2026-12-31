@@ -89,7 +89,7 @@ write_agent() { # Datei Label Log Umgebung(XML) Argumente...
 }
 
 env_pair() { printf '<key>%s</key><string>%s</string>' "$1" "$(xml "$2")"; }
-BASE_ENV="$(env_pair PYTHONDONTWRITEBYTECODE 1)$(env_pair PYTHONUNBUFFERED 1)$(env_pair PATH "$R/fa-ki-agent-local/runtime/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin")"
+BASE_ENV="$(env_pair PYTHONDONTWRITEBYTECODE 1)$(env_pair PYTHONUNBUFFERED 1)$(env_pair PATH "$HOME/.local/bin:$R/fa-ki-agent-local/runtime/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin")"
 
 agent="$A/de.agmaz.fakiagent.localai.plist"
 if replaceable "$agent"; then
