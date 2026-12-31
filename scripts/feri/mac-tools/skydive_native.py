@@ -37,6 +37,7 @@ _CHAR_KEYCODES: Dict[str, int] = {
     "c": 8,
     "l": 37,
     "t": 17,
+    "tab": 48,
     "v": 9,
     "w": 13,
     "z": 6,
@@ -48,6 +49,7 @@ ALLOWED_HOTKEYS = {
     "cmd+v",
     "cmd+c",
     "cmd+t",
+    "cmd+tab",
     "cmd+w",
     "cmd+a",
     "cmd+z",
@@ -100,6 +102,8 @@ _kCGMouseButtonLeft = 0
 _kCGMouseButtonRight = 1
 _kCGMouseEventClickState = 1
 _kCGScrollEventUnitLine = 1
+_kCGEventFlagMaskShift = 1 << 17
+_kCGEventFlagMaskAlternate = 1 << 19
 _kCGEventFlagMaskCommand = 1 << 20
 _kCFStringEncodingUTF8 = 0x08000100
 _kAXValueCGPointType = 1
@@ -132,7 +136,7 @@ def _load_frameworks() -> Dict[str, Any]:
     cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
     cg = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
     ax = ctypes.CDLL("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
-    ctypes.CDLL("/System/Library/Frameworks/AppKit.framework/AppKit")
+    appkit = ctypes.CDLL("/System/Library/Frameworks/AppKit.framework/AppKit")
     objc = ctypes.CDLL("/usr/lib/libobjc.dylib")
 
     # CoreFoundation
@@ -164,6 +168,10 @@ def _load_frameworks() -> Dict[str, Any]:
     cf.CFRelease.restype = None
     cf.CFRetain.argtypes = [ctypes.c_void_p]
     cf.CFRetain.restype = ctypes.c_void_p
+    cf.CFDataGetBytePtr.argtypes = [ctypes.c_void_p]
+    cf.CFDataGetBytePtr.restype = ctypes.c_void_p
+    cf.CFDataGetLength.argtypes = [ctypes.c_void_p]
+    cf.CFDataGetLength.restype = ctypes.c_long
     _kCFBooleanTrue = ctypes.c_void_p.in_dll(cf, "kCFBooleanTrue")
 
     # CoreGraphics
@@ -216,7 +224,41 @@ def _load_frameworks() -> Dict[str, Any]:
     objc.objc_msgSend.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
     objc.objc_msgSend.restype = ctypes.c_void_p
 
-    _FRAMEWORKS = {"cf": cf, "cg": cg, "ax": ax, "objc": objc}
+    # HIToolbox: Tastaturlayout-Übersetzung (UCKeyTranslate), damit echte Keycodes
+    # statt reiner Unicode-String-Events gesendet werden (Chrome/Electron-kompatibel).
+    hit = None
+    for hit_path in (
+        "/System/Library/Frameworks/Carbon.framework/Versions/A/Frameworks/HIToolbox.framework/HIToolbox",
+        "/System/Library/Frameworks/Carbon.framework/Carbon",
+    ):
+        try:
+            hit = ctypes.CDLL(hit_path)
+            hit.TISCopyCurrentKeyboardLayoutInputSource.argtypes = []
+            hit.TISCopyCurrentKeyboardLayoutInputSource.restype = ctypes.c_void_p
+            hit.TISGetInputSourceProperty.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            hit.TISGetInputSourceProperty.restype = ctypes.c_void_p
+            hit.UCKeyTranslate.argtypes = [
+                ctypes.c_void_p, ctypes.c_uint16, ctypes.c_uint16, ctypes.c_uint32,
+                ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32),
+                ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_uint16),
+            ]
+            hit.UCKeyTranslate.restype = ctypes.c_int32
+            try:
+                hit.LMGetKbdType.argtypes = []
+                hit.LMGetKbdType.restype = ctypes.c_uint8
+            except Exception:
+                pass
+            break
+        except OSError:
+            hit = None
+    kbd_type = 0
+    if hit is not None:
+        try:
+            kbd_type = int(hit.LMGetKbdType())
+        except Exception:
+            kbd_type = 0
+
+    _FRAMEWORKS = {"cf": cf, "cg": cg, "ax": ax, "objc": objc, "appkit": appkit, "hit": hit, "kbd_type": kbd_type}
     return _FRAMEWORKS
 
 
@@ -408,7 +450,7 @@ def status() -> Dict[str, Any]:
 def scan_active_window(
     *,
     max_depth: int = 24,
-    max_elements: int = 120,
+    max_elements: int = 60,
     max_nodes_visited: int = 3000,
 ) -> Dict[str, Any]:
     fw = _load_frameworks()
@@ -477,6 +519,7 @@ def scan_active_window(
         root = focused_win or app_el
         clickable: List[Dict[str, Any]] = []
         statics: List[Dict[str, Any]] = []
+        max_statics = min(15, max(5, max_elements // 4))
         seen: set[Tuple[str, str, int, int]] = set()
         nodes = 0
         stack: List[Tuple[Any, int]] = [(root, 0)]
@@ -539,7 +582,7 @@ def scan_active_window(
                                 }
                                 if role in CLICKABLE_PRIORITY_ROLES:
                                     clickable.append(entry)
-                                elif len(statics) < 25:
+                                elif len(statics) < max_statics:
                                     statics.append(entry)
 
             children_ref = _ax_copy(fw, node, "AXChildren")
@@ -554,7 +597,7 @@ def scan_active_window(
                             stack.append((ch, depth + 1))
                 cf.CFRelease(children_ref)
 
-        elements = (clickable + statics[:25])[:max_elements]
+        elements = (clickable + statics[:max_statics])[:max_elements]
         for idx, el in enumerate(elements, start=1):
             el["id"] = idx
 
@@ -595,6 +638,42 @@ def format_window_scan(snap: Dict[str, Any]) -> str:
         val = f" = {el['value']!r}" if el.get("value") and el.get("value") != el.get("label") else ""
         lines.append(f"  [{el['id']}] {short} \"{label}\"{val} @ ({el['x']:.3f}, {el['y']:.3f})")
     return "\n".join(lines)
+
+
+def find_element_by_text(
+    snap: Dict[str, Any],
+    query: str,
+    role: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    """Finds the best matching UI element in a window scan by label/value text (case-insensitive)."""
+    needle = " ".join((query or "").strip().split()).casefold()
+    if not needle:
+        return None
+    want_role = (role or "").strip().removeprefix("AX").casefold()
+    best: Optional[Tuple[Tuple[int, int, int], Dict[str, Any]]] = None
+    for idx, el in enumerate(snap.get("elements") or []):
+        el_role = str(el.get("role") or "")
+        short_role = el_role.removeprefix("AX").casefold()
+        if want_role and short_role != want_role:
+            continue
+        label = " ".join(str(el.get("label") or "").strip().split())
+        value = " ".join(str(el.get("value") or "").strip().split())
+        cand_l = label.casefold()
+        cand_v = value.casefold()
+        if not cand_l and not cand_v:
+            continue
+        is_priority = 0 if el_role in CLICKABLE_PRIORITY_ROLES else 1
+        if cand_l == needle or cand_v == needle:
+            rank = (0, is_priority, idx)
+        elif cand_l.startswith(needle) or cand_v.startswith(needle):
+            rank = (1, is_priority, len(cand_l or cand_v))
+        elif needle in cand_l or needle in cand_v:
+            rank = (2, is_priority, len(cand_l or cand_v))
+        else:
+            continue
+        if best is None or rank < best[0]:
+            best = (rank, el)
+    return best[1] if best is not None else None
 
 
 def _check_norm(value: float, name: str) -> float:
@@ -644,6 +723,12 @@ def _associate_cursor(fw: Dict[str, Any]) -> None:
         pass
 
 
+def _compute_glide_duration(dist: float, duration: Optional[float] = None) -> float:
+    if duration is None:
+        return max(0.10, min(0.32, 0.08 + dist / 3200.0))
+    return max(0.04, min(0.32, float(duration)))
+
+
 def smooth_move_norm(nx: float, ny: float, duration: Optional[float] = None) -> Tuple[int, int]:
     nx = _check_norm(nx, "x")
     ny = _check_norm(ny, "y")
@@ -660,10 +745,7 @@ def smooth_move_norm(nx: float, ny: float, duration: Optional[float] = None) -> 
             _warp_cursor(fw, tx, ty)
             _associate_cursor(fw)
         return int(round(tx)), int(round(ty))
-    if duration is None:
-        # Kurze Strecken zügig, weite Strecken ruhiger – immer eine weiche Gleitbewegung.
-        duration = max(0.18, min(0.90, 0.16 + dist / 1400.0))
-    duration = max(0.05, min(1.5, float(duration)))
+    duration = _compute_glide_duration(dist, duration)
     frame = 1.0 / 120.0  # 120 Hz: passt zum Display des MacBook
     steps = max(2, int(round(duration / frame)))
     start = time.perf_counter()
@@ -698,20 +780,182 @@ def click_norm(nx: float, ny: float, *, double_click: bool = False, right_click:
     _require_accessibility()
     tx, ty = smooth_move_norm(nx, ny, duration=duration)
     fw = _load_frameworks()
-    time.sleep(0.05)  # kurz warten, damit Hover/Buttons am Ziel reagieren
+    time.sleep(0.035)  # kurz warten, damit Hover/Buttons am Ziel reagieren
     if right_click:
         _post_mouse(fw, _kCGEventRightMouseDown, tx, ty, _kCGMouseButtonRight, 1)
-        time.sleep(0.02)
+        time.sleep(0.015)
         _post_mouse(fw, _kCGEventRightMouseUp, tx, ty, _kCGMouseButtonRight, 1)
     else:
         clicks = 2 if double_click else 1
         for c in range(1, clicks + 1):
             _post_mouse(fw, _kCGEventLeftMouseDown, tx, ty, _kCGMouseButtonLeft, c)
-            time.sleep(0.02)
+            time.sleep(0.015)
             _post_mouse(fw, _kCGEventLeftMouseUp, tx, ty, _kCGMouseButtonLeft, c)
             if c < clicks:
-                time.sleep(0.05)
+                time.sleep(0.04)
     return tx, ty
+
+
+_KEYMAP_CACHE: Dict[str, Optional[Tuple[int, int, bool]]] = {}
+_KEYMAP_LAYOUT_PTR = 0
+_KEYMAP_LAYOUT_DATA: Any = None
+
+# Carbon-Modifier für UCKeyTranslate (Events.h: shiftKey/OptionKey >> 8)
+_CARBON_SHIFT = 0x02
+_CARBON_OPTION = 0x08
+_MODIFIER_EXCLUDED_KEYCODES = {54, 55, 56, 57, 58, 59, 60, 61, 62, 63}
+
+
+def _ukey_translate(fw: Dict[str, Any], keycode: int, carbon_mods: int, dead_state: int = 0) -> Tuple[Optional[str], int]:
+    hit = fw.get("hit")
+    if hit is None or not _KEYMAP_LAYOUT_PTR:
+        return None, 0
+    state = ctypes.c_uint32(dead_state)
+    out_len = ctypes.c_ulong(0)
+    out_buf = (ctypes.c_uint16 * 8)()
+    status_code = hit.UCKeyTranslate(
+        ctypes.c_void_p(_KEYMAP_LAYOUT_PTR),
+        ctypes.c_uint16(keycode),
+        ctypes.c_uint16(0),  # kUCKeyActionDown
+        ctypes.c_uint32(carbon_mods),
+        ctypes.c_uint32(int(fw.get("kbd_type", 0))),
+        ctypes.c_uint32(0),
+        ctypes.byref(state),
+        ctypes.c_ulong(8),
+        ctypes.byref(out_len),
+        out_buf,
+    )
+    if status_code != 0:
+        return None, 0
+    produced = "".join(chr(out_buf[i]) for i in range(int(out_len.value)))
+    return produced, int(state.value)
+
+
+def _mapped_key(fw: Dict[str, Any], ch: str) -> Optional[Tuple[int, int, bool]]:
+    """Liefert (Keycode, CGEvent-Flags, Dead-Key) für ein Zeichen im aktuellen Tastaturlayout."""
+    global _KEYMAP_CACHE, _KEYMAP_LAYOUT_PTR, _KEYMAP_LAYOUT_DATA
+    hit = fw.get("hit")
+    cf = fw["cf"]
+    if hit is None:
+        return None
+    if len(ch.encode("utf-16-le")) != 2:
+        return None
+    src = hit.TISCopyCurrentKeyboardLayoutInputSource()
+    if not src:
+        return None
+    try:
+        prop_key = ctypes.c_void_p.in_dll(hit, "kTISPropertyUnicodeKeyLayoutData").value
+        data = hit.TISGetInputSourceProperty(src, prop_key)
+        if not data:
+            return None
+        ptr = int(cf.CFDataGetBytePtr(data) or 0)
+        if not ptr:
+            return None
+        if ptr != _KEYMAP_LAYOUT_PTR:
+            if _KEYMAP_LAYOUT_DATA:
+                cf.CFRelease(_KEYMAP_LAYOUT_DATA)
+            cf.CFRetain(data)
+            _KEYMAP_LAYOUT_DATA = data
+            _KEYMAP_LAYOUT_PTR = ptr
+            _KEYMAP_CACHE = {}
+    finally:
+        cf.CFRelease(src)
+    if ch in _KEYMAP_CACHE:
+        return _KEYMAP_CACHE[ch]
+    combos = (
+        (0, 0),
+        (_CARBON_SHIFT, _kCGEventFlagMaskShift),
+        (_CARBON_OPTION, _kCGEventFlagMaskAlternate),
+        (_CARBON_SHIFT | _CARBON_OPTION, _kCGEventFlagMaskShift | _kCGEventFlagMaskAlternate),
+    )
+    result: Optional[Tuple[int, int, bool]] = None
+    for keycode in range(127):
+        if keycode in _MODIFIER_EXCLUDED_KEYCODES:
+            continue
+        for carbon_mods, cg_flags in combos:
+            produced, state = _ukey_translate(fw, keycode, carbon_mods)
+            if produced is None:
+                continue
+            if state != 0:
+                # Dead-Key (z. B. ^ oder ´): Taste senden und mit Leertaste abschließen
+                produced2, _ = _ukey_translate(fw, 49, 0, state)
+                if produced2 == ch:
+                    result = (keycode, cg_flags, True)
+                    break
+            elif produced == ch:
+                result = (keycode, cg_flags, False)
+                break
+        if result is not None:
+            break
+    _KEYMAP_CACHE[ch] = result
+    return result
+
+
+def _cf_string_to_py(cf: Any, ref: Any) -> Optional[str]:
+    if not ref:
+        return None
+    if cf.CFGetTypeID(ref) != cf.CFStringGetTypeID():
+        return None
+    length = int(cf.CFStringGetLength(ref))
+    size = max(256, length * 4 + 8)
+    buf = ctypes.create_string_buffer(size)
+    if not cf.CFStringGetCString(ref, buf, size, _kCFStringEncodingUTF8):
+        return None
+    return buf.value.decode("utf-8", errors="replace")
+
+
+def _objc_msg(fw: Dict[str, Any], restype: Any, *argtypes: Any) -> Any:
+    objc = fw["objc"]
+    return ctypes.CFUNCTYPE(restype, ctypes.c_void_p, ctypes.c_void_p, *argtypes)(
+        ctypes.cast(objc.objc_msgSend, ctypes.c_void_p).value
+    )
+
+
+def _ns_string(fw: Dict[str, Any], text: str) -> Any:
+    objc = fw["objc"]
+    cls = objc.objc_getClass(b"NSString")
+    fn = _objc_msg(fw, ctypes.c_void_p, ctypes.c_char_p)
+    return fn(cls, objc.sel_registerName(b"stringWithUTF8String:"), text.encode("utf-8"))
+
+
+def _paste_text(fw: Dict[str, Any], text: str) -> None:
+    """Fallback für Zeichen ohne Keycode im Layout: Einfügen per Cmd+V und Zwischenablage danach wiederherstellen."""
+    objc, cf, cg = fw["objc"], fw["cf"], fw["cg"]
+    appkit = fw["appkit"]
+    sel = objc.sel_registerName
+    pb_cls = objc.objc_getClass(b"NSPasteboard")
+    pb = _objc_msg(fw, ctypes.c_void_p)(pb_cls, sel(b"generalPasteboard"))
+    if not pb:
+        raise RuntimeError("Zwischenablage nicht verfügbar.")
+    pb_type = ctypes.c_void_p.in_dll(appkit, "NSPasteboardTypeString").value
+    clear = _objc_msg(fw, ctypes.c_long)
+    set_str = _objc_msg(fw, ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    get_str = _objc_msg(fw, ctypes.c_void_p, ctypes.c_void_p)
+    old_ns = get_str(pb, sel(b"stringForType:"), pb_type)
+    old_text = _cf_string_to_py(cf, old_ns) if old_ns else None
+    new_ns = _ns_string(fw, text)
+    if not new_ns:
+        raise RuntimeError("Text konnte nicht in die Zwischenablage gelegt werden.")
+    clear(pb, sel(b"clearContents"))
+    set_str(pb, sel(b"setString:forType:"), new_ns, pb_type)
+    try:
+        for down in (True, False):
+            ev = cg.CGEventCreateKeyboardEvent(None, 9, down)  # Taste V
+            if not ev:
+                continue
+            try:
+                cg.CGEventSetFlags(ev, _kCGEventFlagMaskCommand)
+                cg.CGEventPost(_kCGHIDEventTap, ev)
+            finally:
+                cf.CFRelease(ev)
+            time.sleep(0.02)
+        time.sleep(0.35)
+    finally:
+        clear(pb, sel(b"clearContents"))
+        if old_text is not None:
+            old_ns2 = _ns_string(fw, old_text)
+            if old_ns2:
+                set_str(pb, sel(b"setString:forType:"), old_ns2, pb_type)
 
 
 def type_text(text: str) -> None:
@@ -720,19 +964,34 @@ def type_text(text: str) -> None:
     _require_accessibility()
     fw = _load_frameworks()
     cg, cf = fw["cg"], fw["cf"]
-    utf16 = text.encode("utf-16-le")
-    units = len(utf16) // 2
-    buf = (ctypes.c_uint16 * units).from_buffer_copy(utf16)
-    for down in (True, False):
-        ev = cg.CGEventCreateKeyboardEvent(None, 0, down)
-        if not ev:
-            continue
-        try:
-            cg.CGEventKeyboardSetUnicodeString(ev, units, buf)
-            cg.CGEventPost(_kCGHIDEventTap, ev)
-        finally:
-            cf.CFRelease(ev)
-        time.sleep(0.015)
+    mapping: List[Tuple[int, int, bool]] = []
+    for ch in text:
+        mapped = _mapped_key(fw, ch)
+        if mapped is None:
+            mapping = []
+            break
+        mapping.append(mapped)
+    if not mapping:
+        _paste_text(fw, text)
+        return
+    for keycode, flags, dead in mapping:
+        presses: List[Tuple[int, int]] = [(keycode, flags)]
+        if dead:
+            presses.append((49, 0))  # Leertaste schließt Dead-Key-Zeichen ab
+        for code, flag in presses:
+            for down in (True, False):
+                ev = cg.CGEventCreateKeyboardEvent(None, code, down)
+                if not ev:
+                    continue
+                try:
+                    # Flags immer explizit setzen (auch 0), sonst bleiben Shift/Option
+                    # aus vorherigen Zeichen für nachfolgende Events "kleben".
+                    cg.CGEventSetFlags(ev, flag)
+                    cg.CGEventPost(_kCGHIDEventTap, ev)
+                finally:
+                    cf.CFRelease(ev)
+                time.sleep(0.008)
+        time.sleep(0.006)
 
 
 def press_key(key: str) -> None:
@@ -748,6 +1007,7 @@ def press_key(key: str) -> None:
         if not ev:
             continue
         try:
+            cg.CGEventSetFlags(ev, 0)
             cg.CGEventPost(_kCGHIDEventTap, ev)
         finally:
             cf.CFRelease(ev)
@@ -763,16 +1023,36 @@ def press_hotkey(combo: str) -> None:
     cg, cf = fw["cg"], fw["cf"]
     _, key_name = c.split("+", 1)
     code = _CHAR_KEYCODES[key_name]
-    for down in (True, False):
-        ev = cg.CGEventCreateKeyboardEvent(None, code, down)
-        if not ev:
-            continue
+    # Cmd als echten Modifikator drücken/loslassen, damit auch der macOS-App-Umschalter
+    # (cmd+tab) und Menü-Kürzel zuverlässig reagieren – nicht nur das Flag am Tasten-Event.
+    cmd_down = cg.CGEventCreateKeyboardEvent(None, 55, True)
+    if cmd_down:
         try:
-            cg.CGEventSetFlags(ev, _kCGEventFlagMaskCommand)
-            cg.CGEventPost(_kCGHIDEventTap, ev)
+            cg.CGEventSetFlags(cmd_down, _kCGEventFlagMaskCommand)
+            cg.CGEventPost(_kCGHIDEventTap, cmd_down)
         finally:
-            cf.CFRelease(ev)
+            cf.CFRelease(cmd_down)
         time.sleep(0.02)
+    try:
+        for down in (True, False):
+            ev = cg.CGEventCreateKeyboardEvent(None, code, down)
+            if not ev:
+                continue
+            try:
+                cg.CGEventSetFlags(ev, _kCGEventFlagMaskCommand)
+                cg.CGEventPost(_kCGHIDEventTap, ev)
+            finally:
+                cf.CFRelease(ev)
+            time.sleep(0.02)
+    finally:
+        cmd_up = cg.CGEventCreateKeyboardEvent(None, 55, False)
+        if cmd_up:
+            try:
+                cg.CGEventSetFlags(cmd_up, 0)
+                cg.CGEventPost(_kCGHIDEventTap, cmd_up)
+            finally:
+                cf.CFRelease(cmd_up)
+        time.sleep(0.01)
 
 
 def scroll(direction: str = "down", clicks: int = 3) -> None:
@@ -805,6 +1085,99 @@ def open_app(name: str) -> Tuple[str, str, int]:
     while time.monotonic() < deadline:
         if _app_matches(cleaned, last[0], last[1]):
             return last
-        time.sleep(0.12)
+        time.sleep(0.10)
         last = frontmost_app()
     return last
+
+
+def execute_batch(actions: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Executes a batch of Skydive actions sequentially in one fast local call."""
+    if not isinstance(actions, list) or not actions:
+        raise ValueError("aktionen muss eine nicht-leere Liste sein.")
+    if len(actions) > 16:
+        raise ValueError("Höchstens 16 Aktionen pro skydive_batch-Aufruf.")
+
+    completed: List[str] = []
+    error: Optional[str] = None
+    last_snap: Optional[Dict[str, Any]] = None
+
+    for idx, item in enumerate(actions, start=1):
+        if not isinstance(item, dict):
+            error = f"Schritt {idx}: Ungültiges Aktionsobjekt."
+            break
+        kind = str(item.get("action") or item.get("type") or item.get("aktion") or "").strip().lower()
+        try:
+            if kind == "open_app":
+                prog = str(item.get("name") or item.get("programm") or item.get("app") or "").strip()
+                app_name, _, _ = open_app(prog)
+                completed.append(f"[{idx}] open_app({prog!r}) → {app_name}")
+            elif kind == "move":
+                px, py = smooth_move_norm(float(item["x"]), float(item["y"]))
+                completed.append(f"[{idx}] move({item['x']}, {item['y']}) → ({px}, {py})")
+            elif kind in {"click", "click_text"}:
+                dbl = bool(item.get("double_click") or item.get("doppelklick"))
+                right = bool(item.get("right_click") or item.get("rechtsklick"))
+                query = str(
+                    item.get("text")
+                    or item.get("ziel_text")
+                    or item.get("label")
+                    or item.get("query")
+                    or ""
+                ).strip()
+                role = str(item.get("role") or item.get("rolle") or "").strip() or None
+                if kind == "click_text" or (query and "x" not in item):
+                    if not query:
+                        raise ValueError("click_text benötigt 'text' oder 'ziel_text'.")
+                    last_snap = scan_active_window()
+                    el = find_element_by_text(last_snap, query, role=role)
+                    if el is None:
+                        raise RuntimeError(f"Kein UI-Element mit Text {query!r} gefunden.")
+                    px, py = click_norm(float(el["x"]), float(el["y"]), double_click=dbl, right_click=right)
+                    completed.append(f"[{idx}] click_text({query!r}) → [{el['id']}] bei ({px}, {py})")
+                else:
+                    px, py = click_norm(float(item["x"]), float(item["y"]), double_click=dbl, right_click=right)
+                    completed.append(f"[{idx}] click({item['x']}, {item['y']}) → ({px}, {py})")
+            elif kind == "type":
+                txt = str(item.get("text") or "")
+                type_text(txt)
+                completed.append(f"[{idx}] type({len(txt)} Zeichen)")
+            elif kind == "key":
+                key_name = str(item.get("key") or item.get("taste") or "").strip()
+                press_key(key_name)
+                completed.append(f"[{idx}] key({key_name!r})")
+            elif kind == "hotkey":
+                combo = str(item.get("hotkey") or item.get("kombination") or item.get("combo") or item.get("key") or "").strip()
+                press_hotkey(combo)
+                completed.append(f"[{idx}] hotkey({combo!r})")
+            elif kind == "scroll":
+                direction = str(item.get("direction") or item.get("richtung") or "down").strip()
+                clicks = int(item.get("clicks") or item.get("schritte") or 3)
+                scroll(direction, clicks)
+                completed.append(f"[{idx}] scroll({direction!r}, {clicks})")
+            elif kind == "wait":
+                if "milliseconds" in item or "ms" in item:
+                    sec = float(item.get("milliseconds") or item.get("ms") or 100) / 1000.0
+                else:
+                    sec = float(item.get("seconds") or item.get("sekunden") or 0.15)
+                sec = max(0.02, min(5.0, sec))
+                time.sleep(sec)
+                completed.append(f"[{idx}] wait({sec:.2f}s)")
+            else:
+                raise ValueError(
+                    f"Unbekannte Aktion {kind!r}. Erlaubt: open_app, move, click, click_text, type, key, hotkey, scroll, wait."
+                )
+        except Exception as exc:
+            error = f"Schritt {idx} ({kind or '?'}): {exc}"
+            break
+
+    try:
+        final_scan = scan_active_window()
+    except Exception:
+        final_scan = last_snap or {"app_name": "Unbekannt", "window_title": "", "elements": []}
+
+    return {
+        "ok": error is None,
+        "completed": completed,
+        "error": error,
+        "scan": final_scan,
+    }

@@ -15,6 +15,7 @@ import {
   agentsHomeRoute,
   libraryRoute,
   scheduledRoute,
+  videosHomeRoute,
 } from "@/spa/routes/pages";
 import {
   accountSettingsRoute,
@@ -44,6 +45,7 @@ const routeTree = rootRoute.addChildren([
     homeRoute,
     chatRoute,
     projectRoute,
+    videosHomeRoute,
     agentsHomeRoute,
     libraryRoute,
     scheduledRoute,

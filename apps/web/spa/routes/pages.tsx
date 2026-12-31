@@ -7,6 +7,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { ChartColumn } from "lucide-react";
 import { TeamView } from "@/components/feri/TeamView";
+import { VideoStudioView } from "@/components/feri/VideoStudioView";
 import { SidebarToggle } from "@/components/SidebarToggle";
 import { ActivityPending, AppPending } from "@/spa/pending";
 import { withPages } from "@/spa/lazy";
@@ -25,6 +26,27 @@ const ScheduledTasksPage = lazyRouteComponent(
   () => import("@/components/scheduled/ScheduledTasksPage"),
   "ScheduledTasksPage",
 );
+/** The local LTX-2.5 / Phosphene video studio (FA KI Agent). */
+export const videosHomeRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/videos",
+  beforeLoad: ({ context }) => {
+    if (!context.isAdmin) throw redirect({ to: "/" });
+  },
+  component: function VideosHomePage() {
+    const { t } = useTranslation();
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <header data-titlebar className="flex h-12 shrink-0 items-center gap-2 px-3">
+          <SidebarToggle />
+          <span className="text-sm font-medium">{t("app.pages.videos.title")}</span>
+        </header>
+        <VideoStudioView />
+      </div>
+    );
+  },
+});
+
 /** The agent team (FA KI Agent). */
 export const agentsHomeRoute = createRoute({
   getParentRoute: () => appRoute,

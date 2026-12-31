@@ -1,4 +1,4 @@
-export type SidebarMode = "chat" | "agents";
+export type SidebarMode = "chat" | "videos" | "agents";
 
 /** Pages that belong to neither mode keep the sidebar in its current one. */
 const NEUTRAL_PATHS = ["/settings"];
@@ -16,6 +16,7 @@ export function sidebarModeForPath(
   pathname: string,
   current: SidebarMode,
 ): SidebarMode {
+  if (matches(pathname, "/videos")) return "videos";
   if (matches(pathname, "/agents")) return "agents";
   if (isNeutralSidebarPath(pathname)) return current;
   return "chat";
@@ -24,5 +25,6 @@ export function sidebarModeForPath(
 /** Where each mode starts when it has not been visited in this tab. */
 export const SIDEBAR_MODE_HOME: Record<SidebarMode, string> = {
   chat: "/",
+  videos: "/videos",
   agents: "/agents",
 };

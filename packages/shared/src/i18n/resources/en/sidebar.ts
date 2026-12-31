@@ -6,6 +6,7 @@ export const sidebar = {
   mode: {
     groupLabel: "Sidebar view",
     chat: "Chat",
+    videos: "Videos",
     agents: "Agents",
   },
   nav: {

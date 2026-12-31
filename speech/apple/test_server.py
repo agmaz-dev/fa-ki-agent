@@ -15,6 +15,7 @@ import server
 
 class FakeModels:
     threads = []
+    stt_threads = []
     spoken_voices = []
 
     def __init__(self, enabled):
@@ -22,7 +23,7 @@ class FakeModels:
         self.voices = {"anton": None}
 
     def transcribe(self, waveform, stopped=None):
-        self.threads.append(threading.get_ident())
+        self.stt_threads.append(threading.get_ident())
         return "A real transcript"
 
     def speech(self, text, voice, speed):
@@ -40,6 +41,7 @@ class SpeechTests(unittest.TestCase):
         self.ffmpeg.start()
         self.addCleanup(self.ffmpeg.stop)
         FakeModels.threads = []
+        FakeModels.stt_threads = []
 
     def client(self, capabilities=None):
         config = {"capabilities": capabilities or ["stt", "tts"], "token": "test-token",
@@ -55,13 +57,19 @@ class SpeechTests(unittest.TestCase):
             self.assertEqual(client.post("/v1/audio/speech", json={"input": "Hello"}).status_code, 503)
 
     def test_transcription_normalizes_formats_and_uses_model_thread(self):
-        with self.client() as client, patch.object(server, "decode", return_value=np.zeros(10)):
+        active_wave = np.full(8000, 0.08, dtype=np.float32)
+        with self.client() as client, patch.object(server, "decode", return_value=active_wave):
             for fmt in ["json", "text"]:
                 response = client.post("/v1/audio/transcriptions", files={"file": ("mobile.m4a", b"audio", "audio/mp4")}, data={"response_format": fmt})
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.json()["text"] if fmt == "json" else response.text, "A real transcript")
-        self.assertEqual(len(set(FakeModels.threads)), 1)
-        self.assertNotEqual(FakeModels.threads[0], threading.get_ident())
+            with patch.object(server, "decode", return_value=np.zeros(10, dtype=np.float32)):
+                silent = client.post("/v1/audio/transcriptions", files={"file": ("silent.wav", b"audio", "audio/wav")})
+                self.assertEqual(silent.status_code, 200)
+                self.assertEqual(silent.json()["text"], "")
+        self.assertEqual(len(set(FakeModels.stt_threads)), 1)
+        self.assertNotEqual(FakeModels.stt_threads[0], threading.get_ident())
+        self.assertNotEqual(FakeModels.stt_threads[0], FakeModels.threads[0])
 
     def test_invalid_requests_are_rejected_before_inference(self):
         with self.client() as client:
@@ -107,6 +115,7 @@ class SpeechTests(unittest.TestCase):
             finally:
                 gate.set()
                 worker.executor.shutdown()
+                worker.stt_executor.shutdown()
         asyncio.run(run())
 
 

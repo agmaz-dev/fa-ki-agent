@@ -1,4 +1,5 @@
 import { app, dialog, shell } from "electron";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { configureServerAuth } from "./auth";
 import { registerIpc } from "./ipc";
@@ -48,6 +49,13 @@ if (!app.requestSingleInstanceLock()) {
         await installBundledServices();
         await startLocalBackend(app.getPath("userData"));
       } catch (error) {
+        const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
+        console.error("[startup-error]", detail);
+        try {
+          writeFileSync(path.join(app.getPath("userData"), "startup-error.log"), detail);
+        } catch {
+          // ignore secondary write errors
+        }
         dialog.showErrorBox("FA KI Agent", error instanceof Error ? error.message : String(error));
         app.quit();
         return;

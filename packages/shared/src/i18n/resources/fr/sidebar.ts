@@ -8,6 +8,7 @@ export const sidebar: Translation["sidebar"] = {
   mode: {
     groupLabel: "Vue de la barre latérale",
     chat: "Chat",
+    videos: "Vidéos",
     agents: "Agents",
   },
   nav: {

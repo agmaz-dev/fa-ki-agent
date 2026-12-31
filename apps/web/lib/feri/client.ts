@@ -432,3 +432,86 @@ export function useTeamChat(id: string) {
     refetchInterval: (query) => (query.state.data?.runs.some((r) => r.status === "running") ? 750 : false),
   });
 }
+
+export interface VideoScene {
+  index: number;
+  status: "queued" | "rendering" | "done" | "error";
+  directorPrompt: string;
+  startedAt?: number;
+  finishedAt?: number | null;
+  videoPath?: string | null;
+  error?: string | null;
+}
+
+export interface VideoJob {
+  id: string;
+  title: string;
+  prompt: string;
+  status: "queued" | "rendering" | "done" | "error" | "cancelled";
+  continuous: boolean;
+  stopAfterCurrent: boolean;
+  targetScenes: number;
+  durationSeconds: number;
+  resolution: string;
+  watcherModel: string;
+  referenceImages: string[];
+  scenes: VideoScene[];
+  currentSceneIndex: number;
+  lookaheadPromptReady: boolean;
+  finalVideoPath: string | null;
+  lastFramePath: string | null;
+  error: string | null;
+  createdAt: number;
+  updatedAt: number;
+  finishedAt: number | null;
+}
+
+export interface VideoEngineStatus {
+  ready: boolean;
+  activeBackend: string | null;
+  ltxInstalled: boolean;
+  phospheneInstalled: boolean;
+  phospheneDir: string | null;
+  phospheneRunning: boolean;
+  phospheneUrl: string;
+  phospheneMcpPath: string | null;
+  ffmpegAvailable: boolean;
+  setup: {
+    running: boolean;
+    target: string;
+    status: "idle" | "running" | "done" | "error";
+    log: string;
+    error: string | null;
+  };
+}
+
+export interface VideoStudioState {
+  engine: VideoEngineStatus;
+  settings: {
+    watcherModel: string;
+    resolution: string;
+    durationSeconds: number;
+    ltxModelRepo: string;
+    preferredEngine: string;
+    keepCharacterConsistent: boolean;
+  };
+  outputDir: string;
+  jobs: VideoJob[];
+}
+
+/** FA KI Agent: local LTX-2.5 / Phosphene video studio state & active queue. */
+export function useVideoState() {
+  return useQuery({
+    queryKey: ["feri", "video-state"],
+    queryFn: () => localAi<VideoStudioState>("video/state"),
+    retry: false,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (!data) return 4000;
+      const busy =
+        data.engine.setup.running ||
+        data.jobs.some((j) => j.status === "rendering" || j.status === "queued");
+      return busy ? 1500 : 6000;
+    },
+  });
+}

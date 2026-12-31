@@ -7,7 +7,6 @@ import io
 import logging
 import os
 from pathlib import Path
-import queue
 import re
 import secrets
 import select
@@ -39,7 +38,7 @@ TTS_VOICE = "sohee"
 # "temperature"}): Sohee ships with the app (voices/ next to this file); own voices live in
 # <speech cache>/voices on this Mac. The release includes the explicitly approved recording.
 QWEN_TTS_MODEL = "mlx-community/Qwen3-TTS-12Hz-0.6B-Base-8bit"
-QWEN_TTS_INTERVAL = float(os.environ.get("FA_KI_AGENT_QWEN_TTS_INTERVAL", "1.2"))  # seconds of audio per streamed chunk
+QWEN_TTS_INTERVAL = float(os.environ.get("FA_KI_AGENT_QWEN_TTS_INTERVAL", "0.55"))  # seconds of audio per streamed chunk
 QWEN_TTS_SEED = 7  # the same text always sounds the same
 STT_MODEL = "parakeet-tdt-0.6b-v3"
 MAX_UPLOAD = 25 * 1024 * 1024
@@ -135,6 +134,18 @@ def custom_voice_ids() -> list[str]:
 
 def decode(blob: bytes) -> np.ndarray:
     """Decode the content, never infer codecs from an uploaded filename."""
+    if len(blob) >= 44 and blob[:4] == b"RIFF" and blob[8:12] == b"WAVE":
+        try:
+            with wave.open(io.BytesIO(blob), "rb") as w:
+                if w.getnchannels() == 1 and w.getsampwidth() == 2 and w.getframerate() == 16000 and w.getcomptype() == "NONE":
+                    nframes = w.getnframes()
+                    if 0 < nframes <= MAX_AUDIO_SECONDS * 16000:
+                        raw = w.readframes(nframes)
+                        audio = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
+                        if audio.size:
+                            return audio
+        except Exception:
+            pass
     try:
         # M4A containers often keep their index at the end and require seeking.
         with tempfile.TemporaryDirectory(prefix="fa-ki-agent-decode-") as directory:
@@ -218,7 +229,8 @@ def wav_header() -> bytes:
                        16, 1, 1, 24000, 48000, 2, 16, b"data", 0xFFFFFFFF)
 
 
-STT_IDLE_SECONDS = 120
+STT_IDLE_SECONDS = 1800
+
 
 def qwen_token_limit(text: str) -> int:
     """Upper bound for Qwen3-TTS codec frames (12.5 per second of audio).
@@ -254,12 +266,22 @@ def available_voices() -> dict[str, dict]:
     return voices
 
 
+def is_silent_or_short_waveform(waveform: np.ndarray) -> bool:
+    """Rejects sub-0.25s noise clicks and near-silent waveforms before invoking Parakeet."""
+    if waveform.size < 4000:
+        return True
+    rms = float(np.sqrt(np.mean(waveform * waveform)))
+    peak = float(np.max(np.abs(waveform)))
+    return rms < 0.008 and peak < 0.045
+
+
 class Models:
-    """Construct, warm, and use all runtime state on the same worker thread."""
+    """Construct, warm, and use all runtime state on the worker threads."""
     def __init__(self, enabled: list[str]):
         self.tts = self.stt = None
         self.pipelines = {}
         self.qwen = None
+        self._ref_audio_cache = {}
         if "tts" in enabled:
             if TTS_VOICE not in available_voices():
                 raise RuntimeError("The Sohee voice recording is missing from the app")
@@ -294,15 +316,42 @@ class Models:
         voices = available_voices()
         yield from self.qwen_speech(text, voices.get((voice or "").lower()) or voices[TTS_VOICE])
 
+    def _load_ref_audio_cached(self, audio_path: str):
+        # Test doubles pass fake audio paths/stubs; real mlx_audio models accept cached mx.array waveforms.
+        if not getattr(type(self.qwen), "__module__", "").startswith("mlx_audio"):
+            return audio_path
+        cache = getattr(self, "_ref_audio_cache", None)
+        if cache is None:
+            cache = {}
+            self._ref_audio_cache = cache
+        try:
+            from mlx_audio.utils import load_audio
+            st = os.stat(audio_path)
+            key = (audio_path, st.st_mtime_ns, st.st_size)
+            cached = cache.get(key)
+            if cached is not None:
+                return cached
+            rate = getattr(self.qwen, "sample_rate", 24000)
+            arr = load_audio(audio_path, sample_rate=rate)
+            cache[key] = arr
+            if len(cache) > 8:
+                cache.pop(next(iter(cache)))
+            return arr
+        except Exception:
+            return audio_path
+
     def qwen_speech(self, text: str, voice: dict):
         """Qwen3-TTS streaming: yields 24 kHz mono 16-bit PCM as soon as each chunk is decoded."""
-        import mlx.core as mx
         rate = getattr(self.qwen, "sample_rate", 24000)
-        mx.random.seed(QWEN_TTS_SEED)
-        options = {"temperature": voice["temperature"]} if voice.get("temperature") is not None else {}
-        for result in self.qwen.generate(text=text, ref_audio=voice["audio"], ref_text=voice["text"],
+        if getattr(type(self.qwen), "__module__", "").startswith("mlx_audio"):
+            import mlx.core as mx
+            mx.random.seed(QWEN_TTS_SEED)
+        temp = voice["temperature"] if voice.get("temperature") is not None else 0.65
+        ref_audio = self._load_ref_audio_cached(voice["audio"])
+        for result in self.qwen.generate(text=text, ref_audio=ref_audio, ref_text=voice["text"],
                                          lang_code="German", stream=True, streaming_interval=QWEN_TTS_INTERVAL,
-                                         max_tokens=qwen_token_limit(text), **options):
+                                         temperature=temp, repetition_penalty=1.65,
+                                         max_tokens=qwen_token_limit(text)):
             audio = np.asarray(result.audio, dtype=np.float32).reshape(-1)
             if rate != 24000:
                 audio = np.interp(np.arange(0, len(audio), rate / 24000), np.arange(len(audio)), audio)
@@ -310,7 +359,9 @@ class Models:
 
     def transcribe(self, waveform: np.ndarray, stopped: threading.Event | None = None) -> str:
         # Feed the model a WAV with known encoding. No lossy intermediate re-encode.
-        import wave
+        # Parakeet CoreML requires >= 1.0s of 16 kHz audio; pad short commands ("Stopp", "Ja", "Nein") with silence.
+        if waveform.size < 16800:
+            waveform = np.concatenate([waveform, np.zeros(16800 - waveform.size, dtype=np.float32)])
         with tempfile.TemporaryDirectory(prefix="fa-ki-agent-stt-") as directory:
             path = Path(directory) / "audio.wav"
             with wave.open(str(path), "wb") as output:
@@ -351,6 +402,7 @@ class Models:
 class Worker:
     def __init__(self):
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="apple-speech")
+        self.stt_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="apple-stt")
         self.models = None
         self.pending = 0
 
@@ -362,6 +414,11 @@ class Worker:
     def submit(self, function, *args):
         future = asyncio.get_running_loop().run_in_executor(self.executor, function, *args)
         # Shield callers so disconnects cannot release the admission slot while work is running.
+        future.add_done_callback(lambda _: setattr(self, "pending", self.pending - 1))
+        return future
+
+    def submit_stt(self, function, *args):
+        future = asyncio.get_running_loop().run_in_executor(self.stt_executor, function, *args)
         future.add_done_callback(lambda _: setattr(self, "pending", self.pending - 1))
         return future
 
@@ -394,7 +451,7 @@ def create_app(config: dict, model_factory=Models) -> FastAPI:
                 while True:
                     await asyncio.sleep(5)
                     if worker.pending == 0 and hasattr(worker.models, "unload_idle"):
-                        await asyncio.get_running_loop().run_in_executor(worker.executor, worker.models.unload_idle)
+                        await asyncio.get_running_loop().run_in_executor(worker.stt_executor, worker.models.unload_idle)
 
             unloader = asyncio.create_task(unload_loop())
             yield
@@ -402,6 +459,7 @@ def create_app(config: dict, model_factory=Models) -> FastAPI:
         finally:
             ready = False
             await asyncio.to_thread(worker.executor.shutdown, wait=True, cancel_futures=True)
+            await asyncio.to_thread(worker.stt_executor.shutdown, wait=True, cancel_futures=True)
             if hasattr(worker.models, "close"):
                 worker.models.close()
 
@@ -428,8 +486,8 @@ def create_app(config: dict, model_factory=Models) -> FastAPI:
 
     @app.get("/v1/voices")
     async def voices():
-        voices = available_voices()
-        listed = [{"id": key, "label": value["label"]} for key, value in voices.items()]
+        voices_map = available_voices()
+        listed = [{"id": key, "label": value["label"]} for key, value in voices_map.items()]
         listed.sort(key=lambda voice: (voice["id"] != TTS_VOICE, voice["id"] != "eigene", voice["label"].casefold()))
         return {"default": TTS_VOICE, "voices": listed, "custom": custom_voice_ids()}
 
@@ -462,7 +520,7 @@ def create_app(config: dict, model_factory=Models) -> FastAPI:
             def run_stt():
                 return "" if stopped.is_set() else worker.models.transcribe(waveform_16k, stopped)
 
-            future = worker.submit(run_stt)
+            future = worker.submit_stt(run_stt)
             try:
                 while not future.done():
                     if await request.is_disconnected():
@@ -535,15 +593,22 @@ def create_app(config: dict, model_factory=Models) -> FastAPI:
             if stopped.is_set():
                 return ""
             waveform = decode(blob)
-            return "" if stopped.is_set() else worker.models.transcribe(waveform, stopped)
+            if is_silent_or_short_waveform(waveform):
+                return ""
+            if stopped.is_set():
+                return ""
+            text = worker.models.transcribe(waveform, stopped)
+            if re.fullmatch(r"(?:uh+|um+|äh+|eh+|hm+|mhm+|oh|ah|oh\s+wow|you|the|a|i)[.!?, ]*", text.strip(), re.I):
+                return ""
+            return text
 
-        future = worker.submit(run)
+        future = worker.submit_stt(run)
         try:
             while not future.done():
                 if await request.is_disconnected():
                     stopped.set()
                     return JSONResponse({"error": "disconnected"}, status_code=499)
-                await asyncio.sleep(0.05)
+                await asyncio.wait({future}, timeout=0.05)
             text = await asyncio.shield(future)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
@@ -562,17 +627,36 @@ def create_app(config: dict, model_factory=Models) -> FastAPI:
             raise HTTPException(400, "Empty text")
         # Sohee, or one of the recorded voices on this Mac; anything else is spoken by Sohee.
         body.voice = body.voice.lower() if body.voice.lower() in available_voices() else TTS_VOICE
+        norm_input = " ".join(body.input.strip().lower().split())
+        now_mono = time.monotonic()
+        is_silenced_notice = norm_input in {
+            "moment, ich kümmere mich darum.",
+            "moment, ich schaue kurz nach.",
+            "moment, ich erstelle das bild.",
+            "moment, ich schaue in deine mails.",
+        }
+        pcm_key = (body.voice, norm_input)
+        is_recent_live_dup = (
+            body.response_format == "pcm"
+            and pcm_key == getattr(worker, "last_pcm_key", None)
+            and (now_mono - getattr(worker, "last_pcm_at", 0.0)) < 3.0
+        )
+        if is_silenced_notice or is_recent_live_dup:
+            async def empty_stream():
+                if body.response_format == "wav":
+                    yield wav_header()
+            return StreamingResponse(empty_stream(), media_type=FORMATS[body.response_format])
+        if body.response_format == "pcm":
+            worker.last_pcm_key = pcm_key
+            worker.last_pcm_at = now_mono
         worker.reserve()
         stopped = threading.Event()
-        chunks = queue.Queue(maxsize=16)
+        loop = asyncio.get_running_loop()
+        chunks: asyncio.Queue = asyncio.Queue()
 
         def emit(value):
-            while not stopped.is_set():
-                try:
-                    chunks.put(value, timeout=0.1)
-                    return
-                except queue.Full:
-                    continue
+            if value is None or not stopped.is_set():
+                loop.call_soon_threadsafe(chunks.put_nowait, value)
 
         def run():
             encoder = None
@@ -606,11 +690,7 @@ def create_app(config: dict, model_factory=Models) -> FastAPI:
                 if body.response_format == "wav":
                     yield wav_header()
                 while True:
-                    try:
-                        chunk = chunks.get_nowait()
-                    except queue.Empty:
-                        await asyncio.sleep(0.01)
-                        continue
+                    chunk = await chunks.get()
                     if chunk is None:
                         break
                     if isinstance(chunk, Exception):

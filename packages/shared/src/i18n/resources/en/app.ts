@@ -36,6 +36,9 @@ export const app = {
     },
   },
   pages: {
+    videos: {
+      title: "Video Studio",
+    },
     agents: {
       title: "Agents",
     },

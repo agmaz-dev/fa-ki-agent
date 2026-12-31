@@ -35,6 +35,13 @@ fi
 if [ -f "$P/skydive_native.py" ]; then
   cp "$P/skydive_native.py" "$D/mac-tools/skydive_native.py" || exit 1
 fi
+if [ -f "$P/FaKiComputerUse" ]; then
+  cp "$P/FaKiComputerUse" "$D/mac-tools/FaKiComputerUse" || exit 1
+  chmod 755 "$D/mac-tools/FaKiComputerUse" || exit 1
+fi
+if [ -f "$P/video_studio.py" ]; then
+  cp "$P/video_studio.py" "$D/local-ai/video_studio.py" || exit 1
+fi
 if [ -f "$P/git_worktrees.py" ]; then
   cp "$P/git_worktrees.py" "$D/local-ai/git_worktrees.py" || exit 1
 fi

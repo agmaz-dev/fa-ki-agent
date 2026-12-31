@@ -91,6 +91,7 @@ find "$services/python" -name __pycache__ -type d -prune -exec rm -rf {} +
 cp scripts/feri/installer/install-services.sh "$services/install.sh"
 chmod 755 "$services/install.sh"
 cp scripts/feri/local-ai/server.py "$services/local-ai-server.py"
+cp scripts/feri/local-ai/video_studio.py "$services/video_studio.py"
 cp scripts/feri/shell_policy.py "$services/shell_policy.py"
 cp scripts/feri/code_intel.py "$services/code_intel.py"
 cp scripts/feri/git_worktrees.py "$services/git_worktrees.py"
@@ -113,6 +114,10 @@ printf '{"root":"%s","action":"definition","file":"app.ts","symbol":"greet"}\n{"
 rm -rf "$lsp_smoke"
 cp scripts/feri/mac-tools/server.py "$services/mac-tools-server.py"
 cp scripts/feri/mac-tools/skydive_native.py "$services/skydive_native.py"
+if [[ -f scripts/feri/mac-tools/bin/FaKiComputerUse ]]; then
+  cp scripts/feri/mac-tools/bin/FaKiComputerUse "$services/FaKiComputerUse"
+  chmod 755 "$services/FaKiComputerUse"
+fi
 git rev-parse --short HEAD > "$services/VERSION" 2>/dev/null || date +%Y%m%d%H%M > "$services/VERSION"
 service_python="$services/python/bin/python3.12"
 env -i HOME="$HOME" "$service_python" -c \
@@ -169,6 +174,9 @@ printf 'llama.cpp %s (ggml-org/llama.cpp), MIT License. Only llama-server and it
 "$llama/llama-server" --version
 
 codesign --force -s "$sign_identity" "$speech/parakeet/FaKiAgentParakeet"
+if [[ -f "$services/FaKiComputerUse" ]]; then
+  codesign --force -s "$sign_identity" "$services/FaKiComputerUse"
+fi
 codesign --force --deep -s "$sign_identity" "$app"
 codesign --verify --deep --strict "$app"
 

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { MessagesSquare, SquareTerminal } from "lucide-react";
+import { Film, MessagesSquare, SquareTerminal } from "lucide-react";
 import { useSidebar } from "@/components/sidebar-context";
 import {
   isNeutralSidebarPath,
@@ -24,12 +24,13 @@ const MEMORY_KEY = "fa-ki-agent:sidebar-mode";
 function readMemory(): SidebarModeMemory {
   try {
     const value = JSON.parse(window.sessionStorage.getItem(MEMORY_KEY) ?? "null");
-    if (value?.mode === "chat" || value?.mode === "agents") {
+    if (value?.mode === "chat" || value?.mode === "videos" || value?.mode === "agents") {
       const href = typeof value.href === "object" && value.href ? value.href : {};
       return {
         mode: value.mode,
         href: {
           ...(typeof href.chat === "string" ? { chat: href.chat } : {}),
+          ...(typeof href.videos === "string" ? { videos: href.videos } : {}),
           ...(typeof href.agents === "string" ? { agents: href.agents } : {}),
         },
       };
@@ -84,14 +85,15 @@ export function useSidebarMode(): SidebarMode {
 
 const MODES: {
   mode: SidebarMode;
-  labelKey: "sidebar.mode.chat" | "sidebar.mode.agents";
+  labelKey: "sidebar.mode.chat" | "sidebar.mode.videos" | "sidebar.mode.agents";
   icon: typeof MessagesSquare;
 }[] = [
   { mode: "chat", labelKey: "sidebar.mode.chat", icon: MessagesSquare },
+  { mode: "videos", labelKey: "sidebar.mode.videos", icon: Film },
   { mode: "agents", labelKey: "sidebar.mode.agents", icon: SquareTerminal },
 ];
 
-/** Switches between chats and agents, returning to where each was left. */
+/** Switches between chats, video studio, and agents, returning to where each was left. */
 export function SidebarModeToggle({ mode }: { mode: SidebarMode }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -100,7 +102,7 @@ export function SidebarModeToggle({ mode }: { mode: SidebarMode }) {
     <div
       role="group"
       aria-label={t("sidebar.mode.groupLabel")}
-      className="mx-2 mb-1 grid shrink-0 grid-cols-2 gap-0.5 rounded-lg bg-sidebar-accent/70 p-0.5"
+      className="mx-2 mb-1 grid shrink-0 grid-cols-3 gap-0.5 rounded-lg bg-sidebar-accent/70 p-0.5"
     >
       {MODES.map(({ mode: option, labelKey, icon: Icon }) => {
         const label = t(labelKey);

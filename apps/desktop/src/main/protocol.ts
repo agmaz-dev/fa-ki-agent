@@ -34,7 +34,7 @@ const CONTENT_SECURITY_POLICY = [
   "media-src 'self' http: https: blob: mediastream:",
   "font-src 'self' data:",
   "worker-src 'self' blob:",
-  "frame-src 'self' blob: data:",
+  "frame-src 'self' http://127.0.0.1:* http://localhost:* blob: data:",
   "form-action 'self'",
 ].join("; ");
 

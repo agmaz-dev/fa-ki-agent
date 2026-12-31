@@ -38,6 +38,9 @@ export const app: Translation["app"] = {
     },
   },
   pages: {
+    videos: {
+      title: "视频工作室",
+    },
     agents: {
       title: "智能体",
     },

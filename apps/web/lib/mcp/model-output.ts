@@ -160,7 +160,7 @@ export function formatMcpToolOutputForModel(
 
 const SKYDIVE_SCAN_TOOL_RE = /(^|[_:])skydive_(scan|open_app)$/;
 const SKYDIVE_COMPACT_MIN_CHARS = 300;
-export const SKYDIVE_SCAN_EPOCH_SIZE = 6;
+export const SKYDIVE_SCAN_EPOCH_SIZE = 2;
 const SKYDIVE_COMPACT_NOTICE =
   "[Älterer Fenster-Scan gekürzt — für aktuelle Elemente skydive_scan aufrufen]";
 
@@ -196,9 +196,9 @@ export function summarizeStaleSkydiveScan(rawText: string): string {
  * of stale Skydive window scans do not overflow the context window.
  *
  * Skydive scan compaction uses fixed-size epochs (`SKYDIVE_SCAN_EPOCH_SIZE`):
- * scans 1..6 stay untouched across turns so the local KV prefix cache hits 100%,
- * then at scan 7 scans 1..6 compact once together into deterministic headers and
- * scans 7..12 again stay prefix-stable.
+ * scans 1..2 stay untouched across turns so the local KV prefix cache hits 100%,
+ * then at scan 3 scans 1..2 compact once together into deterministic headers and
+ * scans 3..4 again stay prefix-stable.
  */
 export function sanitizeModelToolResults(
   messages: ModelMessage[],

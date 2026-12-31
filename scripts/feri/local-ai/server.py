@@ -5312,6 +5312,54 @@ def sanitize_local_messages(messages) -> bool:
     return changed
 
 
+def _load_video_studio():
+    import importlib.util
+    here = Path(__file__).resolve().parent
+    extra = Path(os.environ.get("FA_SOURCE_TOOLS", "")) if os.environ.get("FA_SOURCE_TOOLS") else None
+    candidates = [here / "video_studio.py", here.parent / "video_studio.py"]
+    if extra:
+        candidates.append(extra / "video_studio.py")
+    for candidate in candidates:
+        if candidate.is_file():
+            spec = importlib.util.spec_from_file_location("fa_video_studio", candidate)
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                return mod
+    return None
+
+
+VIDEO_STUDIO = _load_video_studio()
+
+
+def _video_watcher_chat(model: str, messages: list[dict]) -> str:
+    with use_runtime(model) as (port, name):
+        payload: dict = {
+            "model": name,
+            "messages": messages,
+            "max_tokens": 280,
+            "temperature": 0.4,
+            "stream": False,
+        }
+        if port == VLM_PORT:
+            payload["enable_thinking"] = False
+        else:
+            payload["chat_template_kwargs"] = {"enable_thinking": False}
+        body = json.dumps(payload, ensure_ascii=False).encode()
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=120)
+        try:
+            conn.request("POST", "/v1/chat/completions", body, {"Content-Type": "application/json", **runtime_headers(port)})
+            response = conn.getresponse()
+            data = json.loads(response.read() or b"{}")
+        finally:
+            conn.close()
+    return str(((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
+
+
+if VIDEO_STUDIO is not None:
+    VIDEO_STUDIO.configure_hooks(local_chat=_video_watcher_chat, list_models=list_models)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "FeriLocalAI/1.0"
 
@@ -5502,6 +5550,32 @@ class Handler(BaseHTTPRequestHandler):
             st["uploads"] = [{"id": k, "name": v["name"], "count": len(v["chats"]) + len(v["texts"]),
                               "unit": "examples" if v["chats"] else "sections"} for k, v in training.uploads.items()]
             return self._json(200, st)
+        if url.path == "/api/video/state":
+            if VIDEO_STUDIO is None:
+                return self._json(503, {"error": "Video-Studio-Modul nicht verfügbar."})
+            return self._json(200, VIDEO_STUDIO.get_state())
+        if url.path == "/api/video/file":
+            if VIDEO_STUDIO is None:
+                return self._json(503, {"error": "Video-Studio-Modul nicht verfügbar."})
+            q = parse_qs(url.query)
+            resolved = VIDEO_STUDIO.resolve_video_file(
+                (q.get("job") or [""])[0],
+                (q.get("ref") or [""])[0],
+            )
+            if not resolved:
+                return self._json(404, {"error": "Videodatei nicht gefunden."})
+            file_path, mime = resolved
+            data = file_path.read_bytes()
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(data)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            return
         self._json(404, {"error": "not found"})
 
     def do_POST(self):
@@ -5520,6 +5594,13 @@ class Handler(BaseHTTPRequestHandler):
                 name = (q.get("name") or ["daten.txt"])[0]
                 n = int(self.headers.get("Content-Length") or 0)
                 return self._json(200, training.add_upload(name, self.rfile.read(n)))
+            if url.path == "/api/video/upload-ref":
+                if VIDEO_STUDIO is None:
+                    return self._json(503, {"error": "Video-Studio-Modul nicht verfügbar."})
+                q = parse_qs(url.query)
+                name = (q.get("name") or ["figur.png"])[0]
+                n = int(self.headers.get("Content-Length") or 0)
+                return self._json(200, VIDEO_STUDIO.save_reference_image(name, self.rfile.read(n)))
             b = self._body()
             if url.path == "/api/agents/antigravity/setup":
                 return self._json(200, {"agents": set_up_antigravity()})
@@ -5598,6 +5679,37 @@ class Handler(BaseHTTPRequestHandler):
                 r = subprocess.run(["osascript", "-e", 'POSIX path of (choose folder with prompt "Zielordner wählen")'],
                                    capture_output=True, text=True)
                 return self._json(200, {"path": r.stdout.strip() or None})
+            if url.path == "/api/video/enqueue":
+                if VIDEO_STUDIO is None:
+                    return self._json(503, {"error": "Video-Studio-Modul nicht verfügbar."})
+                return self._json(200, {"ok": True, "job": VIDEO_STUDIO.enqueue_job(b)})
+            if url.path == "/api/video/control":
+                if VIDEO_STUDIO is None:
+                    return self._json(503, {"error": "Video-Studio-Modul nicht verfügbar."})
+                return self._json(200, VIDEO_STUDIO.control_job(str(b.get("action") or ""), str(b.get("jobId") or "")))
+            if url.path == "/api/video/settings":
+                if VIDEO_STUDIO is None:
+                    return self._json(503, {"error": "Video-Studio-Modul nicht verfügbar."})
+                return self._json(200, VIDEO_STUDIO.save_video_settings(b))
+            if url.path == "/api/video/setup":
+                if VIDEO_STUDIO is None:
+                    return self._json(503, {"error": "Video-Studio-Modul nicht verfügbar."})
+                return self._json(200, VIDEO_STUDIO.start_engine_setup(str(b.get("target") or "ltx-2-mlx")))
+            if url.path == "/api/video/phosphene/start":
+                if VIDEO_STUDIO is None:
+                    return self._json(503, {"error": "Video-Studio-Modul nicht verfügbar."})
+                return self._json(200, VIDEO_STUDIO.start_phosphene_studio())
+            if url.path == "/api/video/reveal":
+                if VIDEO_STUDIO is None:
+                    return self._json(503, {"error": "Video-Studio-Modul nicht verfügbar."})
+                target_path = Path(str(b.get("path") or VIDEO_STUDIO.OUTPUT_DIR)).resolve()
+                if VIDEO_STUDIO.OUTPUT_DIR in target_path.parents or target_path == VIDEO_STUDIO.OUTPUT_DIR:
+                    if target_path.is_file():
+                        subprocess.run(["open", "-R", str(target_path)])
+                    else:
+                        target_path.mkdir(parents=True, exist_ok=True)
+                        subprocess.run(["open", str(target_path)])
+                return self._json(200, {"ok": True})
         except Exception as e:  # noqa: BLE001
             return self._json(400, {"error": str(e)[:400]})
         self._json(404, {"error": "not found"})
@@ -5616,6 +5728,8 @@ def main():
     try:
         ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
     finally:
+        if VIDEO_STUDIO is not None:
+            VIDEO_STUDIO.stop_phosphene_studio()
         with runtime_lock:
             for kind in list(runtimes):
                 stop_runtime(kind)

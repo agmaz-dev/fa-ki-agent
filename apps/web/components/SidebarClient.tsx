@@ -33,6 +33,7 @@ import { usePublicCapabilities } from "@/lib/queries/capabilities";
 import { useProjects } from "@/lib/queries/projects";
 import { LinkPendingIndicator } from "@/components/ui/link-pending-indicator";
 import { TeamChatList } from "@/components/feri/TeamChatList";
+import { VideoSidebarList } from "@/components/feri/VideoSidebarList";
 import { cn } from "@/lib/utils";
 
 export function SidebarClient({ isAdmin }: { isAdmin: boolean }) {
@@ -288,14 +289,14 @@ export function SidebarClient({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
-/** Admins switch between chats and the agent team. */
+/** Admins switch between chats, the video studio, and the agent team. */
 function AdminSidebarBody({ chat }: { chat: React.ReactNode }) {
   const mode = useSidebarMode();
   return (
     <>
       <SidebarModeToggle mode={mode} />
       <div className="flex-1 overflow-y-auto px-2 pb-2">
-        {mode === "agents" ? <TeamChatList /> : chat}
+        {mode === "agents" ? <TeamChatList /> : mode === "videos" ? <VideoSidebarList /> : chat}
       </div>
     </>
   );

@@ -47,6 +47,49 @@ const STATUS_QUESTION_RE =
 const NOISE_UTTERANCE_RE =
   /^((äh+|eh+|hm+|mhm+|uh+|um+|oh+|ah+|ja+|yeah|yes|ok(ay)?|wow|oh\s+wow|so|nun|also|na)[,!.\s?]*)+$/i;
 
+/** ~320 ms PCM jitter pre-buffer at 24 kHz so MLX/oMLX GPU spikes never cause audio underruns. */
+const TTS_PREBUFFER_SAMPLES = Math.round(PCM_RATE * 0.32);
+
+/** Self-contained fallback AudioWorklet source so Electron (`overtchat://app`) never degrades to ScriptProcessorNode. */
+const INLINE_VOICE_WORKLET_SOURCE = `
+class FeriVoiceCaptureProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this._bufferSize = 2048;
+    this._buffer = new Float32Array(this._bufferSize);
+    this._offset = 0;
+  }
+  process(inputs) {
+    const input = inputs[0];
+    if (!input || input.length === 0) return true;
+    const channel = input[0];
+    if (!channel || channel.length === 0) return true;
+    let idx = 0;
+    while (idx < channel.length) {
+      const space = this._bufferSize - this._offset;
+      const take = Math.min(space, channel.length - idx);
+      this._buffer.set(channel.subarray(idx, idx + take), this._offset);
+      this._offset += take;
+      idx += take;
+      if (this._offset >= this._bufferSize) {
+        let sum = 0;
+        for (let i = 0; i < this._bufferSize; i++) {
+          const s = this._buffer[i];
+          sum += s * s;
+        }
+        const rms = Math.sqrt(sum / this._bufferSize);
+        const out = this._buffer;
+        this._buffer = new Float32Array(this._bufferSize);
+        this._offset = 0;
+        this.port.postMessage({ chunk: out, rms }, [out.buffer]);
+      }
+    }
+    return true;
+  }
+}
+registerProcessor("feri-voice-capture", FeriVoiceCaptureProcessor);
+`;
+
 /** Downsamples Float32 PCM to 16 kHz mono 16-bit WAV so Parakeet decodes it immediately. */
 function encodeWav16k(chunks: Float32Array[], sourceRate: number): Blob {
   let total = 0;
@@ -306,7 +349,7 @@ export function useLiveMatrixVoice({
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(analyser);
-      const startAt = Math.max(ctx.currentTime + 0.015, nextPlayTimeRef.current);
+      const startAt = Math.max(ctx.currentTime + 0.06, nextPlayTimeRef.current);
       nextPlayTimeRef.current = startAt + buffer.duration;
       activeSourcesRef.current.add(source);
       setPhase("speaking");
@@ -355,18 +398,47 @@ export function useLiveMatrixVoice({
           analyserRef.current = analyser;
         }
 
-        // Play each streamed piece as soon as it arrives instead of waiting for the whole sentence.
+        // Accumulate ~320 ms before starting playback of an idle utterance so concurrent MLX/oMLX
+        // GPU bursts never cause audio buffer underruns or stuttering.
         const reader = response.body.getReader();
         let leftover: Uint8Array = new Uint8Array(0);
+        let prebuffering = activeSourcesRef.current.size === 0;
+        let prebufferChunks: Float32Array[] = [];
+        let prebufferCount = 0;
+        const flushPrebuffer = () => {
+          if (prebufferCount === 0) return;
+          const merged = new Float32Array(prebufferCount);
+          let offset = 0;
+          for (const chunk of prebufferChunks) {
+            merged.set(chunk, offset);
+            offset += chunk.length;
+          }
+          prebufferChunks = [];
+          prebufferCount = 0;
+          scheduleSamples(ctx, analyser, merged);
+        };
         while (activeRef.current) {
           const { done, value } = await reader.read();
-          if (done || !value) break;
+          if (done || !value) {
+            if (prebuffering && prebufferCount > 0) flushPrebuffer();
+            break;
+          }
           const joined = new Uint8Array(leftover.length + value.length);
           joined.set(leftover);
           joined.set(value, leftover.length);
           const decoded = pcm16ToFloat(joined);
           leftover = decoded.leftover;
-          scheduleSamples(ctx, analyser, decoded.samples);
+          if (decoded.samples.length === 0) continue;
+          if (prebuffering) {
+            prebufferChunks.push(decoded.samples);
+            prebufferCount += decoded.samples.length;
+            if (prebufferCount >= TTS_PREBUFFER_SAMPLES) {
+              prebuffering = false;
+              flushPrebuffer();
+            }
+          } else {
+            scheduleSamples(ctx, analyser, decoded.samples);
+          }
         }
         if (!activeRef.current) {
           await reader.cancel().catch(() => {});
@@ -723,7 +795,7 @@ export function useLiveMatrixVoice({
             silenceSince = now;
           }
           const spokeEnough = now - recordStarted > 380;
-          const silentEnough = silenceSince > 0 && now - silenceSince > 700;
+          const silentEnough = silenceSince > 0 && now - silenceSince > 460;
           const maxReached = now - recordStarted > 25000;
           if ((spokeEnough && silentEnough) || maxReached) {
             const payload = recorded;
@@ -734,19 +806,44 @@ export function useLiveMatrixVoice({
         }
       };
 
-      // Prefer off-main-thread AudioWorkletNode for stutter-free audio; fallback to ScriptProcessorNode
+      // Always prefer off-main-thread AudioWorkletNode for stutter-free audio in Electron (`overtchat://app`) and Web
       let workletReady = false;
       if (ctx.audioWorklet) {
+        const loadWorkletModule = async (): Promise<boolean> => {
+          for (const url of ["/feri/voice-worklet.js", apiUrl("/feri/voice-worklet.js")]) {
+            try {
+              await ctx.audioWorklet.addModule(url);
+              return true;
+            } catch {
+              // try next source
+            }
+          }
+          if (typeof Blob !== "undefined" && typeof URL?.createObjectURL === "function") {
+            const blobUrl = URL.createObjectURL(
+              new Blob([INLINE_VOICE_WORKLET_SOURCE], { type: "application/javascript" }),
+            );
+            try {
+              await ctx.audioWorklet.addModule(blobUrl);
+              return true;
+            } catch {
+              return false;
+            } finally {
+              URL.revokeObjectURL(blobUrl);
+            }
+          }
+          return false;
+        };
         try {
-          await ctx.audioWorklet.addModule(apiUrl("/feri/voice-worklet.js"));
-          const workletNode = new AudioWorkletNode(ctx, "feri-voice-capture");
-          workletNode.port.onmessage = (e: MessageEvent<{ chunk: Float32Array; rms: number }>) => {
-            if (e.data?.chunk) handleAudioFrame(e.data.chunk, e.data.rms);
-          };
-          micSource.connect(workletNode);
-          workletNode.connect(silentGain);
-          captureNodeRef.current = workletNode;
-          workletReady = true;
+          if (await loadWorkletModule()) {
+            const workletNode = new AudioWorkletNode(ctx, "feri-voice-capture");
+            workletNode.port.onmessage = (e: MessageEvent<{ chunk: Float32Array; rms: number }>) => {
+              if (e.data?.chunk) handleAudioFrame(e.data.chunk, e.data.rms);
+            };
+            micSource.connect(workletNode);
+            workletNode.connect(silentGain);
+            captureNodeRef.current = workletNode;
+            workletReady = true;
+          }
         } catch {
           workletReady = false;
         }

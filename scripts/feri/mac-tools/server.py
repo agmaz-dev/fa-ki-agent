@@ -8,6 +8,7 @@ wird er von der Desktop-App (launchd-Job de.agmaz.fakiagent.mactools).
 from __future__ import annotations
 
 import asyncio
+import base64
 import hmac
 import http.client
 import importlib.util
@@ -17,11 +18,13 @@ import re
 import subprocess
 import time
 from pathlib import Path
+from typing import Literal
 
 import uvicorn
 from mcp.server.mcpserver import Image, MCPServer
-from playwright.async_api import async_playwright
 from mcp.server.transport_security import TransportSecuritySettings
+from playwright.async_api import async_playwright
+from pydantic import BaseModel
 from starlette.responses import JSONResponse
 
 PORT = int(os.environ.get("MAC_TOOLS_PORT", "5094"))
@@ -87,6 +90,8 @@ mcp = MCPServer(
         "Nutze code_intelligenz (status, diagnose, definition, referenzen, info) für warme LSP-Typprüfung (inkl. node_modules), "
         "Gehe-zu-Definition und Referenzen in TypeScript, JavaScript, Python, Swift, Go und Rust. "
         "Für gezielte Code-Änderungen nutze stelle_ersetzen statt ganze Dateien neu zu schreiben. "
+        "Für Mac-Steuerung bündele zusammengehörige Schritte bevorzugt in einem Aufruf mit skydive_batch (oder nutze skydive_click mit ziel_text). "
+        "Für lokale KI-Videoproduktion (Einzelclip, Mehr-Szenen-Film oder Endlos-Serie mit LTX-2.5 / Phosphene) nutze video_auftrag, video_status und video_steuerung. "
         "Vor Löschen, Überschreiben oder Installieren den Nutzer fragen. "
         "Große Dateien nicht komplett, sondern mit zeile_von/zeile_bis oder gezielter Suche lesen. "
         "E-Mails: mail_konten, mails_suchen, mail_lesen; Antworten nur als mail_entwurf, nie selbst senden."
@@ -107,36 +112,51 @@ def _cut(text: str) -> str:
     return text[:keep] + notice.format(omitted=omitted)
 
 
-def _request_chat_shell_approval(folder: Path, command: str, needs_write: bool, rule_command: str = "") -> str:
-    """Ask the running desktop UI via local-ai's approval hub for an explicit decision."""
+def _local_ai_call(method: str, path: str, payload: dict | None = None, timeout: int = 20) -> tuple[int, dict]:
+    """Calls local-ai on 127.0.0.1:LOCAL_AI_PORT authenticated with LOCAL_AI_TOKEN_FILE."""
     try:
-        token = LOCAL_AI_TOKEN_FILE.read_text(encoding="utf-8").strip()
+        tok = LOCAL_AI_TOKEN_FILE.read_text(encoding="utf-8").strip()
     except OSError:
-        return "unavailable"
-    if not token:
-        return "unavailable"
-    payload = json.dumps({
-        "source": "chat",
-        "folder": str(folder),
-        "command": command,
-        "ruleCommand": rule_command or command,
-        "needsWrite": bool(needs_write),
-    }).encode("utf-8")
-    conn = http.client.HTTPConnection("127.0.0.1", LOCAL_AI_PORT, timeout=190)
+        return 503, {"error": "Lokaler KI-Token fehlt (Dienst nicht gestartet)."}
+    if not tok:
+        return 503, {"error": "Lokaler KI-Token ist leer."}
+    raw = json.dumps(payload or {}, ensure_ascii=False).encode("utf-8") if method == "POST" else None
+    conn = http.client.HTTPConnection("127.0.0.1", LOCAL_AI_PORT, timeout=timeout)
     try:
-        conn.request("POST", "/api/shell/request", payload, {
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {token}",
-        })
+        headers = {"Authorization": f"Bearer {tok}"}
+        if raw is not None:
+            headers["Content-Type"] = "application/json"
+        conn.request(method, path, raw, headers)
         resp = conn.getresponse()
-        body = json.loads(resp.read() or b"{}")
-        if resp.status == 200 and isinstance(body, dict):
-            return str(body.get("decision") or "deny")
-        return "deny"
-    except OSError:
-        return "unavailable"
+        data = json.loads(resp.read() or b"{}")
+        return resp.status, data if isinstance(data, dict) else {"data": data}
+    except OSError as exc:
+        return 503, {"error": f"Lokaler KI-Dienst nicht erreichbar: {exc}"}
+    except ValueError:
+        return 502, {"error": "Ungültige Antwort vom lokalen KI-Dienst."}
     finally:
         conn.close()
+
+
+def _request_chat_shell_approval(folder: Path, command: str, needs_write: bool, rule_command: str = "") -> str:
+    """Ask the running desktop UI via local-ai's approval hub for an explicit decision."""
+    status_code, body = _local_ai_call(
+        "POST",
+        "/api/shell/request",
+        {
+            "source": "chat",
+            "folder": str(folder),
+            "command": command,
+            "ruleCommand": rule_command or command,
+            "needsWrite": bool(needs_write),
+        },
+        timeout=190,
+    )
+    if status_code == 503:
+        return "unavailable"
+    if status_code == 200:
+        return str(body.get("decision") or "deny")
+    return "deny"
 
 
 @mcp.tool()
@@ -359,9 +379,12 @@ _GUI_SHELL_RE = re.compile(
 _GUI_SHELL_HINWEIS = (
     "Abgelehnt: Für Maus, Tastatur und Fenster-/App-Steuerung sind ausschließlich die Skydive-Werkzeuge erlaubt – "
     "kein osascript, kein System Events, kein eigenes Maus-Skript und kein 'open -a' über die Shell. "
-    "Richtig so: skydive_open_app('Google Chrome') (öffnet und holt in den Vordergrund), "
-    "skydive_hotkey('cmd+l') für die Adressleiste, skydive_type('https://m.mobile.de'), skydive_key('enter'), "
-    "skydive_scan() für Elemente, skydive_click(element_id=...) oder skydive_click(x, y), skydive_move(x, y), skydive_scroll('down', 3). "
+    "Richtig so: Bündele Schritte in EINEM schnellen Aufruf mit skydive_batch(["
+    "{'action': 'open_app', 'name': 'Google Chrome'}, "
+    "{'action': 'hotkey', 'combo': 'cmd+l'}, "
+    "{'action': 'type', 'text': 'https://m.mobile.de'}, "
+    "{'action': 'key', 'key': 'enter'}]) "
+    "oder nutze skydive_click(ziel_text='Suchen') / skydive_scan(). "
     "Nutze diese Werkzeuge direkt – sie bewegen den echten Mauszeiger sichtbar und flüssig."
 )
 
@@ -463,9 +486,6 @@ def applescript(skript: str) -> str:
 
 
 # --- E-Mail über die Mail-App ---------------------------------------------
-# Konten richtet der Nutzer in der Mail-App / unter Internetaccounts ein
-# (Google, Outlook, Yahoo, iCloud per Anmeldeseite). Die Werkzeuge lesen nur und
-# legen Entwürfe an; gesendet wird ausschließlich vom Nutzer selbst.
 
 MAIL_JXA = r"""
 function run(argv) {
@@ -550,8 +570,6 @@ function run(argv) {
 
 def _mail(request: dict, timeout: int = 90):
     """Spricht die Mail-App per JavaScript for Automation an (Daten als Argument, kein Einbau in Code)."""
-    import json
-
     try:
         r = subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", MAIL_JXA, json.dumps(request)],
                            capture_output=True, text=True, timeout=timeout)
@@ -569,8 +587,6 @@ def _mail(request: dict, timeout: int = 90):
 @mcp.tool()
 def mail_konten() -> str:
     """Listet die in der Mail-App eingerichteten E-Mail-Konten mit Adressen und Postfächern."""
-    import json
-
     return _cut(json.dumps(_mail({"aktion": "konten"}), ensure_ascii=False, indent=1))
 
 
@@ -581,8 +597,6 @@ def mails_suchen(suchbegriff: str = "", konto: str = "", postfach: str = "", nur
 
     konto: Name oder Adresse (leer = alle Konten). postfach: leer = Posteingang, sonst z. B. "Gesendet".
     Gibt je Mail eine id zurück, die mail_lesen versteht."""
-    import json
-
     found = _mail({"aktion": "suchen", "suchbegriff": suchbegriff.strip(), "konto": konto.strip(),
                    "postfach": postfach.strip(), "nur_ungelesen": bool(nur_ungelesen),
                    "tage": max(1, min(int(tage), 365)), "anzahl": max(1, min(int(anzahl), 100))}, timeout=120)
@@ -592,8 +606,6 @@ def mails_suchen(suchbegriff: str = "", konto: str = "", postfach: str = "", nur
 @mcp.tool()
 def mail_lesen(id: str) -> str:
     """Liest eine Mail vollständig (Absender, Empfänger, Text, Anhänge). id stammt aus mails_suchen."""
-    import json
-
     if id.count("|") != 2:
         return "Ungültige id. Bitte zuerst mails_suchen verwenden."
     return _cut(json.dumps(_mail({"aktion": "lesen", "id": id}), ensure_ascii=False, indent=1))
@@ -612,8 +624,6 @@ def mail_entwurf(an: list[str], betreff: str, text: str, konto: str = "") -> str
 
 
 # --- Browser -------------------------------------------------------------
-# A headless Chromium the model can look at and operate; pages it builds are
-# also opened in the user's own browser so they see them.
 
 PAGES = HOME / "FA-KI-Agent-Seiten"
 BROWSER_IDLE_SECONDS = int(os.environ.get("MAC_TOOLS_BROWSER_IDLE_SECONDS", "300"))
@@ -756,6 +766,20 @@ async def seite_ausfuellen(feld: str, wert: str) -> list:
 
 # --------------------------------------------------------------------------- Skydive (native macOS UI control)
 
+# Merkt sich den letzten Fenster-Scan (PID/App), damit skydive_click(element_id=...)
+# nicht versehentlich in einem inzwischen gewechselten Vordergrund-Fenster klickt.
+_LAST_SCAN = {}
+
+
+def _remember_scan(snap: dict) -> None:
+    _LAST_SCAN.clear()
+    _LAST_SCAN.update({
+        "pid": snap.get("pid"),
+        "app_name": snap.get("app_name") or "Unbekannt",
+        "window_title": snap.get("window_title") or "",
+    })
+
+
 @mcp.tool()
 def skydive_status() -> str:
     """Prüft die macOS-Berechtigungen (Gerätesteuerung, Bildschirmaufnahme), Bildschirmgröße und aktive App für Skydive."""
@@ -766,10 +790,12 @@ def skydive_status() -> str:
 
 @mcp.tool()
 def skydive_scan() -> str:
-    """Liest das aktuell aktive macOS-Fenster via Bedienungshilfen aus und liefert alle Buttons, Felder und Texte mit [ID] und normalisierten Koordinaten (0.00–1.00). Für Maus/Tastatur immer Skydive nutzen (kein osascript/Shell)."""
+    """Liest das aktuell aktive macOS-Fenster via Bedienungshilfen aus und liefert die wichtigsten Buttons, Felder und Texte mit [ID] und normalisierten Koordinaten (0.00–1.00). Für Maus/Tastatur immer Skydive nutzen (kein osascript/Shell)."""
     if SKYDIVE is None:
         return "Skydive-Modul fehlt in dieser Installation."
-    return SKYDIVE.format_window_scan(SKYDIVE.scan_active_window())
+    snap = SKYDIVE.scan_active_window()
+    _remember_scan(snap)
+    return SKYDIVE.format_window_scan(snap)
 
 
 @mcp.tool()
@@ -789,16 +815,35 @@ def skydive_click(
     x: float = -1.0,
     y: float = -1.0,
     element_id: int = 0,
+    ziel_text: str = "",
     doppelklick: bool = False,
     rechtsklick: bool = False,
 ) -> str:
-    """Bewegt den Mauszeiger sichtbar zum Ziel und klickt. Bevorzuge element_id aus skydive_scan; alternativ normalisierte Koordinaten x, y (0.00–0.999). Nur dieses Werkzeug für Klicks nutzen – kein osascript/Shell."""
+    """Bewegt den Mauszeiger sichtbar zum Ziel und klickt. Unterstützt ziel_text (1-Schritt-Klick per Beschriftung ohne vorherigen Scan!), element_id aus skydive_scan oder normalisierte Koordinaten x, y (0.00–0.999)."""
     if SKYDIVE is None:
         return "Skydive-Modul fehlt in dieser Installation."
     try:
         label = ""
-        if element_id and element_id > 0:
+        if ziel_text and ziel_text.strip() and (not element_id or element_id <= 0):
             snap = SKYDIVE.scan_active_window()
+            _remember_scan(snap)
+            el = SKYDIVE.find_element_by_text(snap, ziel_text.strip())
+            if el is None:
+                return (
+                    f"Kein UI-Element mit Text {ziel_text.strip()!r} im aktiven Fenster "
+                    f"({snap.get('app_name') or 'Unbekannt'}) gefunden. Bitte skydive_scan aufrufen."
+                )
+            x, y = float(el["x"]), float(el["y"])
+            label = f' [{el["id"]}] {str(el["role"]).removeprefix("AX")} "{el.get("label") or "?"}"'
+        elif element_id and element_id > 0:
+            snap = SKYDIVE.scan_active_window()
+            if _LAST_SCAN and _LAST_SCAN.get("pid") != snap.get("pid"):
+                return (
+                    "Abgebrochen – es wurde nichts geklickt: Die aktive App hat sich seit dem letzten skydive_scan geändert "
+                    f"(vorher: {_LAST_SCAN.get('app_name')} / {_LAST_SCAN.get('window_title') or 'ohne Titel'}, "
+                    f"jetzt: {snap.get('app_name') or 'Unbekannt'} / {snap.get('window_title') or 'ohne Titel'}). "
+                    "Bitte die Ziel-App mit skydive_open_app in den Vordergrund holen, erneut skydive_scan aufrufen und dann klicken."
+                )
             el = next((item for item in (snap.get("elements") or []) if item["id"] == element_id), None)
             if el is None:
                 return f"UI-Element #{element_id} im aktuellen Fenster nicht gefunden. Bitte skydive_scan erneut aufrufen."
@@ -809,6 +854,30 @@ def skydive_click(
         return f"{art}{label} bei ({px}, {py}) ausgeführt."
     except Exception as exc:
         return f"Fehler bei skydive_click: {exc}"
+
+
+@mcp.tool()
+def skydive_batch(aktionen: list[dict]) -> str:
+    """Führt mehrere Skydive-Aktionen in EINEM einzigen schnellen Aufruf nacheinander aus (ohne mehrere Runden) und liefert danach direkt den neuen Fenster-Scan.
+
+    Jede Aktion ist ein Objekt mit 'action' ('open_app', 'move', 'click', 'click_text', 'type', 'key', 'hotkey', 'scroll', 'wait'), z. B.:
+    [{'action': 'open_app', 'name': 'Google Chrome'}, {'action': 'hotkey', 'combo': 'cmd+l'}, {'action': 'type', 'text': 'https://mobile.de'}, {'action': 'key', 'key': 'enter'}]"""
+    if SKYDIVE is None:
+        return "Skydive-Modul fehlt in dieser Installation."
+    try:
+        res = SKYDIVE.execute_batch(aktionen)
+        snap = res.get("scan") or {}
+        if snap:
+            _remember_scan(snap)
+        lines = ["Ausgeführte Schritte:"] + [f"  {step}" for step in (res.get("completed") or ["(keine)"])]
+        if res.get("error"):
+            lines.append(f"Fehler: {res['error']}")
+        if snap:
+            lines.append("")
+            lines.append(SKYDIVE.format_window_scan(snap))
+        return "\n".join(lines)
+    except Exception as exc:
+        return f"Fehler bei skydive_batch: {exc}"
 
 
 @mcp.tool()
@@ -837,7 +906,7 @@ def skydive_key(taste: str) -> str:
 
 @mcp.tool()
 def skydive_hotkey(kombination: str) -> str:
-    """Führt eine erlaubte Tastenkombination aus: cmd+l (Adressleiste), cmd+t (neuer Tab), cmd+w (Tab schließen), cmd+a (alles markieren), cmd+c (kopieren), cmd+v (einfügen), cmd+z (rückgängig), cmd+space (Spotlight). Nur dieses Werkzeug für Tastenkürzel nutzen – kein osascript/Shell."""
+    """Führt eine erlaubte Tastenkombination aus: cmd+l (Adressleiste), cmd+t (neuer Tab), cmd+tab (App wechseln), cmd+w (Tab schließen), cmd+a (alles markieren), cmd+c (kopieren), cmd+v (einfügen), cmd+z (rückgängig), cmd+space (Spotlight). Nur dieses Werkzeug für Tastenkürzel nutzen – kein osascript/Shell."""
     if SKYDIVE is None:
         return "Skydive-Modul fehlt in dieser Installation."
     try:
@@ -867,9 +936,185 @@ def skydive_open_app(programm: str) -> str:
     try:
         app_name, _, _ = SKYDIVE.open_app(programm)
         snap = SKYDIVE.scan_active_window()
+        _remember_scan(snap)
         return f"Programm geöffnet: {programm} (im Vordergrund: {app_name}).\n{SKYDIVE.format_window_scan(snap)}"
     except Exception as exc:
         return f"Fehler bei skydive_open_app: {exc}"
+
+
+class ComputerAction(BaseModel):
+    type: Literal["open_app", "move", "click", "double_click", "right_click", "click_element", "type", "key", "hotkey", "scroll", "wait"]
+    name: str | None = None
+    x: float | None = None
+    y: float | None = None
+    text: str | None = None
+    key: str | None = None
+    label: str | None = None
+    role: str | None = None
+    lines: int | None = None
+    milliseconds: int | None = None
+
+
+_computer_lock = asyncio.Lock()
+_computer_process: asyncio.subprocess.Process | None = None
+
+
+def _computer_use_binary() -> Path | None:
+    here = Path(__file__).resolve().parent
+    for candidate in (
+        here / "FaKiComputerUse",
+        here / "bin" / "FaKiComputerUse",
+        here.parent / "FaKiComputerUse",
+    ):
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+@mcp.tool()
+async def computer_use(actions: list[dict], bundle_id: str | None = None,
+                       view: str = "text") -> list:
+    """Steuert den sichtbaren Mac. Für den ersten Zustand actions=[].
+
+    Standardmäßig werden nur beschriftete UI-Elemente als Text gelesen.
+    click_element verwendet label und optional role aus diesem Ergebnis.
+    Nur wenn Text nicht reicht, view=image oder both für ein Bildschirmbild
+    anfordern. Danach bundle_id angeben und zusammengehörige Aktionen bündeln.
+    Koordinaten beziehen sich auf das Bild und liegen zwischen 0 und 1.
+    open_app verwendet name, type verwendet text, key/hotkey verwenden key
+    (z. B. cmd+l), scroll verwendet lines (negativ für unten).
+    Nach jeder Ausführung wird der gewählte Zustand geliefert. Bei einem Fehler
+    completed beachten und den Zustand prüfen, bevor Aktionen wiederholt werden.
+    """
+    global _computer_process
+    if len(actions) > 12:
+        return ["Fehler: Höchstens 12 Aktionen pro Aufruf."]
+    if view not in ("text", "image", "both"):
+        return ["Fehler: view muss 'text', 'image' oder 'both' sein."]
+    binary = _computer_use_binary()
+    if binary is None:
+        return ["Computer Use ist nicht installiert. Bitte die aktuelle Mac-App installieren."]
+    try:
+        validated = [
+            (action if isinstance(action, ComputerAction) else ComputerAction.model_validate(action)).model_dump(exclude_none=True)
+            for action in actions
+        ]
+    except Exception as exc:
+        return [f"Fehler in Aktionsliste: {exc}"]
+    request = {
+        "actions": validated,
+        "bundle_id": bundle_id,
+        "view": view,
+    }
+    async with _computer_lock:
+        try:
+            if _computer_process is None or _computer_process.returncode is not None:
+                _computer_process = await asyncio.create_subprocess_exec(
+                    str(binary), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.DEVNULL, limit=8 * 1024 * 1024,
+                )
+            process = _computer_process
+            assert process.stdin and process.stdout
+            process.stdin.write((json.dumps(request) + "\n").encode())
+            await process.stdin.drain()
+            line = await asyncio.wait_for(process.stdout.readline(), timeout=60)
+            if not line:
+                raise RuntimeError("Computer Use wurde beendet. Ausführung kann teilweise erfolgt sein.")
+            result = json.loads(line)
+        except (OSError, ValueError, RuntimeError, TimeoutError, asyncio.CancelledError) as exc:
+            if _computer_process is not None:
+                if _computer_process.returncode is None:
+                    _computer_process.kill()
+                await _computer_process.wait()
+                _computer_process = None
+            if isinstance(exc, asyncio.CancelledError):
+                raise
+            return [f"Fehler: {exc} Zustand vor einem neuen Versuch prüfen."]
+    info = {key: value for key, value in result.items() if key != "image"}
+    if result.get("image"):
+        return [Image(data=base64.b64decode(result["image"]), format="jpeg"), json.dumps(info, ensure_ascii=False)]
+    return [json.dumps(info, ensure_ascii=False)]
+
+
+# --------------------------------------------------------------------------- Video-Studio & KI-Regisseur (LTX-2.5 / Phosphene)
+
+@mcp.tool()
+def video_auftrag(
+    beschreibung: str,
+    referenz_bilder: list[str] = [],
+    szenen: int = 1,
+    dauer_sekunden: int = 5,
+    aufloesung: str = "704x480",
+    endlos: bool = False,
+    waechter_modell: str = "",
+) -> str:
+    """Reiht einen lokalen KI-Videoauftrag (Einzelvideo, Mehr-Szenen-Film oder Endlos-Serie mit LTX-2.5 / Phosphene) sofort in die Hintergrund-Produktion ein, ohne den Chat zu blockieren.
+
+    Der lokale KI-Regisseur & Wächter schreibt die Kamera-/Ton-Prompts vorab (0 s Pause zwischen Szenen), hält Figuren über referenz_bilder + Endbild-Verkettung konsistent und fügt Mehr-Szenen-Filme automatisch per FFmpeg zu einer fertigen MP4-Datei mit Ton zusammen."""
+    clean = (beschreibung or "").strip()
+    if not clean:
+        return "Fehler: Bitte eine Videobeschreibung angeben."
+    refs = [str(_path(p)) for p in (referenz_bilder or []) if str(p).strip()]
+    status_code, body = _local_ai_call(
+        "POST",
+        "/api/video/enqueue",
+        {
+            "prompt": clean,
+            "referenceImages": refs,
+            "scenes": max(1, min(24, int(szenen or 1))),
+            "durationSeconds": max(2, min(10, int(dauer_sekunden or 5))),
+            "resolution": (aufloesung or "704x480").strip(),
+            "continuous": bool(endlos),
+            "watcherModel": (waechter_modell or "").strip(),
+        },
+    )
+    if status_code != 200:
+        return f"Fehler beim Einreihen des Videoauftrags ({status_code}): {body.get('error') or body}"
+    job = body.get("job") or body
+    mode_text = "Endlos-Serie" if job.get("continuous") else f"{job.get('targetScenes', szenen)} Szene(n)"
+    return (
+        f"Videoauftrag eingereiht (ID: {job.get('id')}, Modus: {mode_text}, Auflösung: {job.get('resolution')}). "
+        f"Der KI-Regisseur produziert im Hintergrund weiter – Fortschritt jederzeit im Reiter „Videos“ oder per video_status() abrufbar."
+    )
+
+
+@mcp.tool()
+def video_status() -> str:
+    """Zeigt den aktuellen Produktionsstatus des lokalen Video-Studios (laufender Render, Vorab-Prompt des Wächters, Warteschlange und fertige zusammengefügte MP4-Filme)."""
+    status_code, body = _local_ai_call("GET", "/api/video/state")
+    if status_code != 200:
+        return f"Fehler beim Abrufen des Videostatus ({status_code}): {body.get('error') or body}"
+    jobs = body.get("jobs") or []
+    engine = body.get("engine") or {}
+    lines = [
+        f"Video-Engine bereit: {'Ja' if engine.get('ready') else 'Nein – 1-Klick-Einrichtung im Reiter Videos verfügbar'} "
+        f"(Ausgabeordner: {body.get('outputDir') or '~/Movies/FA-KI-Agent-Videos'})"
+    ]
+    if not jobs:
+        lines.append("Keine Videoaufträge vorhanden.")
+        return "\n".join(lines)
+    for job in jobs[:10]:
+        st = job.get("status")
+        done_scenes = sum(1 for s in (job.get("scenes") or []) if s.get("status") == "done")
+        target = "∞" if job.get("continuous") else str(job.get("targetScenes") or 1)
+        lookahead = " · Vorab-Prompt bereit (0 s Pause)" if job.get("lookaheadPromptReady") else ""
+        final_mp4 = f" → {job['finalVideoPath']}" if job.get("finalVideoPath") else ""
+        err = f" (Hinweis: {job['error']})" if job.get("error") else ""
+        lines.append(f"- [{job.get('id')}] {job.get('title') or job.get('prompt', '')[:50]}: {st} ({done_scenes}/{target} Szenen){lookahead}{final_mp4}{err}")
+    return _cut("\n".join(lines))
+
+
+@mcp.tool()
+def video_steuerung(aktion: str, job_id: str = "") -> str:
+    """Steuert die laufende Videoproduktion: 'weiter' (hängt eine weitere Szene an) oder 'serie_stoppen' (beendet die Endlos-Serie sauber NACH dem aktuell rendernden Clip – ein laufender Clip wird niemals mitten im Render abgebrochen!)."""
+    status_code, body = _local_ai_call(
+        "POST",
+        "/api/video/control",
+        {"action": (aktion or "").strip(), "jobId": (job_id or "").strip()},
+    )
+    if status_code != 200:
+        return f"Fehler bei video_steuerung ({status_code}): {body.get('error') or body}"
+    return str(body.get("message") or json.dumps(body, ensure_ascii=False))
 
 
 def build_app():
