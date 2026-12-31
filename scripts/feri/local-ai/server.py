@@ -1118,6 +1118,7 @@ class SplashEngine:
         self.port = port
         self._version_cache: str | None = None
         self._install_lock = threading.Lock()
+        self._draft_lock = threading.Lock()
 
     def _launcher_prefix_in(self, root: Path) -> list[str] | None:
         py = root / "python/bin/python3"
@@ -1183,12 +1184,55 @@ class SplashEngine:
             return name.replace("__", "/", 1)
         return f"local/{path.stem if path.is_file() else name}"
 
+    def find_local_draft(self, model: str) -> str | None:
+        """Sucht ein lokal in Zusatzmodelle gespeichertes passendes DFlash2-Draft-Modell."""
+        extras = BASE / "Zusatzmodelle"
+        if not extras.is_dir():
+            return None
+        name_low = Path(model).name.lower()
+        family_tokens = []
+        for token_key in ("nemochonk-nano", "qwen4-35b", "qwen3.8-flash-next", "qwen3.8-27b", "muse-glimmer-1.5-30b"):
+            if token_key in name_low:
+                family_tokens.append(token_key)
+        if not family_tokens:
+            return None
+        try:
+            for cand in extras.iterdir():
+                if not cand.is_dir():
+                    continue
+                clow = cand.name.lower()
+                if "dflash" in clow and any(tok in clow for tok in family_tokens):
+                    return str(cand)
+        except OSError:
+            pass
+        return None
+
+    def extract_missing_draft(self, log_text: str) -> str | None:
+        """Liest das fehlende Hugging-Face-DFlash2-Draft-Repo aus der Splash-Fehlermeldung aus."""
+        if not log_text:
+            return None
+        m = re.search(r"run\s+'hf download ([^'\s]+)'", log_text)
+        if m:
+            return m.group(1).strip()
+        m2 = re.search(r"cannot resolve ([A-Za-z0-9._-]+/[A-Za-z0-9._-]+):", log_text)
+        if m2 and "dflash" in m2.group(1).lower():
+            return m2.group(1).strip()
+        return None
+
+    def download_draft(self, repo_id: str) -> str:
+        """Lädt das kleine passende DFlash2-Draft-Modell einmalig in den Hugging-Face-Cache."""
+        with self._draft_lock:
+            log("Lade Splash DFlash2-Draft", repo_id)
+            from huggingface_hub import snapshot_download
+            return str(snapshot_download(repo_id=repo_id))
+
     def build_serve_command(
         self,
         model: str,
         *,
         context_length: int = 0,
         offline: bool = False,
+        draft_model: str | None = None,
     ) -> tuple[list[str], str]:
         prefix = self.command_prefix()
         if not prefix:
@@ -1211,6 +1255,9 @@ class SplashEngine:
         ]
         if model_path.exists():
             cmd.extend(["--model-dir", str(model_path)])
+        resolved_draft = draft_model or self.find_local_draft(model)
+        if resolved_draft:
+            cmd.extend(["--draft-model", resolved_draft])
         if context_length > 0:
             cmd.extend(["--max-context", str(context_length)])
         if offline:
@@ -1291,12 +1338,70 @@ class SplashEngine:
 splash_engine = SplashEngine()
 
 
+def _ensure_splash_runtime(model: str) -> tuple[int, str]:
+    """Startet Splash auf Port 8000 und lädt fehlende DFlash2-Drafts bei Bedarf automatisch nach."""
+    port = splash_engine.port
+    splash_log = STATE_DIR / "splash.log"
+    for attempt in range(2):
+        log_offset = splash_log.stat().st_size if splash_log.is_file() else 0
+        with runtime_lock:
+            rt = runtimes.get("splash")
+            starting = True
+            served_model = model
+            if rt and rt["proc"].poll() is None and rt["model"] == model:
+                starting = False
+                served_model = rt.get("servedModel") or model
+                proc = rt["proc"]
+            else:
+                if rt and rt["proc"].poll() is None:
+                    if runtime_in_use("splash", rt["model"]):
+                        raise RuntimeError("Das vorherige Modell antwortet noch. Bitte versuche es danach erneut.")
+                    stop_runtime("splash")
+                ctx = load_settings().get("contextLength", 0)
+                cmd, served_model = splash_engine.build_serve_command(
+                    model,
+                    context_length=ctx,
+                    offline=not local_internet_enabled(),
+                )
+                if not local_internet_enabled() and port_open(port):
+                    raise RuntimeError(f"Port {port} ist belegt. Der lokale Modellserver konnte nicht abgeschirmt gestartet werden.")
+                log("Starte", " ".join(cmd))
+                with open(splash_log, "ab") as logf:
+                    proc = start_local_inference(cmd, logf)
+                runtimes["splash"] = {"proc": proc, "model": model, "servedModel": served_model}
+        if splash_engine.wait_ready(proc, SPLASH_START_TIMEOUT):
+            return port, served_model
+        new_log = ""
+        try:
+            with open(splash_log, "rb") as rf:
+                rf.seek(log_offset)
+                new_log = rf.read().decode("utf-8", errors="replace").strip()
+        except OSError:
+            pass
+        with runtime_lock:
+            if runtimes.get("splash") and runtimes["splash"]["proc"] is proc:
+                stop_runtime("splash")
+        missing_draft = splash_engine.extract_missing_draft(new_log)
+        if attempt == 0 and missing_draft and local_internet_enabled():
+            splash_engine.download_draft(missing_draft)
+            continue
+        tail = new_log[-320:] if new_log else ""
+        detail = f" ({tail})" if tail else ""
+        raise RuntimeError(
+            f"Splash konnte das Modell auf Port {port} nicht starten.{detail} "
+            "Hinweis: Splash benötigt Apple Silicon ab M3 und ein von Splash unterstütztes Modell."
+        )
+    raise RuntimeError(f"Splash konnte das Modell auf Port {port} nicht starten.")
+
+
 def ensure_runtime(model: str, *, kind: str | None = None) -> tuple[int, str]:
     """Start the right server for the model path and return (port, model name for it)."""
     kind = kind or runtime_kind(model)
     if kind == "omlx":
         return OMLX_PORT, omlx_model(model)
-    port = {"llama": LLAMA_PORT, "vlm": VLM_PORT, "mlx": MLX_PORT, "splash": splash_engine.port}[kind]
+    if kind == "splash":
+        return _ensure_splash_runtime(model)
+    port = {"llama": LLAMA_PORT, "vlm": VLM_PORT, "mlx": MLX_PORT}[kind]
     served_model = model
     with runtime_lock:
         rt = runtimes.get(kind)
@@ -1309,14 +1414,7 @@ def ensure_runtime(model: str, *, kind: str | None = None) -> tuple[int, str]:
             if runtime_in_use(kind, rt["model"]):
                 raise RuntimeError("Das vorherige Modell antwortet noch. Bitte versuche es danach erneut.")
             stop_runtime(kind)
-        if kind == "splash":
-            ctx = load_settings().get("contextLength", 0)
-            cmd, served_model = splash_engine.build_serve_command(
-                model,
-                context_length=ctx,
-                offline=not local_internet_enabled(),
-            )
-        elif kind == "llama":
+        if kind == "llama":
             exe = llama_server_path()
             if not exe:
                 raise RuntimeError("Für GGUF-Modelle fehlt llama.cpp in der App. Bitte FA KI Agent neu installieren.")
@@ -1339,24 +1437,6 @@ def ensure_runtime(model: str, *, kind: str | None = None) -> tuple[int, str]:
             with open(STATE_DIR / f"{kind}.log", "ab") as logf:
                 proc = start_local_inference(cmd, logf)
             runtimes[kind] = {"proc": proc, "model": model, "servedModel": served_model}
-        else:
-            proc = rt["proc"]
-    if kind == "splash":
-        if not splash_engine.wait_ready(proc, SPLASH_START_TIMEOUT):
-            tail = ""
-            try:
-                tail = (STATE_DIR / "splash.log").read_text(encoding="utf-8", errors="replace").strip()[-320:]
-            except OSError:
-                pass
-            with runtime_lock:
-                if runtimes.get("splash") and runtimes["splash"]["proc"] is proc:
-                    stop_runtime("splash")
-            detail = f" ({tail})" if tail else ""
-            raise RuntimeError(
-                f"Splash konnte das Modell auf Port {port} nicht starten.{detail} "
-                "Hinweis: Splash benötigt Apple Silicon ab M3 und ein von Splash unterstütztes Modell."
-            )
-        return port, served_model
     if not wait_port(port, 300):
         raise RuntimeError("Das Modell konnte nicht gestartet werden (siehe local-ai Protokoll).")
     if kind in ("vlm", "llama") and not wait_vlm_ready(port, 300):
