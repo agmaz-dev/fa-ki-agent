@@ -1201,6 +1201,8 @@ class SplashEngine:
                 if not cand.is_dir():
                     continue
                 clow = cand.name.lower()
+                if any(q in clow for q in ("4bit", "8bit", "6bit", "q4", "q8", "int4", "mlx")):
+                    continue
                 if "dflash" in clow and any(tok in clow for tok in family_tokens):
                     return str(cand)
         except OSError:
@@ -1220,11 +1222,19 @@ class SplashEngine:
         return None
 
     def download_draft(self, repo_id: str) -> str:
-        """Lädt das kleine passende DFlash2-Draft-Modell einmalig in den Hugging-Face-Cache."""
+        """Lädt das kleine passende DFlash2-Draft-Modell einmalig per HTTPS in den Hugging-Face-Cache."""
         with self._draft_lock:
             log("Lade Splash DFlash2-Draft", repo_id)
-            from huggingface_hub import snapshot_download
-            return str(snapshot_download(repo_id=repo_id))
+            prev_xet = os.environ.get("HF_HUB_DISABLE_XET")
+            os.environ["HF_HUB_DISABLE_XET"] = "1"
+            try:
+                from huggingface_hub import snapshot_download
+                return str(snapshot_download(repo_id=repo_id))
+            finally:
+                if prev_xet is None:
+                    os.environ.pop("HF_HUB_DISABLE_XET", None)
+                else:
+                    os.environ["HF_HUB_DISABLE_XET"] = prev_xet
 
     def build_serve_command(
         self,
